@@ -350,29 +350,21 @@ func sureSpread(notes *transformer.Model) (lo, hi float32) {
 	return lo, hi
 }
 
-// Hear runs the recording's band frames, or their harmonic stack, through each
-// model that gives a head, and reads the heads into frames: the onset and drum
-// scores as strengths, the pitch scores as salience and chroma, the wave scores
-// and voice genes, and where a model gives them the strikes, releases,
-// velocities, family shares, beat, downbeat, what is struck, cents and what
-// plays each pitch.
+// Hear hears a recording through the ear (Ear) a step at a time, its loudest
+// sample read first, so every frame is scaled as the whole recording's, and
+// each model waiting its reach, so each head is what the model gives over the
+// whole; each step's heads are read into the frames and let go, so neither the
+// harmonic stack nor a model's outputs are held for the whole recording.
 func (fe *FrontEnd) Hear(x []float64, rate int, _ audio.RipParams) (*audio.RipFrames, error) {
-	in := features(audio.BandFrames(x, rate), fe.pcen())
-	var stack [][]float32
-	outs := make([][][]float32, len(fe.Models))
-	for i, m := range fe.Models {
-		switch {
-		case !fe.gives(i):
-		case fe.stack[i]:
-			if stack == nil {
-				stack = stacked(in)
-			}
-			outs[i] = m.Forward(stack)
-		default:
-			outs[i] = m.Forward(planes(m, in))
-		}
+	x = audio.Resample(x, rate, audio.RipRate)
+	e := fe.newEar(0, false)
+	for _, v := range x {
+		e.peak = max(e.peak, math.Abs(v))
 	}
-	return fe.read(outs), nil
+	f := fe.frames((len(x) + audio.RipHop - 1) / audio.RipHop)
+	e.feed(x, func(outs [][][]float32) { fe.readInto(f, outs) })
+	fe.readInto(f, e.end())
+	return f, nil
 }
 
 // pcen says whether the models hear the PCEN planes: one over the stack, which
@@ -397,9 +389,44 @@ func planes(m *transformer.Model, in [][]float32) [][]float32 {
 	return planes
 }
 
-// read reads the heads of each model's outputs for the same frames into frames,
-// each from the model that gives it
-func (fe *FrontEnd) read(outs [][][]float32) *audio.RipFrames {
+// frames is frames with room for n in each field the models fill, and none
+func (fe *FrontEnd) frames(n int) *audio.RipFrames {
+	rg := audio.RipPiano
+	f := &audio.RipFrames{Hop: audio.RipFrameSec, Range: rg, Flux: make([]float64, 0, n),
+		Salience:   make([]float32, 0, n*rg.Len()),
+		Strike:     make([]float32, 0, n*rg.Len()),
+		Release:    make([]float32, 0, n*rg.Len()),
+		Velocity:   make([]float32, 0, n*rg.Len()),
+		Chroma:     make([][12]float64, 0, n),
+		BassChroma: make([][12]float64, 0, n),
+		Wave:       make([]float32, 0, n*len(audio.VoiceWaves)),
+		Voice:      make([]float32, 0, n*audio.VoiceGeneCount),
+		Family:     make([]float32, 0, n*len(audio.RipFamilies)),
+		Beat:       make([]float64, 0, n), Downbeat: make([]float64, 0, n)}
+	for d := range f.Onset {
+		f.Onset[d] = make([]float64, 0, n)
+	}
+	if n == 0 {
+		return f
+	}
+	if _, ok := fe.from[HeadStruck]; ok {
+		f.Struck, f.StruckVel = make([]float64, 0, n), make([]float64, 0, n)
+	}
+	if _, ok := fe.from[HeadCents]; ok {
+		f.Cents, f.CentsError = make([]float32, 0, n*rg.Len()), make([]float32, 0, n*rg.Len())
+	}
+	if _, ok := fe.from[HeadPitchFamily]; ok {
+		f.VoiceAt, f.Voices = make([]uint8, 0, n*audio.RipVoiceCells), make([]uint8, 0, n*audio.RipVoiceCells*audio.RipVoiceSize)
+	}
+	return f
+}
+
+// readInto appends to f the frames each model's outputs say, each head read from
+// the model that gives it: the onset and drum scores as strengths, the pitch
+// scores as salience and chroma, the wave scores and voice genes, and where a
+// model gives them the strikes, releases, velocities, family shares, beat,
+// downbeat, what is struck, cents and what plays each pitch
+func (fe *FrontEnd) readInto(f *audio.RipFrames, outs [][][]float32) {
 	// head is a head's scores at frame t; nil for none
 	head := func(name string, t int) []float32 {
 		if i, ok := fe.from[name]; ok {
@@ -408,50 +435,32 @@ func (fe *FrontEnd) read(outs [][][]float32) *audio.RipFrames {
 		return nil
 	}
 	n, rg := len(outs[0]), audio.RipPiano
-	f := &audio.RipFrames{Hop: audio.RipFrameSec, Range: rg, Flux: make([]float64, n),
-		Salience:   make([]float32, 0, n*rg.Len()),
-		Strike:     make([]float32, 0, n*rg.Len()),
-		Release:    make([]float32, 0, n*rg.Len()),
-		Velocity:   make([]float32, 0, n*rg.Len()),
-		Chroma:     make([][12]float64, n),
-		BassChroma: make([][12]float64, n),
-		Wave:       make([]float32, 0, n*len(audio.VoiceWaves)),
-		Voice:      make([]float32, 0, n*audio.VoiceGeneCount),
-		Family:     make([]float32, 0, n*len(audio.RipFamilies)),
-		Beat:       make([]float64, n), Downbeat: make([]float64, n)}
-	for d := range f.Onset {
-		f.Onset[d] = make([]float64, n)
-	}
 	per := []struct {
 		head string
 		into *[]float32
 	}{{HeadStrike, &f.Strike}, {HeadRelease, &f.Release}, {HeadVelocity, &f.Velocity}}
-	if n > 0 && head(HeadStruck, 0) != nil {
-		f.Struck, f.StruckVel = make([]float64, n), make([]float64, n)
-	}
-	if n > 0 && head(HeadCents, 0) != nil {
-		f.Cents, f.CentsError = make([]float32, 0, n*rg.Len()), make([]float32, 0, n*rg.Len())
-	}
-	if n > 0 && head(HeadPitchFamily, 0) != nil {
-		f.VoiceAt, f.Voices = make([]uint8, 0, n*audio.RipVoiceCells), make([]uint8, 0, n*audio.RipVoiceCells*audio.RipVoiceSize)
-	}
-	if n > 0 && head(HeadSure, 0) != nil {
+	_, struck := fe.from[HeadStruck]
+	_, cents := fe.from[HeadCents]
+	_, told := fe.from[HeadPitchFamily]
+	if _, ok := fe.from[HeadSure]; ok && n > 0 {
 		f.Sure = float64(head(HeadSure, 0)[0])
 	}
 	for t := range n {
-		f.Flux[t] = sigmoid(head(HeadOnset, t)[0])
+		f.Flux = append(f.Flux, sigmoid(head(HeadOnset, t)[0]))
 		for d, v := range head(HeadDrums, t) {
-			f.Onset[d][t] = sigmoid(v)
+			f.Onset[d] = append(f.Onset[d], sigmoid(v))
 		}
+		var chroma, bass [12]float64
 		for i, v := range head(HeadPitch, t) {
 			s := sigmoid(v)
 			f.Salience = append(f.Salience, float32(s))
 			midi := rg.Min + i
-			f.Chroma[t][midi%12] += s
+			chroma[midi%12] += s
 			if midi < audio.RipBassTop {
-				f.BassChroma[t][midi%12] += s
+				bass[midi%12] += s
 			}
 		}
+		f.Chroma, f.BassChroma = append(f.Chroma, chroma), append(f.BassChroma, bass)
 		for _, v := range head(HeadWave, t) {
 			f.Wave = append(f.Wave, v)
 		}
@@ -464,22 +473,21 @@ func (fe *FrontEnd) read(outs [][][]float32) *audio.RipFrames {
 			}
 		}
 		f.Family = appendSoftmax(f.Family, head(HeadFamily, t))
-		f.Beat[t], f.Downbeat[t] = sigmoid(head(HeadBeat, t)[0]), sigmoid(head(HeadDownbeat, t)[0])
-		if f.Struck != nil {
-			f.Struck[t], f.StruckVel[t] = sigmoid(head(HeadStruck, t)[0]), sigmoid(head(HeadStruckVel, t)[0])
+		f.Beat, f.Downbeat = append(f.Beat, sigmoid(head(HeadBeat, t)[0])), append(f.Downbeat, sigmoid(head(HeadDownbeat, t)[0]))
+		if struck {
+			f.Struck, f.StruckVel = append(f.Struck, sigmoid(head(HeadStruck, t)[0])), append(f.StruckVel, sigmoid(head(HeadStruckVel, t)[0]))
 		}
-		if f.Cents != nil {
+		if cents {
 			c := head(HeadCents, t)
 			for i, v := range c[:rg.Len()] {
 				f.Cents = append(f.Cents, 100*v)
 				f.CentsError = append(f.CentsError, float32(100*math.Exp(float64(c[rg.Len()+i]))))
 			}
 		}
-		if f.Voices != nil {
+		if told {
 			f.VoiceAt, f.Voices = appendVoices(f.VoiceAt, f.Voices, head(HeadPitch, t), head(HeadPitchFamily, t), head(HeadPitchWave, t), head(HeadPitchVoice, t))
 		}
 	}
-	return f
 }
 
 // appendVoices appends a frame's RipVoiceCells most salient pitches, the most
@@ -530,13 +538,19 @@ const earStep = 0.5
 // it came, alike whatever the blocks; asked for the spectrum, each has its mel
 // bands.
 func (fe *FrontEnd) Ear(_ audio.RipParams, spectrum bool) (audio.RipEar, error) {
+	return fe.newEar(fe.Ahead, spectrum), nil
+}
+
+// newEar is an ear whose frame model waits ahead seconds when under its reach,
+// its reach at zero, and each model over the stack its own
+func (fe *FrontEnd) newEar(ahead float64, spectrum bool) *ear {
 	e := &ear{fe: fe, bands: audio.NewBandStream(), step: int(math.Round(earStep / audio.RipFrameSec)), ahead: fe.Models[0].Reach(),
 		models: make([]*heard, len(fe.Models))}
 	if spectrum {
 		e.mel = audio.NewMelStream()
 	}
-	if fe.Ahead > 0 {
-		e.ahead = min(e.ahead, int(math.Round(fe.Ahead/audio.RipFrameSec)))
+	if ahead > 0 {
+		e.ahead = min(e.ahead, int(math.Round(ahead/audio.RipFrameSec)))
 	}
 	for i, m := range fe.Models {
 		if fe.gives(i) && fe.stack[i] {
@@ -552,7 +566,7 @@ func (fe *FrontEnd) Ear(_ audio.RipParams, spectrum bool) (audio.RipEar, error) 
 			e.models[i] = &heard{s: m.Stream(e.ahead)}
 		}
 	}
-	return e, nil
+	return e
 }
 
 // ear is a FrontEnd hearing as a recording plays
@@ -560,7 +574,7 @@ type ear struct {
 	fe      *FrontEnd
 	bands   *audio.BandStream
 	n       int         // samples heard
-	peak    float64     // the loudest of them
+	peak    float64     // the loudest of them, or the recording's where Hear sets it first
 	fresh   [][]float64 // the frames no model has taken: each band's energy, the samples as they are
 	avg     []float64   // the bands' PCEN average before them, against avgPeak; nil at the start
 	avgPeak float64
@@ -597,30 +611,45 @@ func (h *heard) give(n int) [][]float32 {
 // as soon as the samples that finish the frames it waits for are in
 func (e *ear) Hear(x []float64) (*audio.RipFrames, error) {
 	outs := make([][][]float32, len(e.models))
-	for {
-		k := min(max(e.ready()-e.n, 0), len(x))
-		e.write(x[:k])
-		if x = x[k:]; e.n < e.ready() {
-			return e.give(outs), nil
-		}
-		for i, o := range e.hear(e.next+e.step, false) {
+	e.feed(x, func(step [][][]float32) {
+		for i, o := range step {
 			outs[i] = append(outs[i], o...)
 		}
-	}
+	})
+	return e.give(outs), nil
 }
 
 // Close hears the frames left, the recording's end after them
 func (e *ear) Close() (*audio.RipFrames, error) {
+	return e.give(e.end()), nil
+}
+
+// feed takes samples at RipRate and hands each step's outputs to took once the
+// samples that finish the frames it waits for are in
+func (e *ear) feed(x []float64, took func([][][]float32)) {
+	for {
+		k := min(max(e.ready()-e.n, 0), len(x))
+		e.write(x[:k])
+		if x = x[k:]; e.n < e.ready() {
+			return
+		}
+		took(e.hear(e.next+e.step, false))
+	}
+}
+
+// end is the outputs of the frames left, the recording's end after them
+func (e *ear) end() [][][]float32 {
 	e.fresh = append(e.fresh, e.bands.Close()...)
 	if e.mel != nil {
 		e.addSpectrum(e.mel.Close())
 	}
-	return e.give(e.hear(e.taken+len(e.fresh), true)), nil
+	return e.hear(e.taken+len(e.fresh), true)
 }
 
 // give is the frames the models' outputs say, with their spectrum when asked
 func (e *ear) give(outs [][][]float32) *audio.RipFrames {
-	f := e.fe.read(outs)
+	f := e.fe.frames(len(outs[0]))
+	e.fe.readInto(f, outs)
 	if e.mel != nil {
 		n := len(outs[0]) * audio.RipMelBands
 		f.Spectrum, e.spectrum = e.spectrum[:n:n], e.spectrum[n:]
@@ -683,7 +712,7 @@ func (e *ear) hear(upto int, end bool) [][][]float32 {
 	}
 	e.avgPeak = e.peak
 	var in, stack [][]float32
-	in, e.avg = featuresFrom(scaled(e.fresh, e.peak), e.fe.pcen(), e.avg)
+	in, e.avg = features(scaled(e.fresh, e.peak), e.fe.pcen(), e.avg)
 	e.taken, e.fresh = e.taken+len(e.fresh), e.fresh[:0]
 	outs := make([][][]float32, len(e.models))
 	for i, h := range e.models {
@@ -721,17 +750,9 @@ const (
 // features is the models' input from BandFrames, a plane of RipBands+1 values for
 // each of the fine and the sharp bands: each band's energy in dB over bandFloor
 // less its plane's mean, then the mean, over 80 dB, so the bands are level-free.
-// With pcen, two planes more: each band's PCEN, then their mean; it only looks
-// back, so a live rip computes it.
-func features(frames [][]float32, pcen bool) [][]float32 {
-	out, _ := featuresFrom(frames, pcen, nil)
-	return out
-}
-
-// featuresFrom is the features of frames whose bands' PCEN average before the
-// first is avg, nil at a recording's start, and that average after the last;
-// avg is updated in place
-func featuresFrom(frames [][]float32, pcen bool, avg []float64) ([][]float32, []float64) {
+// With pcen, two planes more: each band's PCEN, then their mean, from avg, the
+// average before the first frame (nil at a start), updated in place and returned.
+func features(frames [][]float32, pcen bool, avg []float64) ([][]float32, []float64) {
 	const n = audio.RipBands
 	smooth, planes := 1-math.Exp(-audio.RipFrameSec/pcenTime), 2
 	if pcen {

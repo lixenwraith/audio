@@ -1240,8 +1240,8 @@ notes' mean voice by length, on the wave of the highest mean share, the melody
 and the line under it each their own. A live rip's lines take their registers'
 notes' mean the same way, and its notes carry no voice yet.
 
-The models hear the band frames (`BandFrames`, and `BandStream` as a recording
-plays), the layout `RipLayout` names: 315 bands three a semitone (`RipBands`),
+The models hear the band frames (`BandStream`, a recording's samples as they
+come, or `BandFrames` at once), the layout `RipLayout` names: 315 bands three a semitone (`RipBands`),
 band k at MIDI 20 + k/3 (`BandHz`), from G♯0 under the piano's lowest key to
 10.96 kHz, in two planes on the rip's frame grid. The fine plane hears each band
 through the shortest of six windows of 2,048 samples whose bins fall three a
@@ -1366,6 +1366,15 @@ reach past the recording's loudest sample, and before it as the loudest by
 then scaled them. Under the shorter wait the frame model's blocks share it
 evenly, the first taking what does not divide: `FrameSpec`'s four attend 12, 12,
 11 and 11 frames past a frame where the whole's attend 64.
+
+A recording in hand is heard through the same ear (`FrontEnd.Hear`), its loudest
+sample set before the first goes in, so every frame is scaled as the whole
+recording's, and each model waiting its reach whatever `FrontEnd.Ahead` says, so
+each head is what the model gives over the whole at once (`transformer`'s
+`Forward`), on the trained line to the bit. Each step's heads are read into the
+frames and let go: a rip holds its frames, 16 MB a minute of sound, and never the
+harmonic stack (179 MB a minute) or a model's outputs over the whole recording
+(the notes model's 93 MB a minute).
 
 Every half second of frames the decoders read what is held. Once six bars
 of 4/4 are tracked, as the other meters need, the grid is decoded as offline and
