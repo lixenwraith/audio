@@ -670,11 +670,11 @@ that a document now states, and link the document instead.
   notes sharpened, "a stretched string", before any note is judged: the ear
   reads a tuning offset as timbre. Render, play and fit at the recording's
   tuning (`SongDef.Tuning`, `SetTuning`, `RenderNoteAt`); the rip reads it.
-- A notes model's head of values a pitch is priced twice: by what the frames
-  keep, and by `Forward`'s output, which `Hear` holds whole while it reads it.
-  What plays each pitch is 3,960 floats a frame there, 246 MB over three
-  minutes, though the frames keep 552 bytes a frame of it. State both for a new
-  head, and read a wide one at the cells that need it, as `appendVoices` does.
+- A notes model's head of values a pitch is priced by what the frames keep:
+  what plays each pitch is 3,960 floats a frame of the model's output, of which
+  the frames keep 552 bytes. `Hear` holds a step's outputs, half a second, and
+  lets them go; state what a new head keeps, and read a wide one at the cells
+  that need it, as `appendVoices` does.
 - What plays each pitch is checked against PyTorch as bytes as well as scores,
   on a notes model of perturbed weights: the cells kept a frame against
   `torch.argsort(pitch, descending=True, stable=True)[:12]`, each byte within a
@@ -704,9 +704,9 @@ that a document now states, and link the document instead.
   accounting and `bright` do.
 - **A rip reads no frame head of a notes model but the measure.** `heads`
   holds `voicing` in the notes' core, which `New` therefore asks of a model
-  over the stack, and `read` never reads it; the onset, drums, wave and voice
-  are the frame model's. So what a notes model's pooled regions hold moves no
-  rip, only its trainer's loss.
+  over the stack, and `readInto` never reads it; the onset, drums, wave and
+  voice are the frame model's. So what a notes model's pooled regions hold
+  moves no rip, only its trainer's loss.
 - **`NewRandom` draws a transformer's output layer last**, so a config with a
   head appended is the same model with that head's rows after: a test's heads
   pass, whose other heads give the start's outputs (check it, as
@@ -960,13 +960,22 @@ that a document now states, and link the document instead.
   `ripmodels`' ear test compare the rips and the frames in fixed and in random
   blocks; a new ear goes through both. The ear test feeds a hop a block and
   counts the frames given after each: at 50 ms a step given a hop late passed.
-- **A model's ear is the whole's to rounding, never bit for bit, and only from a
-  reach past the loudest sample.** The band frames are the whole's bit for bit
-  and scaled alike, but the PCEN average is rescaled as the loudest sample
-  grows and a model's stream sums in another order than `Forward`, so the heads
-  differ in their last bits. A frame is run once, scaled by the loudest sample
-  heard when it came: a test recording whose loudest sample falls near its end
+- **A recording heard whole is the ear with its loudest sample first.** `Hear`
+  sets the ear's peak before the first sample, so the band frames and the PCEN
+  average are scaled as `Forward`'s over the whole were: on the trained line's
+  shapes every head came out the same to the bit, at one thread and at four,
+  on five recordings of 7 to 250 s. A stream's ear scales a frame by the loudest
+  sample heard when it came and rescales the PCEN average as that grows, which
+  leaves the features' last bits off for the rest of the recording: its heads
+  are `Hear`'s to rounding from a reach past the loudest sample, on most frames
+  not to the bit. A test recording whose loudest sample falls near its end
   compares nothing, so `struck` drops its level after four and a half seconds.
+- **A streaming resampler lets go of what it read while it waits.** One that
+  returned on reaching the samples not yet filtered skipped its drop and held
+  the recording's whole filtered copy, the frames heard the same: the ear's band
+  halvings some 85 MB of a 250 s take, a live rip's input at 44.1 kHz 21 MB a
+  minute. `TestABandStreamGivesBandFramesWhateverTheBlocks` holds the halvings
+  to two filters' taps; `resample` writes a block at a time for the same reason.
 - **The ear test's frame model is small, so its distances are not
   `FrameSpec`'s.** Two blocks of window 32 share a 46-frame wait as 23 and 23
   where `FrameSpec`'s four of 64 get 12, 12, 11 and 11. For the distances at the
