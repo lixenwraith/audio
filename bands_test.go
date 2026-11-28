@@ -9,8 +9,8 @@ import (
 // TestABandStreamGivesBandFramesWhateverTheBlocks: in blocks of one sample, of
 // seven, of a thousand, of a second and of random sizes, a stream gives frame t
 // once sample t·RipHop+RipBandsAhead is in and the rest at Close, the frames
-// BandFrames reads of the whole recording bit for bit: a voice's note, two keys a
-// semitone apart and a low string struck from silence.
+// BandFrames reads of the whole recording bit for bit, each level's halving
+// holding two filters' taps at most: a note, two keys a semitone apart, a string.
 func TestABandStreamGivesBandFramesWhateverTheBlocks(t *testing.T) {
 	saw := &VoiceDef{Name: "v", Wave: "saw", Attack: 0.01, Sustain: 1, Release: 0.1}
 	str := &VoiceDef{Name: "s", Wave: "string", Ring: 1, Bright: 0.2, Attack: 0.001, Release: 0.1}
@@ -36,6 +36,11 @@ func TestABandStreamGivesBandFramesWhateverTheBlocks(t *testing.T) {
 			got, n = append(got, s.Write(x[n:n+k])...), n+k
 			if want := max(n-RipBandsAhead+RipHop, 0) / RipHop; len(got) != want {
 				t.Fatalf("%d frames given after %d samples, want %d", len(got), n, want)
+			}
+			for j := 1; j < ripBandLevels; j++ {
+				if h := s.level[j].half; len(h.in)+len(h.y) > 2*resampleTaps {
+					t.Fatalf("after %d samples level %d's halving holds %d samples in and %d filtered", n, j, len(h.in), len(h.y))
+				}
 			}
 		}
 		if got = append(got, s.Close()...); len(got) != len(whole) {

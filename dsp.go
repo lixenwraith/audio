@@ -130,13 +130,19 @@ func Resample(x []float64, from, to int) []float64 { return resample(x, from, to
 
 // resample converts x from one rate to another by linear interpolation, through
 // a windowed-sinc low-pass first when the rate falls, so the top of the band does
-// not fold into it: a resampler given the whole recording.
+// not fold into it: a resampler given the whole recording a block at a time, so
+// it holds a block of it and not the recording twice more.
 func resample(x []float64, from, to int) []float64 {
 	if from == to {
 		return x
 	}
 	r := newResampler(from, to)
-	return r.close(r.write(make([]float64, 0, int(float64(len(x))*float64(to)/float64(from))+1), x))
+	out := make([]float64, 0, int(float64(len(x))*float64(to)/float64(from))+1)
+	for len(x) > 0 {
+		k := min(len(x), 1<<16)
+		out, x = r.write(out, x[:k]), x[k:]
+	}
+	return r.close(out)
 }
 
 // resampleTaps is the low-pass's length when the rate falls
@@ -219,10 +225,11 @@ func (r *resampler) filter(end int) {
 }
 
 // interpolate appends each sample out whose filtered samples are in and that the
-// recording, at its length so far, holds; at the end, the last reads its sample
-// alone
+// recording, at its length so far, holds, and drops the filtered samples no later
+// one reads; at the end, the last reads its sample alone
 func (r *resampler) interpolate(out []float64, end bool) []float64 {
 	have := r.y0 + len(r.y)
+waiting:
 	for n := int(float64(r.n) / r.ratio); r.out < n; r.out++ {
 		pos := float64(r.out) * r.ratio
 		j := int(pos)
@@ -232,7 +239,7 @@ func (r *resampler) interpolate(out []float64, end bool) []float64 {
 		case j+1 < have:
 			v = r.y[j-r.y0]*(1-frac) + r.y[j+1-r.y0]*frac
 		case !end:
-			return out
+			break waiting
 		case j < have:
 			v = r.y[j-r.y0]
 		}

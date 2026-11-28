@@ -62,7 +62,7 @@ func TestAnUntrainedModelHearsFramesTheRipReads(t *testing.T) {
 		t.Fatalf("frames %d of %v, salience %d, strikes %d, releases %d, velocities %d, voice %d, wave %d, family %d, beat %d, downbeat %d",
 			n, f.Range, len(f.Salience), len(f.Strike), len(f.Release), len(f.Velocity), len(f.Voice), len(f.Wave), len(f.Family), len(f.Beat), len(f.Downbeat))
 	}
-	if out := m.Forward(planes(m, features(audio.BandFrames(x, audio.AudioSampleRate), false))); f.Beat[n/2] != sigmoid(m.Slice(out[n/2], HeadBeat)[0]) ||
+	if out := m.Forward(planes(m, inputs(audio.BandFrames(x, audio.AudioSampleRate), false))); f.Beat[n/2] != sigmoid(m.Slice(out[n/2], HeadBeat)[0]) ||
 		f.Downbeat[n/2] != sigmoid(m.Slice(out[n/2], HeadDownbeat)[0]) {
 		t.Errorf("frame %d's beat %g and downbeat %g are not the heads' sigmoids", n/2, f.Beat[n/2], f.Downbeat[n/2])
 	}
@@ -122,7 +122,7 @@ func TestAnUntrainedModelHearsFramesTheRipReads(t *testing.T) {
 	if rip, err := (audio.Ripper{Params: audio.DefaultRipParams(), FrontEnd: nfe}).Samples(x, audio.AudioSampleRate); err != nil || rip.Range != r {
 		t.Errorf("the rip of the two models' frames says its pitches are %v: %v", rip.Range, err)
 	}
-	heard := nm.Forward(stacked(features(audio.BandFrames(x, audio.AudioSampleRate), true)))
+	heard := nm.Forward(stacked(inputs(audio.BandFrames(x, audio.AudioSampleRate), true)))
 	for i, v := range nm.Slice(heard[n/2], HeadStrike) {
 		if s := float32(sigmoid(v)); nf.Strike[n/2*pitches+i] != s || nf.Salience[n/2*pitches+i] == f.Salience[n/2*pitches+i] {
 			t.Fatalf("pitch %d struck at %g, the notes model says %g", i, nf.Strike[n/2*pitches+i], s)
@@ -247,7 +247,7 @@ func TestAFrameModelsHeadsAreReadByName(t *testing.T) {
 		t.Fatal(err)
 	}
 	k, pitches, families := audio.RipPiano.Len(), audio.RipPiano.Len(), len(audio.RipFamilies)
-	for t0, o := range m.Forward(planes(m, features(audio.BandFrames(x, audio.RipRate), false))) {
+	for t0, o := range m.Forward(planes(m, inputs(audio.BandFrames(x, audio.RipRate), false))) {
 		sig := func(name string, i int) float64 { return sigmoid(m.Slice(o, name)[i]) }
 		family := appendSoftmax(nil, m.Slice(o, HeadFamily))
 		same := f.Flux[t0] == sig(HeadOnset, 0) && f.Beat[t0] == sig(HeadBeat, 0) && f.Downbeat[t0] == sig(HeadDownbeat, 0) &&
@@ -450,7 +450,7 @@ func TestWhatIsStruckIsReadIntoTheFrames(t *testing.T) {
 		heard = append(heard, f)
 	}
 	m, _ := transformer.NewRandom(full, 1)
-	out := m.Forward(planes(m, features(audio.BandFrames(x, audio.RipRate), false)))
+	out := m.Forward(planes(m, inputs(audio.BandFrames(x, audio.RipRate), false)))
 	if f := heard[0]; f.Struck != nil || f.StruckVel != nil {
 		t.Errorf("a model without the heads heard %d and %d values", len(f.Struck), len(f.StruckVel))
 	}
@@ -610,7 +610,7 @@ func TestTheStackLaysAPitchsHarmonicsOnItsBin(t *testing.T) {
 // each frame whose every window lies within x
 func keyChannel(x []float64, rate int) [][]float32 {
 	var out [][]float32
-	for t, row := range stacked(features(audio.BandFrames(x, rate), true)) {
+	for t, row := range stacked(inputs(audio.BandFrames(x, rate), true)) {
 		if c := t * audio.RipHop; c >= audio.RipBandsAhead && c+audio.RipBandsAhead <= len(x)*audio.RipRate/rate {
 			out = append(out, row[stackBins+1:][:stackBins])
 		}
@@ -715,7 +715,7 @@ func TestAGainMovesOnlyTheLevel(t *testing.T) {
 		e := math.Pow(10, -float64(b%5)) // bands from full scale to 40 dB down
 		loud[b], soft[b] = float32(math.Log1p(100*e)), float32(math.Log1p(100*e/100))
 	}
-	f := features([][]float32{loud, soft}, false)
+	f := inputs([][]float32{loud, soft}, false)
 	for p := range 2 {
 		for b := range n {
 			if d := math.Abs(float64(f[0][p*(n+1)+b] - f[1][p*(n+1)+b])); d > 2e-3 {
@@ -741,7 +741,7 @@ func TestPCENHoldsWhatIsSteadyAndLiftsAStrike(t *testing.T) {
 			in[f] = make([]float32, 2*audio.RipBands)
 			in[f][band] = float32(math.Log1p(100 * energy(f)))
 		}
-		return features(in, true)[at][2*(audio.RipBands+1)+band]
+		return inputs(in, true)[at][2*(audio.RipBands+1)+band]
 	}
 	step := func(before, after float64) float32 {
 		return pcen(func(f int) float64 {
@@ -862,11 +862,11 @@ func apart(a, b []float32, frames, from int) (rms, worst, of float64) {
 	return math.Sqrt(rms / n), worst, math.Sqrt(of / n)
 }
 
-// TestTheEarHearsAsTheWholeRecording: an ear gives a recording's frames alike
-// whatever the blocks, each with MelStream's bands, a step once the frame model's
-// reach follows it, and from a model's reach past the loudest sample each of its
-// heads as heard whole, to rounding, what plays a pitch to a byte's. Waiting half
-// a second it holds the notes model's so; -model, -notes, -wav log both.
+// TestTheEarHearsAsTheWholeRecording: a recording's heads, heard (Hear) or
+// through an ear as it plays, are what each model gives over the whole at once:
+// Hear's to rounding from the first frame whatever the wait, an ear's from a
+// model's reach past the loudest sample, alike whatever the blocks, a step once
+// the reach follows it, with MelStream's bands; -model, -notes and -wav log them.
 func TestTheEarHearsAsTheWholeRecording(t *testing.T) {
 	cfg := FrameSpec()
 	cfg.Dim, cfg.Heads, cfg.Layers, cfg.FFN, cfg.Window = 16, 2, 2, 32, 32
@@ -882,13 +882,35 @@ func TestTheEarHearsAsTheWholeRecording(t *testing.T) {
 	if *trained != "" {
 		fe, x, loudest = trainedEar(t)
 	}
-	whole, _ := fe.Hear(x, audio.RipRate, audio.DefaultRipParams())
+	whole := forward(fe, x)
 	want, frames := map[string][]float32{}, len(whole.Flux)
 	byHead(want, whole)
 	ms := audio.NewMelStream()
 	for _, row := range append(ms.Write(x), ms.Close()...) {
 		for _, v := range row {
 			want["spectrum"] = append(want["spectrum"], float32(v))
+		}
+	}
+	// hold compares what was heard with the whole's, each head from the frame from says, to rounding where exact
+	hold := func(what string, heard map[string][]float32, from func(head string) (int, bool)) {
+		for head, v := range want {
+			at, exact := from(head)
+			if head == "spectrum" || len(v) == 0 {
+				continue
+			}
+			if len(heard[head]) != len(v) || at >= frames {
+				t.Fatalf("%s, %d values of %s heard of %d, read from frame %d of %d", what, len(heard[head]), head, len(v), at, frames)
+			}
+			bar := 1e-5
+			if head == HeadPitchVoice {
+				bar += 1.0 / 255
+			}
+			switch rms, worst, of := apart(heard[head], v, frames, at); {
+			case !exact || *trained != "":
+				t.Logf("%s, %s lies %.3g rms and %.3g at worst from the whole's, of rms %.3g", what, head, rms, worst, of)
+			case worst > bar:
+				t.Errorf("%s, %s lies %.3g from the whole's from frame %d on", what, head, worst, at)
+			}
 		}
 	}
 	rng := rand.New(rand.NewPCG(1, 2))
@@ -899,6 +921,13 @@ func TestTheEarHearsAsTheWholeRecording(t *testing.T) {
 		if wait < reach {
 			fe.Ahead = 0.5
 		}
+		f, _ := fe.Hear(x, audio.RipRate, audio.DefaultRipParams())
+		file := map[string][]float32{}
+		byHead(file, f)
+		hold(fmt.Sprintf("heard whole beside a wait of %d frames", wait), file, func(string) (int, bool) { return 0, true })
+		if f.Spectrum != nil {
+			t.Error("a recording heard whole has a spectrum")
+		}
 		heard := through(t, fe, x, wait, fixed)
 		if !slices.Equal(heard["spectrum"], want["spectrum"]) {
 			t.Errorf("waiting %d frames, the spectrum given, %d bands, is not MelStream's %d", wait, len(heard["spectrum"]), len(want["spectrum"]))
@@ -906,29 +935,38 @@ func TestTheEarHearsAsTheWholeRecording(t *testing.T) {
 		if wait == reach && *trained == "" && !maps.EqualFunc(heard, through(t, fe, x, wait, random), slices.Equal[[]float32]) {
 			t.Error("the frames heard depend on the blocks")
 		}
-		for head, v := range want {
-			from, exact := loudest/audio.RipHop+1+notesReach, true
+		hold(fmt.Sprintf("waiting %d frames", wait), heard, func(head string) (int, bool) {
 			if slices.Contains(modelHeads, head) {
-				from, exact = loudest/audio.RipHop+1+reach, wait == reach
+				return loudest/audio.RipHop + 1 + reach, wait == reach
 			}
-			if head == "spectrum" || len(v) == 0 {
-				continue
-			}
-			if len(heard[head]) != len(v) || from >= frames {
-				t.Fatalf("waiting %d frames, %d values of %s heard of %d, read from frame %d of %d", wait, len(heard[head]), head, len(v), from, frames)
-			}
-			bar := 1e-5
-			if head == HeadPitchVoice {
-				bar += 1.0 / 255
-			}
-			switch rms, worst, of := apart(heard[head], v, frames, from); {
-			case !exact || *trained != "":
-				t.Logf("waiting %d frames, %s lies %.3g rms and %.3g at worst from the whole's, of rms %.3g", wait, head, rms, worst, of)
-			case worst > bar:
-				t.Errorf("waiting %d frames, %s lies %.3g from the whole's from frame %d on", wait, head, worst, from)
-			}
+			return loudest/audio.RipHop + 1 + notesReach, true
+		})
+	}
+}
+
+// forward is x's frames as each model gives them over the whole recording at
+// once (transformer's Forward), what Hear and an ear are held to
+func forward(fe *FrontEnd, x []float64) *audio.RipFrames {
+	in := inputs(audio.BandFrames(x, audio.RipRate), fe.pcen())
+	outs := make([][][]float32, len(fe.Models))
+	for i, m := range fe.Models {
+		switch {
+		case !fe.gives(i):
+		case fe.stack[i]:
+			outs[i] = m.Forward(stacked(in))
+		default:
+			outs[i] = m.Forward(planes(m, in))
 		}
 	}
+	f := fe.frames(len(outs[0]))
+	fe.readInto(f, outs)
+	return f
+}
+
+// inputs is band frames as the models read them from a recording's start
+func inputs(frames [][]float32, pcen bool) [][]float32 {
+	in, _ := features(frames, pcen, nil)
+	return in
 }
 
 // trainedEar is the front end of the -model and -notes files and the -wav
@@ -1027,7 +1065,7 @@ func fixtureSignal() []float64 {
 // those frames' band frames, their features and the first one's stack
 func TestTheTrainersFixtureHoldsTheseFrames(t *testing.T) {
 	raw := audio.BandFrames(fixtureSignal(), audio.RipRate)
-	in := features(raw, true)
+	in := inputs(raw, true)
 	head := []uint32{fixtureFirst, fixtureFrames, uint32(len(raw[0])), uint32(len(in[0])), uint32(stackChannels * (stackBins + 1))}
 	var got []float32
 	for _, frames := range [][][]float32{raw[fixtureFirst:][:fixtureFrames], in[fixtureFirst:][:fixtureFrames], stacked(in[fixtureFirst:][:1])} {

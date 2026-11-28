@@ -286,12 +286,6 @@ voice ([Audio §9](audio.md#9-ripping-a-recording)). What is left:
   register's mean: `freeze` lays its notes out without it. The smallest close:
   the frozen notes keep `ripNote.said` and `Final` parts the register as
   `Samples` does.
-- `Hear` holds the notes model's whole output while it reads it: 4,531 values
-  a frame with these heads against 571 without, 281 MB over three minutes
-  against 35 MB, beside the stack's 538 MB, though the frames keep 552 bytes of
-  it. The smallest close: `Hear` in stretches of frames with the notes model's reach
-  either side, as the ear already hears; or a cell net that gives a head only at
-  the cells asked for, in `transformer`.
 - The measure is one number for every family, written in the weight file as a
   frame head of no weights, and a measure a family fits the same head at eight
   values. A file states constants by name since `transformer`'s version 6, as
@@ -568,9 +562,14 @@ they could come 210 frames, 2.44 s, sooner. What it takes:
 - Affected files: `ripmodels/ripmodels.go` (`ear`)
 
 A frame is scaled by the loudest sample heard when it came and run once, so a
-model's heads are the whole's from its reach past the recording's loudest
-sample; the frames before were scaled by the loudest of their time, and those
-within a reach of a new loudest sample read frames scaled by two levels.
+model's heads are the whole's, to rounding, from its reach past the recording's
+loudest sample; the frames before were scaled by the loudest of their time, and those
+within a reach of a new loudest sample read frames scaled by two levels. On the
+trained line at the default wait a stream's heads lie 0.002 to 0.03 rms from
+`Hear`'s, 0.57 at worst (the drums of a 250 s take whose loudest sample comes
+late), and after the loudest sample still differ in the last bits on most
+frames, the PCEN average rescaled as it grew; where it comes in the first five
+seconds they are the same.
 Hearing again, at each new loudest sample, the frames not yet given and the
 reach before them would make every frame given from then on the whole's: at
 the default wait each time runs the frame model over 555 frames again, 6.4 s
