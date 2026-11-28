@@ -704,9 +704,9 @@ that a document now states, and link the document instead.
   accounting and `bright` do.
 - **A rip reads no frame head of a notes model but the measure.** `heads`
   holds `voicing` in the notes' core, which `New` therefore asks of a model
-  over the stack, and `read` never reads it; the onset, drums, wave and voice
-  are the frame model's. So what a notes model's pooled regions hold moves no
-  rip, only its trainer's loss.
+  over the stack, and `readInto` never reads it; the onset, drums, wave and
+  voice are the frame model's. So what a notes model's pooled regions hold
+  moves no rip, only its trainer's loss.
 - **`NewRandom` draws a transformer's output layer last**, so a config with a
   head appended is the same model with that head's rows after: a test's heads
   pass, whose other heads give the start's outputs (check it, as
@@ -970,6 +970,12 @@ that a document now states, and link the document instead.
   are `Hear`'s to rounding from a reach past the loudest sample, on most frames
   not to the bit. A test recording whose loudest sample falls near its end
   compares nothing, so `struck` drops its level after four and a half seconds.
+- **A streaming resampler lets go of what it read while it waits.** One that
+  returned on reaching the samples not yet filtered skipped its drop and held
+  the recording's whole filtered copy, the frames heard the same: the ear's band
+  halvings some 85 MB of a 250 s take, a live rip's input at 44.1 kHz 21 MB a
+  minute. `TestABandStreamGivesBandFramesWhateverTheBlocks` holds the halvings
+  to two filters' taps; `resample` writes a block at a time for the same reason.
 - **The ear test's frame model is small, so its distances are not
   `FrameSpec`'s.** Two blocks of window 32 share a 46-frame wait as 23 and 23
   where `FrameSpec`'s four of 64 get 12, 12, 11 and 11. For the distances at the
