@@ -556,6 +556,19 @@ they could come 210 frames, 2.44 s, sooner. What it takes:
   notes if `Open` lays them on lines carried on at the beat held. Frozen bars
   come sooner only if those lines are then held.
 
+### Wait an ear at least what its frame model's stream waits
+
+- Priority: P3
+- Affected files: `ripmodels/ripmodels.go` (`newEar`), transformer (`Stream`)
+
+An ear asks its frame model's stream for a step's outputs `Ahead` frames after
+their own, but a transformer's stream waits its convolutions' half kernels
+whole, the input's and its blocks': under them the ear asks for outputs not yet
+made and panics. Two blocks with convolutions of 31 frames wait 30 and panic
+under an `Ahead` of 0.25 s; four of 15 wait 28, under half a second's 43, and
+nothing sets `Ahead` today. The ear's wait wants to be at least its stream's,
+which transformer could state.
+
 ### Hear again the frames a louder sample reaches
 
 - Priority: P3
