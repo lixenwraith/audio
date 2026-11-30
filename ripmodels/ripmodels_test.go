@@ -870,6 +870,7 @@ func apart(a, b []float32, frames, from int) (rms, worst, of float64) {
 func TestTheEarHearsAsTheWholeRecording(t *testing.T) {
 	cfg := FrameSpec()
 	cfg.Dim, cfg.Heads, cfg.Layers, cfg.FFN, cfg.Window = 16, 2, 2, 32, 32
+	cfg.Kernel, cfg.Gate = 5, transformer.GateGELU // a reach of its blocks' convolutions too
 	m, _ := transformer.NewRandom(withStruck(cfg), 1)
 	notes := NotesSpec()
 	notes.Cells.Reduce, notes.Cells.Wide, notes.Cells.Cell, notes.Cells.Frame = 2, 3, 4, 5
