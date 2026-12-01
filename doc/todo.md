@@ -227,6 +227,21 @@ line and `All` reads under the lines. The smallest close: the taps paired by
 `nearPlace`'s alignment with pitch aside (a run is then every note within the
 tolerance, long in a dense rip), the two kinds together where they meet.
 
+### Take the map between two clocks from a transcript that states it
+
+- Priority: P3
+- Affected files: `match.go` (`MatchNotes`, `align`)
+
+Untimed, `MatchNotes` fits the map between two transcripts' clocks from their
+pitches in order, a line through the pairs and then the pairs near their
+place. On played guitars it settles on a wrong map on some takes and counts
+0.08 to 0.16 of the notes fewer than the same two transcripts matched timed
+under one offset (a song's notes against its recording's labels: 0.844 where
+0.927). A count's fault: no rip changes, and a song ripped back is scored by
+`CompareRips`. The smallest close: a transcript that states its tempo map, as a
+song's MIDI file does, is matched timed under the one offset that matches
+most, and the fitted map stays for a score that states none.
+
 ### Write the motion a glide's note leaves out
 
 - Priority: P2
