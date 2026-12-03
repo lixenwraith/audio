@@ -79,7 +79,7 @@ bad arguments, an unavailable daemon, or an immediate broken pipe fall through
 to the next candidate. A process that accepts data but routes it nowhere cannot
 be detected by this probe. The supervisor can move to an untried candidate if the
 active process exits; the backend's lifecycle has its own mutex because failover
-and shutdown can race.
+and shutdown can race, and a failover that `Stop` reached first attaches nothing.
 
 `AudioConfig.ForceBackend` restricts selection to one backend by name, or to one
 of two synthetic backends, never detected, that automation uses: `null` runs the
