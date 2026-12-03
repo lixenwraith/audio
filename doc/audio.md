@@ -933,9 +933,9 @@ A rip asked (`Ripper.Stages`) keeps what each stage of the decoders made,
 dropped or moved of its notes and hits (`Rip.Stages`, a `RipChange` each, in
 the order they ran): the strikes, with each strike surer than a half they
 started no note at and why (`RipWhy`), the glides, the path,
-the bass's own-pitch and steady-rise rules, the settling, the accounting and the
-music's start, then each drum's picks and the bars they are laid on; offline
-only, and what it decodes is the same. `ReadStages` reads it against an
+the bass's own-pitch and steady-rise rules, the settling, the accounting, the
+music's start and the highest key, then each drum's picks and the bars they are
+laid on; offline only, and what it decodes is the same. `ReadStages` reads it against an
 agreement (`StageReading`, a count by stage): a note given that the rip lacks
 at the first stage after which no note of its pitch starts within the
 matcher's window of it, counted from the first stage that made a note, with
@@ -976,7 +976,11 @@ margins are among them (`tempo_comb`, `beat_comb_2` to `4`, `beat_cut_2`, `beat_
 were written with, so a document that names none leaves a rip without the
 heads as it was, the joint path's (`joint_move`, `joint_beat`, `joint_line`,
 `joint_margin`) and the grid's choice (`grid_margin`), and the key's
-(`key_bars`, `key_bar`).
+(`key_bars`, `key_bar`). One is no gene, so no search moves it: `highest_key`,
+the highest MIDI key a note is written at, an instrument's top that a kind of
+sound's set names, none by default. A note over it is heard by every stage, its
+brightness and its line's voice measured with it, and left out where the notes
+are laid on the grid and written, so no other note, step or voice moves.
 `DefaultRipParams` is the hand-set start. The engine grades a set itself:
 `RenderMusic` plays registered patterns offline in a meter, `ExpectedRip` is the
 rip a perfect listener would make of them (`ExpectedRipBars` of a timeline under

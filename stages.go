@@ -19,12 +19,13 @@ const (
 	StageSettle                     // a note both registers heard, given to one line
 	StageAccounting                 // the notes held to the recording, and the strikes it brings back
 	StageMusicStart                 // what starts before the music does
+	StageHighest                    // a note over the highest key (RipParams.HighestKey), not written
 	StagePicks                      // a drum's hits picked off its strength
 	StageBars                       // a hit laid on a step of the bars
 	ripStages
 )
 
-var ripStageNames = [ripStages]string{"strikes", "glides", "path", "own pitch", "steady rise", "settle", "accounting", "music start", "picks", "bars"}
+var ripStageNames = [ripStages]string{"strikes", "glides", "path", "own pitch", "steady rise", "settle", "accounting", "music start", "highest key", "picks", "bars"}
 
 func (s RipStage) String() string {
 	if s < 0 || s >= ripStages {

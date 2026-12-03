@@ -2136,7 +2136,8 @@ func TestNotesRingOnAcrossAChangedBarLine(t *testing.T) {
 
 // TestRipParamsAreData is the rule the parameters live by: a [rip] document
 // round-trips, a key outside its range or unknown is refused, and the gene vector
-// is the parameters again.
+// is the parameters again but for the highest key, which no gene carries and a
+// document holds only where it is set.
 func TestRipParamsAreData(t *testing.T) {
 	p := DefaultRipParams()
 	data, err := MarshalRipParams(p)
@@ -2144,8 +2145,21 @@ func TestRipParamsAreData(t *testing.T) {
 		t.Fatal(err)
 	}
 	back, err := LoadRipParams(data)
-	if err != nil || back != p {
+	if err != nil || back != p || strings.Contains(string(data), "highest_key") {
 		t.Fatalf("round trip: %v\n%s", err, data)
+	}
+	keyed := p
+	keyed.HighestKey = 88
+	if data, err := MarshalRipParams(keyed); err != nil || !strings.Contains(string(data), "highest_key = 88") {
+		t.Errorf("a highest key written: %v\n%s", err, data)
+	} else if back, err := LoadRipParams(data); err != nil || back != keyed {
+		t.Errorf("a highest key read back: %v, %+v", err, back)
+	}
+	if _, err := LoadRipParams([]byte("[rip]\nhighest_key = 120\n")); err == nil {
+		t.Error("a highest key over the piano's was accepted")
+	}
+	if again := RipParamsFromGenes(keyed.Genes()); again != p {
+		t.Errorf("a gene carries the highest key: %+v", again)
 	}
 	if _, err := LoadRipParams([]byte("[rip]\nkick_share = 5\n")); err == nil {
 		t.Error("a share of five was accepted")
@@ -2162,6 +2176,82 @@ func TestRipParamsAreData(t *testing.T) {
 	}
 	if len(RipGeneRanges()) != len(p.Genes()) {
 		t.Error("ranges and genes differ in length")
+	}
+}
+
+// TestANoteOverTheHighestKeyIsNotWritten: under a highest key a rip writes no
+// note over it, in its transcript or its bars, and its stages say each went at
+// the highest key; every other note, step, voice and stage is the rip's under
+// none, offline and from a stream
+func TestANoteOverTheHighestKeyIsNotWritten(t *testing.T) {
+	ae, slots := startLoopEngine(t)
+	buf, err := ae.RenderMusic(slots, 176, Meter{}, 4, DefaultRootNote, ScalePhrygian, nil, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ways := map[string]func(Ripper) (*Rip, error){
+		"offline": func(rp Ripper) (*Rip, error) { return rp.Samples(buf, AudioSampleRate) },
+		"from a stream": func(rp Ripper) (*Rip, error) {
+			s, err := NewRipStream(rp)
+			for at, block := 0, AudioSampleRate/2; err == nil && at < len(buf); at += block {
+				err = s.Write(buf[at:min(at+block, len(buf))], AudioSampleRate)
+			}
+			if err != nil {
+				return nil, err
+			}
+			return s.Close()
+		},
+	}
+	for how, rip := range ways {
+		rp := Ripper{Params: DefaultRipParams(), FrontEnd: struck{}, Stages: true}
+		all, err := rip(rp)
+		if err != nil || len(all.Notes) == 0 {
+			t.Fatalf("%s: no notes to read a key over: %v", how, err)
+		}
+		rp.Params.HighestKey = slices.MaxFunc(all.Notes, func(a, b RipNote) int { return a.MIDI - b.MIDI }).MIDI - 1
+		kept, err := rip(rp)
+		if err != nil {
+			t.Fatal(err)
+		}
+		over := func(midi int) bool { return midi > rp.Params.HighestKey }
+		want := *all
+		want.Params = rp.Params
+		want.Notes = slices.DeleteFunc(slices.Clone(all.Notes), func(n RipNote) bool { return over(n.MIDI) })
+		want.Bars = slices.Clone(all.Bars)
+		for b := range want.Bars {
+			step := func(s Step) bool { return over(StepPitch(all.Root, all.Scale, s.Deg, s.Oct, s.Acc)) }
+			bar := &want.Bars[b]
+			bar.Melody, bar.Under, bar.Bass = slices.DeleteFunc(slices.Clone(bar.Melody), step), slices.DeleteFunc(slices.Clone(bar.Under), step), slices.DeleteFunc(slices.Clone(bar.Bass), step)
+		}
+		var highest []RipChange
+		want.Stages = slices.DeleteFunc(slices.Clone(kept.Stages), func(c RipChange) bool {
+			if c.Stage == StageHighest {
+				highest = append(highest, c)
+			}
+			return c.Stage == StageHighest
+		})
+		if !reflect.DeepEqual(want.Stages, all.Stages) {
+			t.Errorf("%s: the stages but the highest key's are not the rip's under none", how)
+		}
+		want.Stages = kept.Stages
+		switch dropped := len(all.Notes) - len(want.Notes); {
+		case dropped == 0:
+			t.Errorf("%s: no note of %d over key %d", how, len(all.Notes), rp.Params.HighestKey)
+		case !reflect.DeepEqual(kept.Notes, want.Notes):
+			t.Errorf("%s: %d notes under key %d, want the %d of the rip under none, in its order", how, len(kept.Notes), rp.Params.HighestKey, len(want.Notes))
+		case !reflect.DeepEqual(kept.Bars, want.Bars):
+			t.Errorf("%s: the bars under key %d are not those under none less their %d steps over it", how, rp.Params.HighestKey, dropped)
+		case !reflect.DeepEqual(kept, &want):
+			t.Errorf("%s: the rip under key %d, but its notes and bars, is not the rip under none", how, rp.Params.HighestKey)
+		}
+		for _, c := range highest {
+			if c.Kind != RipDropped || !over(c.MIDI) {
+				t.Errorf("%s: the highest key's stage %+v", how, c)
+			}
+		}
+		if how == "offline" && len(highest) != len(all.Notes)-len(want.Notes) {
+			t.Errorf("offline: the stages keep %d note(s) at the highest key, %d were not written", len(highest), len(all.Notes)-len(want.Notes))
+		}
 	}
 }
 

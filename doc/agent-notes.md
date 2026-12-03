@@ -942,6 +942,14 @@ that a document now states, and link the document instead.
   thresholds searched for pitch and start than under the built-in ones
   (stapes' agent notes hold the figures). A change to any of them is read by
   the ends' reading, not by the notes'.
+- **A note refused where the notes are laid moves no other.** A note's
+  brightness leaves out a partial another note under its window shares, the
+  grid's cues and the notes' lag read every note, and a line's voice is its
+  notes' mean, so a note dropped before `lay` moves the notes beside it; left
+  out there (`highest_key`) it moves none. A parameter that is no gene rides
+  beside the genes: `RipParamsFromGenes` starts from the defaults, so stapes'
+  bench `tune` writes a set without it, where `tune ... truth` keeps the
+  current set's.
 
 ## A live rip
 
