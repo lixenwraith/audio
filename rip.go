@@ -75,6 +75,11 @@ type RipParams struct {
 
 	KeyBars float64 `toml:"key_bars"` // what a key whose scale's tones fit best gains for the share of the music's bars whose chord is its tonic chord
 	KeyBar  float64 `toml:"key_bar"`  // the share of a bar's music a bar must hold to be one of the music's bars
+
+	// HighestKey is the highest MIDI key a note is written at, an instrument's
+	// top where a kind's set names one; 0 writes every key. It is no gene: a
+	// search never moves it
+	HighestKey int `toml:"highest_key,omitempty" json:",omitempty"`
 }
 
 // ripDrumsPerMinute is the least a drum strikes to be part of the music, ripLineNote
@@ -226,8 +231,15 @@ func ValidateRipParams(p RipParams) error {
 			return fmt.Errorf("rip: %s %v outside [%v,%v]", g.name, v, g.min, g.max)
 		}
 	}
+	if k := p.HighestKey; k != 0 && !RipPiano.Holds(k) {
+		return fmt.Errorf("rip: highest_key %d outside [%d,%d], or 0 for none", k, RipPiano.Min, RipPiano.Max-1)
+	}
 	return nil
 }
+
+// writes is whether a rip under p writes a note at midi: one over its highest
+// key, where it names one, is out of the instrument's range
+func (p RipParams) writes(midi int) bool { return p.HighestKey == 0 || midi <= p.HighestKey }
 
 // ripFile is the root of a rip parameters document.
 type ripFile struct {
@@ -1145,8 +1157,8 @@ func (f *RipFrames) claims(beats []int) (on, halves float64) {
 // lay lays the events on the grid as a rip at tempo bpm: its meter and key, each
 // bar's chord, beats and drums, the notes on their steps shift frames early, as
 // the pitch paths start late against the onsets the beats sit on, and the
-// transcript of every note heard; loud is each drum's loudest hit, the hits'
-// own where zero
+// transcript of every note heard but those over p's highest key, which every
+// stage and each note's brightness heard; loud is each drum's loudest hit
 func (g ripGrid) lay(f *RipFrames, x []float64, ev ripEvents, bpm float64, shift int, loud [InstrClap]float64, p RipParams) *Rip {
 	r := &Rip{BPM: int(math.Round(bpm)), Meter: g.m, Tuning: f.Tuning, Range: f.Pitches(), Root: ev.root, Scale: ev.scale, Downbeat: float64(g.lines[0]) * f.Hop, Bars: make([]RipBar, g.bars()), Params: p}
 	r.Progression = progression(f.barChroma(g), r.Root, r.Scale)
@@ -1179,6 +1191,19 @@ func (g ripGrid) lay(f *RipFrames, x []float64, ev ripEvents, bpm float64, shift
 		}
 	}
 	slices.SortFunc(r.Notes, func(a, b RipNote) int { return cmp.Compare(a.Start, b.Start) })
+	if p.HighestKey > 0 { // taken out last, so every other note and step keeps its place and its order
+		for _, n := range slices.Concat(ev.melody, ev.bass) {
+			if !p.writes(n.midi) {
+				ev.trace.note(StageHighest, RipDropped, WhyNone, n)
+			}
+		}
+		over := func(s Step) bool { return !p.writes(StepPitch(r.Root, r.Scale, s.Deg, s.Oct, s.Acc)) }
+		for b := range r.Bars {
+			bar := &r.Bars[b]
+			bar.Melody, bar.Under, bar.Bass = slices.DeleteFunc(bar.Melody, over), slices.DeleteFunc(bar.Under, over), slices.DeleteFunc(bar.Bass, over)
+		}
+		r.Notes = slices.DeleteFunc(r.Notes, func(n RipNote) bool { return !p.writes(n.MIDI) })
+	}
 	return r
 }
 

@@ -552,7 +552,9 @@ func (s *RipStream) freeze(f *RipFrames, x []float64, g ripGrid, ev ripEvents, f
 			} else {
 				s.melody = append(s.melody, nt)
 			}
-			notes = append(notes, RipNote{Start: float64(nt.start) * f.Hop, End: float64(nt.end) * f.Hop, MIDI: nt.midi, Vel: nt.vel, Bass: i == 1, Second: nt.second, Bright: bright, Bend: nt.bend, BendAt: nt.bendAt, Program: -1})
+			if s.p.writes(nt.midi) {
+				notes = append(notes, RipNote{Start: float64(nt.start) * f.Hop, End: float64(nt.end) * f.Hop, MIDI: nt.midi, Vel: nt.vel, Bass: i == 1, Second: nt.second, Bright: bright, Bend: nt.bend, BendAt: nt.bendAt, Program: -1})
+			}
 			if nt.start >= line-near {
 				tail = append(tail, nt)
 			}

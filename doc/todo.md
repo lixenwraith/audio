@@ -199,6 +199,19 @@ it. What it leaves, in order:
 - **Its loudness against a recording**: the head is taught on rendered loops alone, and
   no truth in use states a recorded hit's velocity.
 
+### Write no note over an instrument's highest key
+
+- Priority: P2
+- Affected files: `rip.go` (`lay`, `RipParams.HighestKey`), `ripstream.go`
+
+A rip writes every key unless its set names a highest one (`highest_key`, [Audio
+§9](audio.md#9-ripping-a-recording)), and only stapes' guitar set names one, E6, the
+top string's twenty-fourth fret. stapes' reading decides whether it stays: on a
+guitar no note over it and every other note as before, and on recordings no fit
+saw no labelled note lost; it goes by 31 January 2027 where no installed set names
+one. Left open: a rule by a note's own family inside a mix, where the recording's
+kind says nothing of the line.
+
 ### Walk the notes that start together in an order of their own
 
 - Priority: P2
