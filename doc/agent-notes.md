@@ -44,6 +44,11 @@ that a document now states, and link the document instead.
   its 32 s at v0.14.0, so the race step runs with `-timeout 20m`. A test that
   rips whole recordings costs CI that factor: keep one to the fewest bars that
   still fail when its rule breaks, and read the package's time in the PR's run.
+- A race between the supervisor and `Stop` is forced, not waited for: a sleep
+  laid over `supervise` ahead of its `failover` (`go test -overlay`), and for
+  players two scripts named `pacat` and `aplay` on a `PATH` of the test's own,
+  one that outlives the probe and exits, one that reads to its end. A failover
+  that attached after `Stop` left that player running and `Stop` waiting on it.
 - A labelled corpus for the rip renders offline with no device: register a bank and
   voices, `freezeSounds`, `newSoundCache().preloadAll(nil)`, `buildKit`,
   `NewSequencer(bpm, kit)` with patterns placed in its slots, then `Generate` over
