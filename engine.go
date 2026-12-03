@@ -322,18 +322,22 @@ func (ae *AudioEngine) supervise() {
 		case <-exit: // nil for OSS: blocks; mixer errors still covered
 		case <-ae.mixer.Errors():
 		}
-		if !ae.running.Load() {
+		if !ae.failover() {
 			return
 		}
-		ae.failover()
 	}
 }
 
-// failover kills the dead backend and attaches the next candidate
-// Exhausted candidates latch silent mode; mixer keeps state, skips writes
-func (ae *AudioEngine) failover() {
+// failover kills the dead backend and attaches the next candidate, and reports
+// whether the engine still runs: one Stop reached first attaches nothing, which
+// nothing would end and Stop would wait on. Exhausted candidates latch silent
+// mode; mixer keeps state, skips writes
+func (ae *AudioEngine) failover() bool {
 	ae.beMu.Lock()
 	defer ae.beMu.Unlock()
+	if !ae.running.Load() {
+		return false
+	}
 
 	if ae.cmd != nil && ae.cmd.Process != nil {
 		ae.cmd.Process.Kill()
@@ -349,9 +353,10 @@ func (ae *AudioEngine) failover() {
 	w, err := ae.nextBackendLocked()
 	if err != nil {
 		ae.silentMode.Store(true)
-		return
+		return true
 	}
 	ae.mixer.SwapOutput(w)
+	return true
 }
 
 // Stop terminates the engine. On return the mix goroutine has finished (see

@@ -321,6 +321,32 @@ func TestNullBackendLifecycle(t *testing.T) {
 	}
 }
 
+// TestAFailoverAfterStopAttachesNothing: a backend's death seen as the engine
+// stops finds it stopped and attaches no other, which nothing would end and
+// Stop would wait on.
+func TestAFailoverAfterStopAttachesNothing(t *testing.T) {
+	t.Cleanup(ResetRegistries)
+	ResetRegistries()
+
+	cfg := DefaultAudioConfig()
+	cfg.BaseSounds = testBank()
+	cfg.ForceBackend = BackendNameNull
+	ae, err := NewAudioEngine(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ae.Start(); err != nil {
+		t.Fatalf("start: %v", err)
+	}
+	ae.Stop()
+	next := filepath.Join(t.TempDir(), "next.wav")
+	ae.candidates = []*BackendConfig{{Type: BackendWAV, Name: "wav", Path: next}}
+	running := ae.failover()
+	if _, err := os.Stat(next); running || err == nil {
+		t.Fatalf("a failover after Stop reports the engine running %t, its next backend opened %t; want neither", running, err == nil)
+	}
+}
+
 func TestWAVBackendCapture(t *testing.T) {
 	t.Cleanup(ResetRegistries)
 	ResetRegistries()
