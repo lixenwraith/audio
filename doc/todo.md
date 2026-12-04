@@ -148,8 +148,9 @@ too often wrong for a rule to admit them yet.
 - Affected files: `account.go`, `judge.go`, `ripstream.go`
 
 A judge can rule the accounting's verdicts ([Audio
-§9](audio.md#9-ripping-a-recording)); none is accepted or shipped yet, and the
-installed scores stay until one is. What the stage leaves open:
+§9](audio.md#9-ripping-a-recording)): stapes fits one for every pair of models it
+installs, and the installed scores rule where none is loaded. What the stage leaves
+open:
 
 - **A followed sound is not cut.** A strike that comes back in the cell a
   followed note was struck in starts a note beside it; ending the followed
@@ -161,9 +162,6 @@ installed scores stay until one is. What the stage leaves open:
   dropped strike is measured against the notes the installed scores kept,
   under a judge against those it kept. The smallest close: rows written again
   under the first judge, if a fit on them measures better.
-- **The file names the notes weights alone.** The row's flux is the frame
-  model's onset head, so a judge run beside another frame model reads another
-  flux. The smallest close: the file names both checksums.
 - **In a stream a row ends at the newest frame.** A strike within eight frames
   of it reads zeros after it until the next read; frozen strikes are read two
   bars behind and are whole. The flux's level is binned as the registers'
