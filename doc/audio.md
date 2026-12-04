@@ -1381,6 +1381,18 @@ frames and let go: a rip holds its frames, 16 MB a minute of sound, and never th
 harmonic stack (179 MB a minute) or a model's outputs over the whole recording
 (the notes model's 93 MB a minute).
 
+The models learned each loop scaled to its own loudest sample, so `Hear` hears a
+passage far under the rest of its recording at its own level (`RipLift`): a frame
+whose loudest sample within 4 s either side, falling 10 dB a second past them,
+stands 12 dB or more under the recording's loudest is lifted to it, 30 dB at most,
+the lift rising and falling 10 dB a second so no frame's scale jumps, and the PCEN
+average follows the frame's scale. A recording that never drops 12 dB under its
+loudest for 8 s is lifted nowhere and heard as before, to the bit. A quiet passage
+is heard against a louder one for 4 s at their meeting and part of the way for the
+next seconds, 2 s more for every 20 dB between them past the first 12. `dynamics`
+reads the recording's own levels, so a lifted passage's notes still move by its
+loudness against the rest. A stream's ear lifts nothing.
+
 Every half second of frames the decoders read what is held. Once six bars
 of 4/4 are tracked, as the other meters need, the grid is decoded as offline and
 its beat, reading, tempo, meter and key hold, the key its first bars name, their
