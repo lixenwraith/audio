@@ -1004,8 +1004,9 @@ what sounds, which pitch is struck or let go and how hard (`RipFrames.Strike`,
 played with, so a rip through it also names the voices its registers were played
 with (`Rip.Voices`), the family playing the highest note (`RipFrames.Family`,
 shares over `RipFamilies`: piano, guitar, voice, bass, strings, winds, synth,
-drums or unknown), which no decoder reads yet, and the beat and the bar line
-(`ripmodels.HeadBeat`, `HeadDownbeat`). A head is read by its name wherever a
+drums or unknown), which no decoder reads and stapes reads for a recording's
+kind, and the beat and the bar line (`ripmodels.HeadBeat`, `HeadDownbeat`). A
+head is read by its name wherever a
 file lays it: a file without one of `FrameSpec`'s twelve, or with one of another
 size, is refused by the head's name, and a head no decoder reads is ignored.
 Every head added since those twelve is optional, its decoder running without it,
