@@ -148,8 +148,9 @@ too often wrong for a rule to admit them yet.
 - Affected files: `account.go`, `judge.go`, `ripstream.go`
 
 A judge can rule the accounting's verdicts ([Audio
-§9](audio.md#9-ripping-a-recording)); none is accepted or shipped yet, and the
-installed scores stay until one is. What the stage leaves open:
+§9](audio.md#9-ripping-a-recording)): stapes fits one for every pair of models it
+installs, and the installed scores rule where none is loaded. What the stage leaves
+open:
 
 - **A followed sound is not cut.** A strike that comes back in the cell a
   followed note was struck in starts a note beside it; ending the followed
@@ -161,9 +162,6 @@ installed scores stay until one is. What the stage leaves open:
   dropped strike is measured against the notes the installed scores kept,
   under a judge against those it kept. The smallest close: rows written again
   under the first judge, if a fit on them measures better.
-- **The file names the notes weights alone.** The row's flux is the frame
-  model's onset head, so a judge run beside another frame model reads another
-  flux. The smallest close: the file names both checksums.
 - **In a stream a row ends at the newest frame.** A strike within eight frames
   of it reads zeros after it until the next read; frozen strikes are read two
   bars behind and are whole. The flux's level is binned as the registers'
@@ -205,8 +203,8 @@ it. What it leaves, in order:
 - Affected files: `rip.go` (`lay`, `RipParams.HighestKey`), `ripstream.go`
 
 A rip writes every key unless its set names a highest one (`highest_key`, [Audio
-§9](audio.md#9-ripping-a-recording)), and only stapes' guitar set names one, E6, the
-top string's twenty-fourth fret. stapes' reading decides whether it stays: on a
+§9](audio.md#9-ripping-a-recording)), and only stapes' guitar set names one, A6 (93),
+a high A string's twenty-fourth fret. stapes' reading decides whether it stays: on a
 guitar no note over it and every other note as before, and on recordings no fit
 saw no labelled note lost; it goes by 31 January 2027 where no installed set names
 one. Left open: a rule by a note's own family inside a mix, where the recording's
