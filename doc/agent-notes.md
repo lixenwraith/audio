@@ -174,6 +174,12 @@ that a document now states, and link the document instead.
   bars an octave down above the bass, and a glide on such a track must be an
   interval every chord shares: an octave, a fifth, a fourth, or the fourth up
   to the fifth, the one whole tone all three triads hold.
+- A group plays at every tier's tempo, 115 to 188 bpm: a line read off a loop
+  at 96 rolls at 174 and 188, its notes as little as 0.08 s apart. Hold a
+  dense line to the tiers nearest its loop's tempo.
+- A drum's velocity picks its layer as well as its gain: a beat's velocities
+  times 0.7 lowered its RMS 4.0 to 4.3 dB, not the factor's 3.1, a hit at 0.9
+  landing on the 0.65 layer.
 - A save folds a lane to one `Drum` or `Line` and writes `late`, `bend`,
   `bend_at` and `prob` as arrays the lane's length when one step sets them: a
   bass line with one glide carries 48 zeros. It costs text, not the expansion
