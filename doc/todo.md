@@ -642,15 +642,19 @@ belong to.
 ### Retire the analysis
 
 - Priority: P3
-- Affected files: `rip.go` (`analysis`, `analysisEar`, `RipWAV`, `RipSamples`,
-  `RipHarnessKeys`), `ripstream.go`, the tests
+- Affected files: `rip.go` (`analysis`, `analysisEar`, `RipTestHarness`,
+  `RipHarnessKeys`), the tests
 
-The analysis is the tests' harness alone: no rip a person runs reaches it, stapes
-refusing a rip without its models. Some 47 of the package's tests rip through it
-(34 of `rip_test.go`'s, 8 of `ripstream_test.go`'s and 5 through the front ends
-built on it, `struck` and `widened`) and some 15 of stapes'. Close: those tests
-moved onto small fixture models or frames written by hand, then the analysis, its
-ear and the keys only it reads deleted, and a `Ripper` with no front end refused.
+The analysis is the tests' harness alone, reached by `RipTestHarness`: no rip a
+person runs reaches it, a `Ripper` with no front end being refused. 31 of the
+package's tests hear through it (22 of `rip_test.go`'s, 7 of
+`ripstream_test.go`'s and one each of `account_test.go`'s and
+`stages_test.go`'s, 5 of them through `struck` and `widened`, the front ends
+built on it), as do two benchmarks and 19 of stapes' tests. Close: those tests
+moved onto small fixture models or frames written by hand, then the analysis,
+its ear, `RipTestHarness` and the keys only it reads deleted. What a root
+without models does instead of refusing is to be designed later, on Lixen's
+word.
 
 ### Rewrite the history without the third-party names
 
