@@ -102,6 +102,71 @@ func BandFrames(x []float64, rate int) [][]float32 {
 	return out
 }
 
+// The models learned each loop scaled to its own loudest sample, so their ear hears
+// a passage far under the rest at its own level (RipLift): a frame whose loudest
+// sample within ripLiftSpan seconds, falling ripLiftFall dB a second past them,
+// stands ripLiftUnder dB or more under the recording's is lifted to it, ripLiftMost
+// dB at most, the lift moving ripLiftFall dB a second so no frame's scale jumps.
+const (
+	ripLiftSpan  = 4.0
+	ripLiftFall  = 10.0
+	ripLiftUnder = 12.0
+	ripLiftMost  = 30.0
+)
+
+// RipLift is the dB the models' ear lifts each frame of x, RipHop samples at
+// RipRate, by; nil where it lifts none, as for a recording of one level
+func RipLift(x []float64) []float64 {
+	n := (len(x) + RipHop - 1) / RipHop
+	loud, top := make([]float64, n), math.Inf(-1) // each frame's loudest sample, dB
+	for t := range loud {
+		m := 0.0
+		for _, v := range x[t*RipHop : min((t+1)*RipHop, len(x))] {
+			m = max(m, math.Abs(v))
+		}
+		loud[t] = 20 * math.Log10(max(m, 1e-12))
+		top = max(top, loud[t])
+	}
+	near, w := make([]float64, n), int(math.Round(ripLiftSpan/RipFrameSec))
+	for t, q := 0, []int(nil); t < n+w; t++ { // the loudest within the span, q its candidates' frames
+		if t < n {
+			for len(q) > 0 && loud[q[len(q)-1]] <= loud[t] {
+				q = q[:len(q)-1]
+			}
+			q = append(q, t)
+		}
+		if c := t - w; c >= 0 {
+			for q[0] < c-w {
+				q = q[1:]
+			}
+			near[c] = loud[q[0]]
+		}
+	}
+	fall := ripLiftFall * RipFrameSec
+	for t := 1; t < n; t++ {
+		near[t] = max(near[t], near[t-1]-fall)
+	}
+	for t := n - 2; t >= 0; t-- {
+		near[t] = max(near[t], near[t+1]-fall)
+	}
+	lift, lifted := make([]float64, n), false
+	for t, v := range near {
+		if top-v >= ripLiftUnder {
+			lift[t], lifted = min(top-v, ripLiftMost), true
+		}
+	}
+	if !lifted {
+		return nil
+	}
+	for t := 1; t < n; t++ {
+		lift[t] = min(lift[t], lift[t-1]+fall)
+	}
+	for t := n - 2; t >= 0; t-- {
+		lift[t] = min(lift[t], lift[t+1]+fall)
+	}
+	return lift
+}
+
 // BandStream is BandFrames as a recording plays, its samples as they are: Write
 // takes its next samples at RipRate and returns the frames they finish, frame t
 // once sample t·RipHop+RipBandsAhead is in, and Close those its end finishes, each

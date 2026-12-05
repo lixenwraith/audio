@@ -350,21 +350,38 @@ func sureSpread(notes *transformer.Model) (lo, hi float32) {
 	return lo, hi
 }
 
-// Hear hears a recording through the ear (Ear) a step at a time, its loudest
-// sample read first, so every frame is scaled as the whole recording's, and
-// each model waiting its reach, so each head is what the model gives over the
-// whole; each step's heads are read into the frames and let go, so neither the
-// harmonic stack nor a model's outputs are held for the whole recording.
+// Hear hears a recording through the ear (Ear) a step at a time, every frame
+// scaled by the recording's loudest sample, read first, but where RipLift lifts a
+// passage to its own, and each model waiting its reach, so each head is what the
+// model gives over the whole; each step's heads are read into the frames and let
+// go, so neither the stack nor a model's outputs are held for the whole recording.
 func (fe *FrontEnd) Hear(x []float64, rate int, _ audio.RipParams) (*audio.RipFrames, error) {
 	x = audio.Resample(x, rate, audio.RipRate)
+	lift := audio.RipLift(x)
+	f := fe.hear(x, lift)
+	if lift != nil { // its drums at the recording's own level, as a kit plays under the rest
+		whole := fe.hear(x, nil)
+		f.Onset, f.Struck, f.StruckVel = whole.Onset, whole.Struck, whole.StruckVel
+	}
+	return f, nil
+}
+
+// hear is x's frames, x at RipRate, each scaled by the loudest sample less its lift
+func (fe *FrontEnd) hear(x, lift []float64) *audio.RipFrames {
 	e := fe.newEar(0, false)
 	for _, v := range x {
 		e.peak = max(e.peak, math.Abs(v))
 	}
+	if lift != nil {
+		e.scales = make([]float64, len(lift))
+		for t, g := range lift {
+			e.scales[t] = e.peak * math.Pow(10, -g/20)
+		}
+	}
 	f := fe.frames((len(x) + audio.RipHop - 1) / audio.RipHop)
 	e.feed(x, func(outs [][][]float32) { fe.readInto(f, outs) })
 	fe.readInto(f, e.end())
-	return f, nil
+	return f
 }
 
 // pcen says whether the models hear the PCEN planes: one over the stack, which
@@ -575,6 +592,7 @@ type ear struct {
 	bands   *audio.BandStream
 	n       int         // samples heard
 	peak    float64     // the loudest of them, or the recording's where Hear sets it first
+	scales  []float64   // each frame's scale where Hear lifts a passage, nil for peak's
 	fresh   [][]float64 // the frames no model has taken: each band's energy, the samples as they are
 	avg     []float64   // the bands' PCEN average before them, against avgPeak; nil at the start
 	avgPeak float64
@@ -701,18 +719,26 @@ func scaled(e [][]float64, peak float64) [][]float32 {
 	return out
 }
 
-// hear runs the fresh frames through the models, against the loudest sample
-// heard, the recording's last when end, and gives each model's outputs for
-// frames next to upto
+// hear runs the fresh frames through the models, each against its scale (the
+// loudest sample heard, the recording's last when end, or a passage's) and gives
+// each model's outputs for frames next to upto
 func (e *ear) hear(upto int, end bool) [][][]float32 {
-	if c := e.avgPeak / e.peak; c < 1 { // the average against the loudest sample now
-		for b := range e.avg {
-			e.avg[b] *= c * c
-		}
-	}
-	e.avgPeak = e.peak
 	var in, stack [][]float32
-	in, e.avg = features(scaled(e.fresh, e.peak), e.fe.pcen(), e.avg)
+	for i := 0; i < len(e.fresh); { // a run of frames of one scale at a time
+		s, j := e.scale(e.taken+i), i+1
+		for j < len(e.fresh) && e.scale(e.taken+j) == s {
+			j++
+		}
+		if c := e.avgPeak / s; e.avgPeak > 0 && c != 1 { // the average against this scale
+			for b := range e.avg {
+				e.avg[b] *= c * c
+			}
+		}
+		e.avgPeak = s
+		var run [][]float32
+		run, e.avg = features(scaled(e.fresh[i:j], s), e.fe.pcen(), e.avg)
+		in, i = append(in, run...), j
+	}
 	e.taken, e.fresh = e.taken+len(e.fresh), e.fresh[:0]
 	outs := make([][][]float32, len(e.models))
 	for i, h := range e.models {
@@ -731,6 +757,14 @@ func (e *ear) hear(upto int, end bool) [][][]float32 {
 	}
 	e.next = upto
 	return outs
+}
+
+// scale is frame t's: where Hear lifts it, or the loudest sample heard
+func (e *ear) scale(t int) float64 {
+	if t < len(e.scales) {
+		return e.scales[t]
+	}
+	return e.peak
 }
 
 // bandFloor is the energy 80 dB under a full-scale sine's, where the logarithm floors
