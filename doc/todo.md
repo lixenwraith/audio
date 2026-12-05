@@ -328,6 +328,16 @@ voice ([Audio §9](audio.md#9-ripping-a-recording)). What is left:
 - A frame's thirteenth most salient pitch and on are told nothing; a note is
   read on its other frames. How many notes of a dense recording are told on
   under half their frames is not counted yet.
+- `voiceOf` returns the voice after `lasting` alone, so stapes' fit holds a
+  line's decay time to the raised value. On generated loops whose labels state
+  each voice (stapes' prompt BX, `rounds/bx` in the lab), the heads' own decay
+  time is nearer the label on modal lines (RMS 0.167 against 0.282 clean, 0.210
+  against 0.275 augmented) and on string lines; the fit held to it comes 0.186
+  to 0.158 from the label clean and 0.235 to 0.227 augmented, no other gene and
+  not the fit's measure moving. Ring is not: on string lines the raised ring is
+  nearer (0.141 against 0.408). What closes it: the rip's voice keeps the heads'
+  own decay time beside the raised one, every rip's bytes unchanged, and
+  stapes' hold walks decay time to it.
 
 ### Read a score and the analysis over the piano's pitches
 
