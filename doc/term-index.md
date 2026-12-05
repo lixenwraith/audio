@@ -101,7 +101,7 @@ in a definition are entries of their own. Links point to the section of the
 
 ## K
 
-**kit's pieces** (also: `HeadTom`, `HeadHat`, `HeadCymbal`, piece, tom, hat, cymbal) — The **frame model**'s three heads beside the drums' three lines that say a tom, a hat (closed, open or pedalled) or a cymbal (a ride, its bell or a crash) is struck at a frame, as stapes' trainer names them (`PIECES`, by E-GMD's General MIDI keys): a file gives all three or none, and no decoder reads them yet. See also **strike of no pitch**. [Audio §9](audio.md#9-ripping-a-recording) · `ripmodels` `HeadTom`, `HeadHat`, `HeadCymbal`
+**kit's pieces** (also: `HeadTom`, `HeadHat`, `HeadCymbal`, `RipPieces`, `RipFrames.Pieces`, `pieceHits`, `tom`, `cymbal`, `InstrTom`, `InstrCymbal`, `DrumCount`, piece, tom, hat, cymbal) — The **frame model**'s three heads beside the drums' three lines that say a tom, a hat (closed, open or pedalled) or a cymbal (a ride, its bell or a crash) is struck at a frame, as stapes' trainer names them (`PIECES`, by E-GMD's General MIDI keys), a file giving all three or none. A **rip** reads them as names for strikes, never as strikes: a hihat's hit the cymbal's head is surer of is a cymbal, and a tom, or a cymbal the line leaves, is its head's peak over its bar where the struck head strikes; the hat's head alone writes nothing and the kick and snare are as they were. A tom and a cymbal are drums of the engine's beside the four (`InstrTom`, `InstrCymbal`), a bar a lane each. See also **strike of no pitch**. [Audio §9](audio.md#9-ripping-a-recording) · `audio` rip.go `pieceHits`; `ripmodels` `HeadTom`, `HeadHat`, `HeadCymbal`
 
 ## L
 

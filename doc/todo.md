@@ -189,13 +189,15 @@ it. What it leaves, in order:
   what they sound like, and one instant's strikes told apart, as one hit stands for
   all of them now; read on E-GMD's takes by the pairs of strikes told alike or apart
   as their keys are. A frame model may name a tom, a hat or a cymbal (`HeadTom`,
-  `HeadHat`, `HeadCymbal`), which `ripmodels` knows and nothing reads: the frames
-  carry them and the drums' decode writes a hit on the piece they name, the kick's
-  and the snare's lines first, read by stapes on E-GMD's test takes by piece and on
-  every kind beside the three lines; the heads go with this item's date where not.
-- **A kit of pieces in the engine**: the sequencer plays four percussion instruments
-  and a hit names one of three, so more than three pieces cannot be played; read by a
-  take's song rendered and scored against its recording beside the three lines' song.
+  `HeadHat`, `HeadCymbal`), and a rip writes a tom and a cymbal where the struck head
+  strikes (`pieceHits`), read by stapes on E-GMD's test takes by the five drums and on
+  every kind beside the three lines; they go with this item's date where not. Left:
+  their bars (`tom`, `cymbal`) fitted by piece on truth and read back by kind, and a
+  stream's bars carry no piece (`Final`'s rip does).
+- **A kit of pieces in the engine**: a tom and a cymbal are drums of the engine's
+  (`InstrTom`, `InstrCymbal`) with no sound of their own yet, no General MIDI key a
+  rip writes them on and no lane in a ripped song; read by a take's song rendered and
+  scored against its recording beside the three lines' song.
 - **The bars**: a strike of no line lies on no step, so it is in no pattern and no
   song, and a stream's bars carry none (`Final`'s rip does).
 - **Its loudness against a recording**: the head is taught on rendered loops alone, and

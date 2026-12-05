@@ -17,12 +17,15 @@ const (
 	InstrSnare      = model.InstrSnare
 	InstrHihat      = model.InstrHihat
 	InstrClap       = model.InstrClap
+	InstrTom        = model.InstrTom
+	InstrCymbal     = model.InstrCymbal
 	InstrBass       = model.InstrBass
 	InstrPiano      = model.InstrPiano
 	InstrPad        = model.InstrPad
 	InstrLead       = model.InstrLead
 	InstrPluck      = model.InstrPluck
 	InstrumentCount = model.InstrumentCount
+	DrumCount       = model.DrumCount
 )
 
 // InstrumentByName resolves an instrument's name: the drums and tonal voices the

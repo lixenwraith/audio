@@ -87,7 +87,7 @@ type AudioEngine struct {
 
 	kitMu   sync.Mutex
 	offline [InstrumentCount][2]offlineDrum // the drums RenderLines last played, the latest first, by kitMu
-	drums   [InstrClap + 1]string           // the sound each drum plays, SetKit's; "" its own, by kitMu
+	drums   [DrumCount]string               // the sound each drum plays, SetKit's; "" its own, by kitMu
 
 	running    atomic.Bool
 	paused     atomic.Bool
@@ -817,7 +817,7 @@ func (ae *AudioEngine) RenderBars(timeline [][MusicSlots]PatternID, heads []BarH
 	ae.mu.RUnlock()
 	k := &kit{voices: voiceTable(), tuning: math.Pow(2, ae.Tuning()/1200)}
 	if only != nil {
-		k.only = make([]bool, max(len(k.voices), int(InstrClap)+1))
+		k.only = make([]bool, max(len(k.voices), int(DrumCount)))
 		for _, i := range only {
 			if i >= 0 && int(i) < len(k.only) {
 				k.only[i] = true
@@ -871,7 +871,7 @@ func (ae *AudioEngine) RenderBars(timeline [][MusicSlots]PatternID, heads []BarH
 // RenderLines alike, as a song plays its matched kit; a drum it leaves out, or a
 // nil kit, plays its own sound
 func (ae *AudioEngine) SetKit(kit map[string]string) error {
-	var names [InstrClap + 1]string
+	var names [DrumCount]string
 	for drum, sound := range kit {
 		i, ok := InstrumentByName(drum)
 		if !ok || !i.IsDrum() {
@@ -898,10 +898,10 @@ func (ae *AudioEngine) SetKit(kit map[string]string) error {
 }
 
 // drumNames is the sound each drum plays, as SetKit bound it
-func (ae *AudioEngine) drumNames() [InstrClap + 1]string {
+func (ae *AudioEngine) drumNames() [DrumCount]string {
 	ae.kitMu.Lock()
 	defer ae.kitMu.Unlock()
-	var out [InstrClap + 1]string
+	var out [DrumCount]string
 	for i, n := range ae.drums {
 		out[i] = cmp.Or(n, drumSoundNames[i])
 	}

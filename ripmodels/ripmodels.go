@@ -55,6 +55,9 @@ const (
 	HeadCymbal = "cymbal"
 )
 
+// pieceHeads are the heads of a kit's pieces in audio.RipPieces' order
+var pieceHeads = [len(audio.RipPieces)]string{HeadTom, HeadHat, HeadCymbal}
+
 // Layout names the constant a weight file states the layout of the frames it was
 // built for by, audio.RipLayout: a file of another layout, or of none, is refused
 const Layout = "layout"
@@ -132,7 +135,7 @@ var heads = []head{
 	{name: HeadDownbeat, frame: 1, frameCore: true},
 	{name: HeadStruck, frame: 1, with: "what is struck"},
 	{name: HeadStruckVel, frame: 1, with: "what is struck"},
-	{name: HeadTom, frame: 1, with: "a kit's pieces"}, // read by no decoder yet
+	{name: HeadTom, frame: 1, with: "a kit's pieces"},
 	{name: HeadHat, frame: 1, with: "a kit's pieces"},
 	{name: HeadCymbal, frame: 1, with: "a kit's pieces"},
 	{name: HeadCents, per: 2, stack: true}, // a probe's notes model has none, and rips as its start did
@@ -377,7 +380,7 @@ func (fe *FrontEnd) Hear(x []float64, rate int, _ audio.RipParams) (*audio.RipFr
 	f := fe.hear(x, lift)
 	if lift != nil { // its drums at the recording's own level, as a kit plays under the rest
 		whole := fe.hear(x, nil)
-		f.Onset, f.Struck, f.StruckVel = whole.Onset, whole.Struck, whole.StruckVel
+		f.Onset, f.Struck, f.StruckVel, f.Pieces = whole.Onset, whole.Struck, whole.StruckVel, whole.Pieces
 	}
 	return f, nil
 }
@@ -445,6 +448,11 @@ func (fe *FrontEnd) frames(n int) *audio.RipFrames {
 	if _, ok := fe.from[HeadStruck]; ok {
 		f.Struck, f.StruckVel = make([]float64, 0, n), make([]float64, 0, n)
 	}
+	if _, ok := fe.from[HeadTom]; ok {
+		for k := range f.Pieces {
+			f.Pieces[k] = make([]float64, 0, n)
+		}
+	}
 	if _, ok := fe.from[HeadCents]; ok {
 		f.Cents, f.CentsError = make([]float32, 0, n*rg.Len()), make([]float32, 0, n*rg.Len())
 	}
@@ -458,7 +466,7 @@ func (fe *FrontEnd) frames(n int) *audio.RipFrames {
 // the model that gives it: the onset and drum scores as strengths, the pitch
 // scores as salience and chroma, the wave scores and voice genes, and where a
 // model gives them the strikes, releases, velocities, family shares, beat,
-// downbeat, what is struck, cents and what plays each pitch
+// downbeat, what is struck, a kit's pieces, cents and what plays each pitch
 func (fe *FrontEnd) readInto(f *audio.RipFrames, outs [][][]float32) {
 	// head is a head's scores at frame t; nil for none
 	head := func(name string, t int) []float32 {
@@ -473,6 +481,7 @@ func (fe *FrontEnd) readInto(f *audio.RipFrames, outs [][][]float32) {
 		into *[]float32
 	}{{HeadStrike, &f.Strike}, {HeadRelease, &f.Release}, {HeadVelocity, &f.Velocity}}
 	_, struck := fe.from[HeadStruck]
+	_, pieces := fe.from[HeadTom]
 	_, cents := fe.from[HeadCents]
 	_, told := fe.from[HeadPitchFamily]
 	if _, ok := fe.from[HeadSure]; ok && n > 0 {
@@ -509,6 +518,11 @@ func (fe *FrontEnd) readInto(f *audio.RipFrames, outs [][][]float32) {
 		f.Beat, f.Downbeat = append(f.Beat, sigmoid(head(HeadBeat, t)[0])), append(f.Downbeat, sigmoid(head(HeadDownbeat, t)[0]))
 		if struck {
 			f.Struck, f.StruckVel = append(f.Struck, sigmoid(head(HeadStruck, t)[0])), append(f.StruckVel, sigmoid(head(HeadStruckVel, t)[0]))
+		}
+		if pieces {
+			for k, name := range pieceHeads {
+				f.Pieces[k] = append(f.Pieces[k], sigmoid(head(name, t)[0]))
+			}
 		}
 		if cents {
 			c := head(HeadCents, t)

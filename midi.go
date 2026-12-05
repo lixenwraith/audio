@@ -515,13 +515,13 @@ func (m *MIDIScore) Song(name string) ([]*PatternDef, *SongDef, []string) {
 		notes       []midiNote
 	}
 	var lines []line
-	var drums [InstrClap + 1][]midiNote
+	var drums [DrumCount][]midiNote
 	unkit := map[byte]int{}                  // the hits of a drum key no piece plays
 	nearest := map[InstrumentType][]string{} // the programs no row writes, by the voice they play on
 	for _, p := range m.parts {
 		if p.notes[0].ch == midiDrums {
 			for _, n := range p.notes {
-				if d := midiDrum(n.key, InstrClap+1); d >= 0 {
+				if d := midiDrum(n.key, DrumCount); d >= 0 {
 					drums[d] = append(drums[d], n)
 				} else {
 					unkit[n.key]++
