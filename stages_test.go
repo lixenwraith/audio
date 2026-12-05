@@ -20,7 +20,7 @@ func TestARipsStagesAreItsOwn(t *testing.T) {
 	for name, c := range map[string]struct {
 		fe  RipFrontEnd
 		ran []string
-	}{"strikes": {struck{}, []string{"accounting", "bars", "picks", "strikes"}}, "the analysis": {nil, []string{"bars", "path", "picks"}}} {
+	}{"strikes": {struck{}, []string{"accounting", "bars", "picks", "strikes"}}, "the analysis": {RipTestHarness(), []string{"bars", "path", "picks"}}} {
 		rp := Ripper{Params: DefaultRipParams(), FrontEnd: c.fe}
 		plain, err := rp.Samples(buf, AudioSampleRate)
 		if err != nil {

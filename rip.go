@@ -647,9 +647,8 @@ type RipLiveFrontEnd interface {
 	Ear(p RipParams, spectrum bool) (RipEar, error)
 }
 
-// Ripper rips with a front end of its choosing; a nil FrontEnd is the package's
-// own analysis, the tests' harness, which no rip a person runs reaches (stapes
-// refuses a rip without its models).
+// Ripper rips with a front end of its choosing; with none it rips nothing, every
+// entry refusing it.
 type Ripper struct {
 	// Grid is the tempo and downbeat to read the recording on, nil to decode them
 	Grid     *RipGrid
@@ -729,20 +728,14 @@ func (rp Ripper) pinnedMeter() Meter {
 	return Meter{}
 }
 
-// RipWAV reads a WAV stream and rips it with the package's analysis, the tests'
-// harness (analysis): no rip a person runs reaches it.
-func RipWAV(r io.Reader, p RipParams) (*Rip, error) {
-	return Ripper{Params: p}.WAV(r)
-}
-
-// RipSamples rips a mono recording at rate with the package's analysis, the
-// tests' harness (analysis): no rip a person runs reaches it.
-func RipSamples(x []float64, rate int, p RipParams) (*Rip, error) {
-	return Ripper{Params: p}.Samples(x, rate)
-}
+// errNoFrontEnd is what every entry of a Ripper with no front end returns
+var errNoFrontEnd = errors.New("rip: no front end to hear the recording with")
 
 // WAV reads a WAV stream and rips it.
 func (rp Ripper) WAV(r io.Reader) (*Rip, error) {
+	if rp.FrontEnd == nil {
+		return nil, errNoFrontEnd
+	}
 	x, rate, err := ReadWAV(r)
 	if err != nil {
 		return nil, err
@@ -756,6 +749,9 @@ func (rp Ripper) WAV(r io.Reader) (*Rip, error) {
 // degree with the semitones left as an accidental. A front end that names
 // voices leaves the registers' voices on the rip.
 func (rp Ripper) Samples(x []float64, rate int) (*Rip, error) {
+	if rp.FrontEnd == nil {
+		return nil, errNoFrontEnd
+	}
 	if rate <= 0 || len(x) < 4*rate {
 		return nil, errors.New("rip: the recording is shorter than four seconds")
 	}
@@ -1457,12 +1453,17 @@ func (r *Rip) Patterns(name string, bars int) []*PatternDef {
 	return out
 }
 
-// analysis is the package's own front end, kept as the tests' harness and to be
-// removed (doc/todo.md): one pass over the spectrogram, each frame split into a
-// harmonic and a percussive part by medians across time and frequency, the drums
-// where the percussive magnitude rose, the pitches by a harmonic salience. No rip
-// a person runs reaches it; RipHarnessKeys are the parameters only it reads.
+// analysis is the package's own front end, reached by RipTestHarness alone: no
+// rip a person runs reaches it, and it is the tests' until they stand on small
+// fixture models, then removed (doc/todo.md). Each frame splits into harmonic and
+// percussive parts by medians across time and frequency, the drums where the
+// percussive part rose, the pitches by a harmonic salience.
 type analysis struct{}
+
+// RipTestHarness is the package's analysis as a front end, the tests' alone: no
+// rip a person runs reaches it, and it goes once the tests stand on small fixture
+// models (doc/todo.md).
+func RipTestHarness() RipLiveFrontEnd { return analysis{} }
 
 // RipHarnessKeys are the keys of RipParams only the analysis reads: a set that
 // names one loads, and no rip with models reads it.
