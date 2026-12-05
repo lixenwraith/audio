@@ -1181,13 +1181,9 @@ func (g ripGrid) lay(f *RipFrames, x []float64, ev ripEvents, bpm float64, shift
 	for i := range r.Beats {
 		r.Beats[i] = float64(g.beat(i)) * f.Hop
 	}
+	loud = lineLoud(ev.hits, loud) // each whole line's loudest: a hit named a cymbal leaves it as loud as on it
 	hits := ev.hits
-	if named := ev.pieces.cymbal; named != nil { // the hihat's hits a cymbal's head names leave its line, as loud as on it
-		if loud[InstrHihat] == 0 {
-			for _, h := range ev.hits[InstrHihat] {
-				loud[InstrHihat] = max(loud[InstrHihat], h.strength)
-			}
-		}
+	if named := ev.pieces.cymbal; named != nil { // the hihat's hits a cymbal's head names leave its line
 		hits[InstrHihat] = nil
 		for i, h := range ev.hits[InstrHihat] {
 			if !named[i] {
@@ -1195,7 +1191,7 @@ func (g ripGrid) lay(f *RipFrames, x []float64, ev ripEvents, bpm float64, shift
 				continue
 			}
 			ev.trace.hit(StageBars, RipDropped, WhyCymbal, InstrHihat, h.frame, 0)
-			g.hit(r, InstrCymbal, h.frame, 0.4+0.6*h.strength/loud[InstrHihat])
+			g.hit(r, InstrCymbal, h.frame, hitVel(h.strength, loud[InstrHihat]))
 		}
 	}
 	g.drums(r, hits, loud, ev.trace)
@@ -3425,17 +3421,12 @@ func (f *RipFrames) pieceHits(hits [InstrClap][]ripHit, from int, p RipParams) r
 }
 
 // drums quantizes the hits to the grid, a hit's velocity its strength against
-// the drum's loudest, loud's where it is not zero; tr keeps where each went
+// its line's loudest (lineLoud); tr keeps where each went
 func (g *ripGrid) drums(r *Rip, hits [InstrClap][]ripHit, loud [InstrClap]float64, tr *ripTrace) {
+	loud = lineLoud(hits, loud)
 	for d := range hits {
-		loudest := loud[d]
 		for _, h := range hits[d] {
-			if loud[d] == 0 {
-				loudest = max(loudest, h.strength)
-			}
-		}
-		for _, h := range hits[d] {
-			bar, step, why := g.hit(r, InstrumentType(d), h.frame, 0.4+0.6*h.strength/loudest)
+			bar, step, why := g.hit(r, InstrumentType(d), h.frame, hitVel(h.strength, loud[d]))
 			if tr == nil {
 				continue
 			}
@@ -3446,6 +3437,25 @@ func (g *ripGrid) drums(r *Rip, hits [InstrClap][]ripHit, loud [InstrClap]float6
 			}
 		}
 	}
+}
+
+// lineLoud is each line's loudest hit: loud's where it is not zero, else the
+// strongest of the line's hits
+func lineLoud(hits [InstrClap][]ripHit, loud [InstrClap]float64) [InstrClap]float64 {
+	for d, hs := range hits {
+		if loud[d] == 0 {
+			for _, h := range hs {
+				loud[d] = max(loud[d], h.strength)
+			}
+		}
+	}
+	return loud
+}
+
+// hitVel is a line's hit's velocity: its strength against the line's loudest,
+// 0.4 for none to 1 for the loudest
+func hitVel(strength, loudest float64) float64 {
+	return 0.4 + 0.6*strength/loudest
 }
 
 // hit quantizes a drum's hit to the grid, the louder of two on one step kept:

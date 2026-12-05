@@ -338,6 +338,13 @@ func (fe *FrontEnd) digest(names []string) (uint64, error) {
 	return h.Sum64(), nil
 }
 
+// Gives says whether a head by that name is read, from whichever model gives it:
+// frames kept before a head was read lack it
+func (fe *FrontEnd) Gives(head string) bool {
+	_, ok := fe.from[head]
+	return ok
+}
+
 // gives says whether model i gives any head the decoders read
 func (fe *FrontEnd) gives(i int) bool {
 	for _, at := range fe.from {

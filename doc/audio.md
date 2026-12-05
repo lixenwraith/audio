@@ -1021,6 +1021,7 @@ as the two of what is struck of no pitch are (`HeadStruck`, `HeadStruckVel`,
 which a model gives both of or neither) and the three of a kit's pieces, a tom, a
 hat and a cymbal, named as the trainer names them (`HeadTom`, `HeadHat`,
 `HeadCymbal`, all three or none; `RipFrames.Pieces`, in `RipPieces`' order).
+`FrontEnd.Gives` says whether a head is read, as frames kept before it was lack it.
 From strikes both registers' notes start where a pitch is struck, as hard
 as it was, and last while
 it sounds or until it is let go (`Release`, the pitch ringing on as far as a new
@@ -1097,7 +1098,8 @@ leaves, is its head's peak over `tom` or `cymbal` where the struck head's peak o
 writes nothing, and the kick's and the snare's lines are as they were (`pieceHits`).
 `tom` and `cymbal` start at the trainer's half-sure, as `struck` does, until a fit
 sets them; a bar holds the toms and cymbals beside the three (`RipBar.Drums`, a lane
-a drum, `DrumCount`), and `MatchHits` reads hits drum by drum over every drum. A register's voice is the mean of the frames' genes over its
+a drum, `DrumCount`), and `MatchHits` reads hits drum by drum over every drum. A
+stream's bars name no piece, as its rip keeps no strike: its `Final` names them. A register's voice is the mean of the frames' genes over its
 notes, one voice over the melody's two lines, on a modal bank whatever wave the
 head names, as it names saw through a phone's narrow band; where a notes model
 says what plays each pitch (below), a line's voice is its own notes' instead.

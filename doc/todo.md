@@ -192,8 +192,7 @@ it. What it leaves, in order:
   `HeadHat`, `HeadCymbal`), and a rip writes a tom and a cymbal where the struck head
   strikes (`pieceHits`), read by stapes on E-GMD's test takes by the five drums and on
   every kind beside the three lines; they go with this item's date where not. Left:
-  their bars (`tom`, `cymbal`) fitted by piece on truth and read back by kind, and a
-  stream's bars carry no piece (`Final`'s rip does).
+  their bars (`tom`, `cymbal`) fitted by piece on truth and read back by kind.
 - **A kit of pieces in the engine**: a tom and a cymbal are drums of the engine's
   (`InstrTom`, `InstrCymbal`) with no sound of their own yet, no General MIDI key a
   rip writes them on and no lane in a ripped song; read by a take's song rendered and
@@ -558,7 +557,9 @@ wave (0.69, of rms 1.45), 0.05 for the voice (0.20) and 0.03 for the family
 TestTheEarHearsAsTheWholeRecording -v -args -model <file> -notes <file> -wav
 <file>` logs each head's under both waits; the tempo, meter and key held from
 the first six bars, so a recording that changes meter or key reads on in the
-first until `Final`; and the notes' lag, a median taken as they come, which
+first until `Final`; its bars name no kit's piece, as they keep no strike, until
+`Final` (pieces in them want a reading of a live rip's drums against `Final`'s,
+which stapes' `live` does not take); and the notes' lag, a median taken as they come, which
 moved one note a bar a step in five early bars of the loop at 175 bpm. The
 smallest close: measure on the phone, and score a trained model's stream at each
 wait against its offline rip (`MatchBars`, `BarDistance`).

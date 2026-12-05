@@ -515,7 +515,8 @@ func headLines(r *Rip) (lines []int) {
 // strikes is a tom and one where it does not is none, the hat's peak alone is
 // nothing, a hihat hit the cymbal's head is surer of than the hat's is a cymbal at
 // the line's velocity, one the hat's is surer of stays, and a cymbal's peak the
-// line leaves where the struck head strikes is one; the kick and snare as without
+// line leaves where the struck head strikes is one; the kick and snare as without.
+// A stream's bars name none, and its Final names them as the file's rip does.
 func TestAKitsPieceNamesAStrikeAndStrikesNone(t *testing.T) {
 	const n, beat = 1200, 40
 	frames := func(pieces bool) *RipFrames {
@@ -598,6 +599,31 @@ func TestAKitsPieceNamesAStrikeAndStrikesNone(t *testing.T) {
 	}
 	if !reflect.DeepEqual(with[InstrKick], without[InstrKick]) || !reflect.DeepEqual(with[InstrSnare], without[InstrSnare]) {
 		t.Error("the pieces moved the kick's or the snare's line")
+	}
+	var live [2]*Rip // streamed: its bars as with no pieces, its Final as the file's rip
+	for i, pieces := range []bool{false, true} {
+		s, err := NewRipStream(Ripper{FrontEnd: headFront{frames(pieces)}, Params: DefaultRipParams()})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for at, block := 0, RipRate/20; at < len(x); at += block {
+			if err := s.Write(x[at:min(at+block, len(x))], RipRate); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if live[i], err = s.Close(); err != nil {
+			t.Fatal(err)
+		}
+		final, err := s.Final()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !reflect.DeepEqual(final.Hits(), rips[i].Hits()) {
+			t.Errorf("pieces %v: a stream's Final has hits %v, the file's rip %v", pieces, by(final), by(rips[i]))
+		}
+	}
+	if len(live[0].Hits()) == 0 || !reflect.DeepEqual(live[1].Hits(), live[0].Hits()) {
+		t.Errorf("a stream's bars hold hits %v with the pieces, want those it holds without them %v", by(live[1]), by(live[0]))
 	}
 }
 

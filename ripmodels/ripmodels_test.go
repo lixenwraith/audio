@@ -484,11 +484,16 @@ func TestAKitsPiecesAreReadIntoTheFrames(t *testing.T) {
 	full.Dim, full.Heads, full.Layers, full.FFN, full.Window = cfg.Dim, cfg.Heads, cfg.Layers, cfg.FFN, cfg.Window
 	x, _ := struck(2)
 	var heard []*audio.RipFrames
-	for _, c := range []transformer.Config{cfg, full} {
+	for i, c := range []transformer.Config{cfg, full} {
 		m, _ := transformer.NewRandom(c, 1) // the output layer is drawn last: heads after it leave the rest
 		fe, err := New(m)
 		if err != nil {
 			t.Fatal(err)
+		}
+		for _, name := range pieceHeads {
+			if fe.Gives(name) != (i == 1) {
+				t.Errorf("a model with the pieces %v: Gives(%s) %v", i == 1, name, !(i == 1))
+			}
 		}
 		f, err := fe.Hear(x, audio.RipRate, audio.DefaultRipParams())
 		if err != nil {
