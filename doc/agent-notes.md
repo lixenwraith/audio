@@ -647,6 +647,14 @@ that a document now states, and link the document instead.
   the old one. `-update` keeps the band frames' bits while this code reads them
   to rounding, since a 386 build or `GOAMD64=v3`'s fused multiply-adds move
   their last bits with no change to the code.
+- **A head read through the ear is the trainer's `validation` line on the same
+  takes.** The trainer reads its `--validate` corpus in windows of 512 frames, a
+  frame model's reach (284 frames with the convolution's blocks) cut at each
+  edge and a hit's mark an edge cuts counted on both sides. Through the ear over
+  whole recordings, E-GMD's test third read every line and the kit's pieces
+  within 0.005 of that line but the cymbal (0.730, 0.718), and cut into its
+  windows the hits counted are its own to the hit. Its `held-out` line is other
+  takes, the last loops of the corpus it trains on.
 - **The sharp plane counts a low band's energy many times over.** A band's
   triangle reaches a bin either side at least, so under about 270 Hz the sharp
   plane's bands share bins, about twenty a bin at A0: a sum of linear energies

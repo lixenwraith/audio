@@ -47,6 +47,12 @@ const (
 	// no drum's: something at this frame, and how hard; a file has both or neither
 	HeadStruck    = "struck"
 	HeadStruckVel = "struckvel"
+	// A frame model's after those, a kit's pieces beside the drums' lines, each
+	// struck at this frame: the trainer's PIECES (stapes' tool/rip-train), whose
+	// names these must be; a file has all three or none
+	HeadTom    = "tom"
+	HeadHat    = "hat"
+	HeadCymbal = "cymbal"
 )
 
 // Layout names the constant a weight file states the layout of the frames it was
@@ -98,13 +104,15 @@ func NotesSpec() transformer.Config {
 
 // head is a head the decoders read: its values a pitch and its values a frame;
 // whether a model over the harmonic stack gives it, in the frame model's place
-// where that has one too; and whether the frame model, or the notes once a model
-// over the stack gives them, are refused without it
+// where that has one too; whether the frame model, or the notes once a model over
+// the stack gives them, are refused without it; and what it is read with, all of
+// it from one model or none
 type head struct {
 	name                 string
 	per, frame           int
 	stack                bool
 	frameCore, notesCore bool
+	with                 string
 }
 
 // heads is a row a head the decoders read. One added from now on is no core's:
@@ -122,8 +130,11 @@ var heads = []head{
 	{name: HeadFamily, frame: len(audio.RipFamilies), frameCore: true},
 	{name: HeadBeat, frame: 1, frameCore: true},
 	{name: HeadDownbeat, frame: 1, frameCore: true},
-	{name: HeadStruck, frame: 1},
-	{name: HeadStruckVel, frame: 1},
+	{name: HeadStruck, frame: 1, with: "what is struck"},
+	{name: HeadStruckVel, frame: 1, with: "what is struck"},
+	{name: HeadTom, frame: 1, with: "a kit's pieces"}, // read by no decoder yet
+	{name: HeadHat, frame: 1, with: "a kit's pieces"},
+	{name: HeadCymbal, frame: 1, with: "a kit's pieces"},
 	{name: HeadCents, per: 2, stack: true}, // a probe's notes model has none, and rips as its start did
 	{name: HeadPitchFamily, per: len(audio.RipFamilies) - 1, stack: true, notesCore: true},
 	{name: HeadPitchWave, per: len(audio.VoiceWaves), stack: true, notesCore: true},
@@ -205,8 +216,8 @@ func (t *tail) Read(p []byte) (int, error) {
 // their place where one gives the notes. It refuses a model whose file states no
 // layout or another, one that hears neither the band frames nor the stack, a
 // frame model that hears the stack or lacks one of FrameSpec's heads by name, two
-// models that give one head, a head given of another size, one of what is struck
-// without the other, and notes that lack one of their core.
+// models that give one head, a head given of another size, a head of a set read
+// together without the rest of it, and notes that lack one of their core.
 func New(frame *transformer.Model, others ...*transformer.Model) (*FrontEnd, error) {
 	models := append([]*transformer.Model{frame}, others...)
 	fe := &FrontEnd{Models: models, from: map[string]int{}, stack: make([]bool, len(models))}
@@ -267,14 +278,19 @@ func New(frame *transformer.Model, others ...*transformer.Model) (*FrontEnd, err
 			return nil, fmt.Errorf("ripmodels: no model over the harmonic stack gives head %q of %d", h.name, h.of().Size)
 		}
 	}
-	struck, hit := fe.from[HeadStruck]
-	vel, hard := fe.from[HeadStruckVel]
-	if hit != hard || struck != vel {
-		at, lacks := struck, HeadStruckVel
-		if !hit {
-			at, lacks = vel, HeadStruck
+	with := map[string]int{} // the model each set of heads read together is read from: its first given head's
+	for _, h := range heads {
+		if i, ok := fe.from[h.name]; ok && h.with != "" {
+			if _, seen := with[h.with]; !seen {
+				with[h.with] = i
+			}
 		}
-		return nil, fmt.Errorf("ripmodels: %s has no head %q of 1: what is struck is read from %q and %q of one model or from neither", names[at], lacks, HeadStruck, HeadStruckVel)
+	}
+	for _, h := range heads {
+		at, set := with[h.with]
+		if i, ok := fe.from[h.name]; set && (!ok || i != at) {
+			return nil, fmt.Errorf("ripmodels: %s has no head %q of %d: %s is read from one model or from none", names[at], h.name, h.of().Size, h.with)
+		}
 	}
 	if i, ok := fe.from[HeadSure]; ok {
 		if lo, hi := sureSpread(models[i]); lo != hi {
