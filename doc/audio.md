@@ -1391,7 +1391,11 @@ loudest for 8 s is lifted nowhere and heard as before, to the bit. A quiet passa
 is heard against a louder one for 4 s at their meeting and part of the way for the
 next seconds, 2 s more for every 20 dB between them past the first 12. `dynamics`
 reads the recording's own levels, so a lifted passage's notes still move by its
-loudness against the rest. A stream's ear lifts nothing.
+loudness against the rest. Its drums are heard at the recording's own level: a
+recording the ear lifts is heard twice, the drums' heads and what is struck of no
+pitch (`Onset`, `Struck`, `StruckVel`) from a hearing with no lift, as a kit plays
+under the rest, so a quiet guitar lifted writes no hit the whole did not. A
+stream's ear lifts nothing.
 
 Every half second of frames the decoders read what is held. Once six bars
 of 4/4 are tracked, as the other meters need, the grid is decoded as offline and

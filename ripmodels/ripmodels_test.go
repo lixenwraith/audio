@@ -948,7 +948,8 @@ func TestTheEarHearsAsTheWholeRecording(t *testing.T) {
 // TestAPassageIsHeardAsAlone: a passage 20 dB under the rest of a recording,
 // before the loud part and after it, is heard (Hear) as it is alone, to rounding,
 // on the frames RipLift lifts all the way and whose frames a model or a band reads
-// are, the loud part's PCEN average long forgotten.
+// are, the loud part's PCEN average long forgotten; its drums' heads are the whole
+// recording's at its own level, as a model gives them over it at once.
 func TestAPassageIsHeardAsAlone(t *testing.T) {
 	cfg := FrameSpec()
 	cfg.Dim, cfg.Heads, cfg.Layers, cfg.FFN, cfg.Window = 16, 2, 2, 32, 32
@@ -972,6 +973,13 @@ func TestAPassageIsHeardAsAlone(t *testing.T) {
 	byHead(alone, f)
 	f, _ = fe.Hear(x, audio.RipRate, audio.DefaultRipParams())
 	byHead(whole, f)
+	level, drums := map[string][]float32{}, []string{HeadDrums, HeadStruck, HeadStruckVel}
+	byHead(level, forward(fe, x))
+	for _, head := range drums {
+		if _, d, _ := apart(whole[head], level[head], len(whole[HeadOnset]), 0); d > 1e-5 {
+			t.Errorf("%s lies %.3g from the whole's at its own level", head, d)
+		}
+	}
 	lift, reach := audio.RipLift(x), max(fe.Models[0].Reach(), fe.Models[1].Reach())+audio.RipBandsAhead/audio.RipHop+1
 	held := 0
 	for _, at := range []int{0, 2 * frames} { // each quiet part, frame k of it against frame k alone
@@ -982,6 +990,9 @@ func TestAPassageIsHeardAsAlone(t *testing.T) {
 			}
 			held++
 			for head, v := range alone {
+				if slices.Contains(drums, head) {
+					continue
+				}
 				per := len(v) / frames
 				bar := 1e-5
 				if head == HeadPitchVoice {

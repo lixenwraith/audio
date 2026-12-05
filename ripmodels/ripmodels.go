@@ -357,11 +357,22 @@ func sureSpread(notes *transformer.Model) (lo, hi float32) {
 // go, so neither the stack nor a model's outputs are held for the whole recording.
 func (fe *FrontEnd) Hear(x []float64, rate int, _ audio.RipParams) (*audio.RipFrames, error) {
 	x = audio.Resample(x, rate, audio.RipRate)
+	lift := audio.RipLift(x)
+	f := fe.hear(x, lift)
+	if lift != nil { // its drums at the recording's own level, as a kit plays under the rest
+		whole := fe.hear(x, nil)
+		f.Onset, f.Struck, f.StruckVel = whole.Onset, whole.Struck, whole.StruckVel
+	}
+	return f, nil
+}
+
+// hear is x's frames, x at RipRate, each scaled by the loudest sample less its lift
+func (fe *FrontEnd) hear(x, lift []float64) *audio.RipFrames {
 	e := fe.newEar(0, false)
 	for _, v := range x {
 		e.peak = max(e.peak, math.Abs(v))
 	}
-	if lift := audio.RipLift(x); lift != nil {
+	if lift != nil {
 		e.scales = make([]float64, len(lift))
 		for t, g := range lift {
 			e.scales[t] = e.peak * math.Pow(10, -g/20)
@@ -370,7 +381,7 @@ func (fe *FrontEnd) Hear(x []float64, rate int, _ audio.RipParams) (*audio.RipFr
 	f := fe.frames((len(x) + audio.RipHop - 1) / audio.RipHop)
 	e.feed(x, func(outs [][][]float32) { fe.readInto(f, outs) })
 	fe.readInto(f, e.end())
-	return f, nil
+	return f
 }
 
 // pcen says whether the models hear the PCEN planes: one over the stack, which
