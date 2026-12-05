@@ -176,7 +176,7 @@ open:
 ### Play what is struck
 
 - Priority: P1
-- Affected files: `rip.go` (`struck`, `RipBar`), `ripstream.go`, `kit.go`, `sequencer.go`
+- Affected files: `rip.go` (`struck`, `RipBar`, `RipFrames`), `ripmodels/ripmodels.go`, `ripstream.go`, `kit.go`, `sequencer.go`
 
 A rip keeps every strike of no pitch its front end hears (`Rip.Struck`, [Audio
 §9](audio.md#9-ripping-a-recording)) and plays none of them: the bars' drums are the
@@ -188,7 +188,11 @@ it. What it leaves, in order:
 - **Strikes into pieces**: a recording's strikes grouped into a kit's pieces by
   what they sound like, and one instant's strikes told apart, as one hit stands for
   all of them now; read on E-GMD's takes by the pairs of strikes told alike or apart
-  as their keys are.
+  as their keys are. A frame model may name a tom, a hat or a cymbal (`HeadTom`,
+  `HeadHat`, `HeadCymbal`), which `ripmodels` knows and nothing reads: the frames
+  carry them and the drums' decode writes a hit on the piece they name, the kick's
+  and the snare's lines first, read by stapes on E-GMD's test takes by piece and on
+  every kind beside the three lines; the heads go with this item's date where not.
 - **A kit of pieces in the engine**: the sequencer plays four percussion instruments
   and a hit names one of three, so more than three pieces cannot be played; read by a
   take's song rendered and scored against its recording beside the three lines' song.
