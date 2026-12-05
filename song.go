@@ -407,7 +407,7 @@ func (r *Rip) Pattern(name, group string, part RipPart, lo, hi int) *PatternDef 
 	bar := r.Meter.Steps()
 	p := &PatternDef{Name: name, Steps: (hi - lo) * bar, Meter: r.Meter.Doc(), Role: [RipParts]string{"rhythm", "melody", "bass"}[part], Groups: []string{group}}
 	if part == RipBeat {
-		for d := InstrKick; d < InstrClap; d++ {
+		for d := range DrumCount {
 			var evs []StepDef
 			for b := lo; b < hi; b++ {
 				for _, s := range r.Bars[b].Drums[d] {

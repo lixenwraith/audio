@@ -30,22 +30,26 @@ const (
 // midiInstruments is each shipped instrument as General MIDI writes and reads it:
 // a drum's keys on the drum channel, the first the one written; a voice's
 // program, written, and the families of eight programs read back as it, so a
-// program no row writes plays on the shipped voice of its family. A ride,
-// tambourine or shaker reads as the hihat, the line stapes plays it on.
+// program no row writes plays on the shipped voice of its family. A tambourine
+// or shaker reads as the hihat. A ride is in the hihat's row and the cymbal's:
+// read as the three lines (MIDIScore.Hits) it is the hihat's, the line the frame
+// model hears it on, and over every drum the cymbal's, a later row winning.
 var midiInstruments = [InstrumentCount]struct {
 	keys     []byte
 	program  byte
 	families []byte
 }{
-	InstrKick:  {keys: []byte{36, 35}},
-	InstrSnare: {keys: []byte{38, 40, 37}},                             // head, rim, cross-stick
-	InstrHihat: {keys: []byte{42, 44, 46, 22, 26, 51, 59, 53, 54, 82}}, // closed, pedal, open, edges, ride, tambourine, shaker
-	InstrClap:  {keys: []byte{39}},
-	InstrBass:  {program: 32, families: []byte{4}},                   // acoustic bass: the basses
-	InstrPiano: {program: 0, families: []byte{0, 1, 14}},             // grand piano: pianos, chromatic and pitched percussion
-	InstrPad:   {program: 89, families: []byte{2, 5, 6, 11, 12, 15}}, // warm pad: organs, strings, ensembles, pads, effects
-	InstrLead:  {program: 81, families: []byte{7, 8, 9, 10}},         // sawtooth lead: brass, reeds, pipes, synth leads
-	InstrPluck: {program: 24, families: []byte{3, 13}},               // nylon guitar: guitars, plucked ethnic
+	InstrKick:   {keys: []byte{36, 35}},
+	InstrSnare:  {keys: []byte{38, 40, 37}},                             // head, rim, cross-stick
+	InstrHihat:  {keys: []byte{42, 44, 46, 22, 26, 51, 59, 53, 54, 82}}, // closed, pedal, open, edges, ride, tambourine, shaker
+	InstrClap:   {keys: []byte{39}},
+	InstrTom:    {keys: []byte{47, 45, 48, 50, 43, 41}},               // General MIDI's six toms
+	InstrCymbal: {keys: []byte{51, 59, 53, 49, 57, 55, 52}},           // rides, bell, crashes, splash, china
+	InstrBass:   {program: 32, families: []byte{4}},                   // acoustic bass: the basses
+	InstrPiano:  {program: 0, families: []byte{0, 1, 14}},             // grand piano: pianos, chromatic and pitched percussion
+	InstrPad:    {program: 89, families: []byte{2, 5, 6, 11, 12, 15}}, // warm pad: organs, strings, ensembles, pads, effects
+	InstrLead:   {program: 81, families: []byte{7, 8, 9, 10}},         // sawtooth lead: brass, reeds, pipes, synth leads
+	InstrPluck:  {program: 24, families: []byte{3, 13}},               // nylon guitar: guitars, plucked ethnic
 }
 
 // midiVoice is the shipped voice a program plays on, its family's row
@@ -58,9 +62,10 @@ func midiVoice(program byte) InstrumentType {
 	return InstrPiano
 }
 
-// midiDrum is the kit piece under pieces a drum key plays, -1 for none
+// midiDrum is the kit piece under pieces a drum key plays, the latest row that
+// holds it, -1 for none
 func midiDrum(key byte, pieces InstrumentType) InstrumentType {
-	for d := InstrKick; d < pieces; d++ {
+	for d := pieces - 1; d >= InstrKick; d-- {
 		if slices.Contains(midiInstruments[d].keys, key) {
 			return d
 		}
@@ -1074,8 +1079,8 @@ func WriteMIDI(w io.Writer, notes []RipNote, hits []RipHit, bpm int, m Meter) er
 		tracks[l] = append(tracks[l], midiNotes(byte(l), played)...)
 	}
 	for _, h := range hits {
-		if h.Drum < 0 || h.Drum >= InstrClap || h.Start < 0 {
-			return fmt.Errorf("midi: a hit at %.3fs of drum %d: want a kick, snare or hihat at or after 0s", h.Start, h.Drum)
+		if h.Drum < 0 || h.Drum >= DrumCount || h.Drum == InstrClap || h.Start < 0 {
+			return fmt.Errorf("midi: a hit at %.3fs of drum %d: want a kick, snare, hihat, tom or cymbal at or after 0s", h.Start, h.Drum)
 		}
 		on, key := int64(math.Round(h.Start*perSec)), midiInstruments[h.Drum].keys[0]
 		if h.Key != 0 {

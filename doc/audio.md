@@ -517,7 +517,12 @@ one written, and a voice's program with the families of eight programs read back
 as it (pianos, chromatic and pitched percussion the piano, basses the bass,
 guitars and plucked strings the pluck, organs, strings, ensembles, pads and
 effects the pad, brass, reeds, pipes and synth leads the lead), so a program no
-row writes plays on its family's voice. A voice a document added is written on
+row writes plays on its family's voice. A tom is written on the low-mid tom (47)
+and read from General MIDI's six, a cymbal written on the ride (51) and read from
+the rides, the bell, the crashes, the splash and the china; a ride stays in the
+hihat's row too, so read as the three lines (`MIDIScore.Hits`) it is the hihat's,
+the line the frame model hears it on, and over every drum (`MIDIScore.Song`) the
+cymbal's, the later row winning (`midiDrum`). A voice a document added is written on
 the program of the shipped voice nearest it, its wave first, then its genes
 (`midiProgram`).
 
@@ -1098,7 +1103,8 @@ leaves, is its head's peak over `tom` or `cymbal` where the struck head's peak o
 writes nothing, and the kick's and the snare's lines are as they were (`pieceHits`).
 `tom` and `cymbal` start at the trainer's half-sure, as `struck` does, until a fit
 sets them; a bar holds the toms and cymbals beside the three (`RipBar.Drums`, a lane
-a drum, `DrumCount`), and `MatchHits` reads hits drum by drum over every drum. A
+a drum, `DrumCount`), a rip's beat lays them as tracks (`Rip.Pattern`), the bank's
+`tom` and `cymbal` play them, and `MatchHits` reads hits drum by drum over every drum. A
 stream's bars name no piece, as its rip keeps no strike: its `Final` names them. A register's voice is the mean of the frames' genes over its
 notes, one voice over the melody's two lines, on a modal bank whatever wave the
 head names, as it names saw through a phone's narrow band; where a notes model

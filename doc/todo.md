@@ -194,8 +194,10 @@ it. What it leaves, in order:
   every kind beside the three lines; they go with this item's date where not. Left:
   their bars (`tom`, `cymbal`) fitted by piece on truth and read back by kind.
 - **A kit of pieces in the engine**: a tom and a cymbal are drums of the engine's
-  (`InstrTom`, `InstrCymbal`) with no sound of their own yet, no General MIDI key a
-  rip writes them on and no lane in a ripped song; read by a take's song rendered and
+  (`InstrTom`, `InstrCymbal`), the bank's `tom` and `cymbal` their sounds, written on
+  General MIDI's low-mid tom and ride and laid in a ripped song's beat. Left: their
+  tone matched to a recording, as the three lines' is (`Song`'s kit), and a cymbal's
+  ring past the 2 s a sound's render budget allows; read by a take's song rendered and
   scored against its recording beside the three lines' song.
 - **The bars**: a strike of no line lies on no step, so it is in no pattern and no
   song, and a stream's bars carry none (`Final`'s rip does).
