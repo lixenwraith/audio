@@ -12,8 +12,8 @@ import (
 
 // TestRipStreamFreezesTheOfflineBars: the loop fed in 50 ms blocks gives no bar
 // before six are heard, then each bar within two bars and a second of its end,
-// never changed after; from the third on they are RipSamples's note for note, on
-// its beats and bar lines.
+// never changed after; from the third on they are the offline rip's note for
+// note, on its beats and bar lines.
 func TestRipStreamFreezesTheOfflineBars(t *testing.T) {
 	const bpm, bars = 140, 12
 	ae, slots := startLoopEngine(t)
@@ -21,11 +21,11 @@ func TestRipStreamFreezesTheOfflineBars(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	off, err := RipSamples(buf, AudioSampleRate, DefaultRipParams())
+	off, err := harnessRip(buf, AudioSampleRate)
 	if err != nil {
 		t.Fatal(err)
 	}
-	s, err := NewRipStream(Ripper{Params: DefaultRipParams()})
+	s, err := NewRipStream(Ripper{Params: DefaultRipParams(), FrontEnd: RipTestHarness()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -81,7 +81,7 @@ func TestRipStreamHoldsOnlyItsLastBars(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s, err := NewRipStream(Ripper{Params: DefaultRipParams()})
+	s, err := NewRipStream(Ripper{Params: DefaultRipParams(), FrontEnd: RipTestHarness()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -119,7 +119,7 @@ func TestRipStreamBarsAreTheSameWhateverTheBlocks(t *testing.T) {
 	rng := rand.New(rand.NewPCG(3, 4))
 	var rips []*Rip
 	for _, block := range []func() int{func() int { return AudioSampleRate / 20 }, func() int { return rng.IntN(AudioSampleRate) + 1 }} {
-		s, err := NewRipStream(Ripper{Params: DefaultRipParams()})
+		s, err := NewRipStream(Ripper{Params: DefaultRipParams(), FrontEnd: RipTestHarness()})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -158,7 +158,7 @@ func TestRipStreamGivesEachFrameOnce(t *testing.T) {
 	}
 	var given []*RipFrames
 	for _, block := range []int{AudioSampleRate / 20, 6 * AudioSampleRate} {
-		s, err := NewRipStream(Ripper{Params: DefaultRipParams(), Spectrum: true})
+		s, err := NewRipStream(Ripper{Params: DefaultRipParams(), FrontEnd: RipTestHarness(), Spectrum: true})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -214,7 +214,7 @@ func TestRipStreamFreezesItsOpenBarsAsRead(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s, err := NewRipStream(Ripper{Params: DefaultRipParams()})
+	s, err := NewRipStream(Ripper{Params: DefaultRipParams(), FrontEnd: RipTestHarness()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -407,7 +407,7 @@ func BenchmarkRipStream(b *testing.B) {
 	if err != nil {
 		b.Fatal(err)
 	}
-	ways := map[string]Ripper{"unread": {Params: DefaultRipParams()}, "read": {Params: DefaultRipParams(), Spectrum: true, Strikes: true}}
+	ways := map[string]Ripper{"unread": {Params: DefaultRipParams(), FrontEnd: RipTestHarness()}, "read": {Params: DefaultRipParams(), FrontEnd: RipTestHarness(), Spectrum: true, Strikes: true}}
 	for way, rp := range ripWays() {
 		ways["struck/"+way] = rp
 	}

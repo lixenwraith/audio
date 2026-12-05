@@ -125,35 +125,34 @@ until set, and then the stream is what it was without one.
 
 ## Ripping a recording
 
-`RipWAV` and `RipSamples` listen to a recording and estimate its tempo, meter,
-bars, key, each bar's chord root and, per bar, the kick, snare and hihat hits,
-the melody and the bass line as steps of the grid; `Rip.Patterns` writes them as
-patterns of up to four bars. `RipParams` holds every threshold and
+A `Ripper` listens to a recording (`WAV`, `Samples`) and estimates its tempo,
+meter, bars, key, each bar's chord root and, per bar, the kick, snare and hihat
+hits, the melody and the bass line as steps of the grid; `Rip.Patterns` writes
+them as patterns of up to four bars. `RipParams` holds every threshold and
 `DefaultRipParams` the hand-set start, which the engine's own rendered music
 checks (`RenderMusic`, `ExpectedRip`, `CompareRips`), and `Fidelity` grades a
 render against the recording itself, both heard into a `RipSound` by
-`Ripper.Sound`. The front end is a seam:
-a `Ripper` hears through the package's analysis or through any `RipFrontEnd`
-that fills `RipFrames`, as the `ripmodels` subpackage does with a transformer
-over `BandFrames`, which also hears the voices the notes are played with
-(`VoiceDef.Genes`). A front end that hears strikes has its notes held to the
-recording, by installed scores or by a trained judge bound to the heads its
-row reads (`LoadRipJudge`, `Ripper.Judge`), and the strikes judged can be read with
-their verdicts and rows (`Ripper.Strikes`, `Rip.Strikes`), and what each stage of
-the decoders made, dropped or moved (`Ripper.Stages`, `Rip.Stages`), which
-`ReadStages` reads against a truth. `ReadWAV` reads any
-PCM or float width to mono. The primitives a search fits a rip with are here and
-the searches are not: `RenderNote` plays a voice at a note offline and
-`MelDistance` compares mel frames, `StruckFromGenes` makes a drum of genes,
-`RenderHit` plays a hit alone and `HitFrames` hears it as a fit does,
-`Rip.Notes` is the transcript they fit to, which `WriteMIDI` and
-`ReadMIDI` carry to and from a Standard MIDI File; `BarDistance`, `Cluster` and
+`Ripper.Sound`. The front end is a seam: a `Ripper` hears through any
+`RipFrontEnd` that fills `RipFrames`, as the `ripmodels` subpackage does with a
+transformer over `BandFrames`, which also hears the voices the notes are played
+with (`VoiceDef.Genes`), and with none it rips nothing: the package's own
+analysis is the tests' harness alone (`RipTestHarness`). A front end that hears
+strikes has its notes held to the recording, by installed scores or by a trained
+judge bound to the heads its row reads (`LoadRipJudge`, `Ripper.Judge`), and the
+strikes judged can be read with their verdicts and rows (`Ripper.Strikes`,
+`Rip.Strikes`), and what each stage of the decoders made, dropped or moved
+(`Ripper.Stages`, `Rip.Stages`), which `ReadStages` reads against a truth.
+`ReadWAV` reads any PCM or float width to mono. The primitives a search fits a
+rip with are here and the searches are not: `RenderNote` plays a voice at a note
+offline and `MelDistance` compares mel frames, `StruckFromGenes` makes a drum of
+genes, `RenderHit` plays a hit alone and `HitFrames` hears it as a fit does,
+`Rip.Notes` is the transcript they fit to, which `WriteMIDI` and `ReadMIDI`
+carry to and from a Standard MIDI File; `BarDistance`, `Cluster` and
 `Rip.Cluster` group a rip's bars within a threshold and `Rip.Song` writes the
 groups as one-bar patterns and a `SongDef`, the `[[song]]` of a pattern document
 that `RenderTimeline` plays offline, the patterns changed at the bar lines under
-the notes still ringing, on
-the drums `Rip.Kit` matches to the recording's (an `eq` and a level each) and
-`SetKit` binds.
+the notes still ringing, on the drums `Rip.Kit` matches to the recording's (an
+`eq` and a level each) and `SetKit` binds.
 
 ## Determinism
 

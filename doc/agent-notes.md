@@ -66,6 +66,10 @@ that a document now states, and link the document instead.
   empties the ring; `RenderBars` places a bar's patterns before its first step
   fires and a late onset is floored under its step, so none is lost at a line. A
   late step on a humanized track can spill past its step; label renders use none.
+- A test that rips without a model asks for the analysis by name,
+  `RipTestHarness` (`harnessRip` at the defaults): a `Ripper` with no front end
+  is refused, and `TestNoFileButATestNamesTheHarness` fails on a file but a
+  test's naming it or what it is made of.
 - `RenderBars` generates beat by beat, setting a beat's tempo quantized just before
   it: splitting `Generate`'s buffer moves no sample, so a render of heads without
   beat tempos is the one it made bar by bar (the snapshot holds it).
@@ -970,7 +974,7 @@ that a document now states, and link the document instead.
   bands' loudest are read over every frame offline; over the stream's window
   the reference moved enough to flip a marginal note in bar 8 of the 140 bpm
   loop. `RipStream.count` carries each over every frame heard: check a new
-  decoder statistic the same way, the stream against `RipSamples` bar by bar.
+  decoder statistic the same way, the stream against `Ripper.Samples` bar by bar.
 - **What an ear reads over "what has arrived" makes the rip depend on the
   blocks.** The analysis's tuning, read over the samples in by the first block
   past eight seconds, moved with the block size; it reads exactly the first
@@ -1005,7 +1009,7 @@ that a document now states, and link the document instead.
   makes.
 - **A median taken as the notes come rounds at an edge the whole's does not.**
   The loop at 175 bpm reads at 88, where the notes' lag sat at 3.50 frames: in
-  five early bars the stream placed one note a step later than `RipSamples`.
+  five early bars the stream placed one note a step later than `Ripper.Samples`.
   Before calling such a bar a stream bug, compare the shift the stream froze it
   with (`RipStream.lag` × `stepFrames`) with the offline grid's.
 - **The decoders read a frame's onset strength against the loudest heard, so
