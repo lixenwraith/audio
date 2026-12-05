@@ -18,17 +18,16 @@ type RipSound struct {
 // Hear is a recording as the Ripper's front end reads it, the frames a rip
 // decodes; the defaults stand in for zero parameters.
 func (rp Ripper) Hear(x []float64, rate int) (*RipFrames, error) {
+	if rp.FrontEnd == nil {
+		return nil, errNoFrontEnd
+	}
 	if rate <= 0 || len(x) == 0 {
 		return nil, errors.New("rip: nothing to hear")
 	}
 	if len(x) > ripMaxSec*rate {
 		x = x[:ripMaxSec*rate]
 	}
-	fe := rp.FrontEnd
-	if fe == nil {
-		fe = analysis{}
-	}
-	return fe.Hear(x, rate, rp.params())
+	return rp.FrontEnd.Hear(x, rate, rp.params())
 }
 
 // params is the Ripper's, or the defaults for the zero value, which would hear
@@ -44,6 +43,9 @@ func (rp Ripper) params() RipParams {
 // Ripper's Grid when beats is nil, as a render of the engine's own is; one or
 // the other says where the bars fall.
 func (rp Ripper) Sound(x []float64, rate int, beats []float64) (*RipSound, error) {
+	if rp.FrontEnd == nil {
+		return nil, errNoFrontEnd
+	}
 	if beats == nil && rp.Grid == nil {
 		return nil, errors.New("rip: a sound needs beats or a grid")
 	}

@@ -110,14 +110,13 @@ type ripStreamHit struct {
 // as it plays; a Grid pinning the downbeat or the beats is refused, as a
 // stream decodes its bars.
 func NewRipStream(rp Ripper) (*RipStream, error) {
+	if rp.FrontEnd == nil {
+		return nil, errNoFrontEnd
+	}
 	if rp.Grid != nil && (rp.Grid.Downbeat >= 0 || rp.Grid.Beats != nil) {
 		return nil, errors.New("rip: a stream decodes its bars, so its grid pins the tempo alone")
 	}
-	var fe RipFrontEnd = analysis{}
-	if rp.FrontEnd != nil {
-		fe = rp.FrontEnd
-	}
-	live, ok := fe.(RipLiveFrontEnd)
+	live, ok := rp.FrontEnd.(RipLiveFrontEnd)
 	if !ok {
 		return nil, errors.New("rip: the front end cannot hear a recording as it plays")
 	}

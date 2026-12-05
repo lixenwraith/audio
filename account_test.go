@@ -66,11 +66,11 @@ func accFrames(frames int, notes []ripNote, strikes map[int]float32) *RipFrames 
 type struck struct{}
 
 func (struck) Hear(x []float64, rate int, p RipParams) (*RipFrames, error) {
-	return new(struckEar).strike(analysis{}.Hear(x, rate, p))
+	return new(struckEar).strike(RipTestHarness().Hear(x, rate, p))
 }
 
 func (struck) Ear(p RipParams, spectrum bool) (RipEar, error) {
-	ear, err := analysis{}.Ear(p, spectrum)
+	ear, err := RipTestHarness().Ear(p, spectrum)
 	return &struckEar{ear: ear}, err
 }
 

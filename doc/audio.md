@@ -556,22 +556,22 @@ the program of the shipped voice nearest it, its wave first, then its genes
 
 ## 9. Ripping a recording
 
-`RipWAV` and `RipSamples` listen to a recording and estimate what the sequencer
-would need to play it: the tempo, the meter and where the bars fall, the key, the
-chord root each bar leans on, and per bar the kick, snare and hihat hits, the
-melody and the bass line as steps of the sixteenth grid (`Rip`), a line holding
-every pitch struck at a step, so a chord keeps its notes. A front end
-(`RipFrontEnd`), the analysis below or `ripmodels`' frame model and any notes
-model beside it, hears the recording into frames (`RipFrames`): per frame the
-onset strengths, each pitch's salience and the chroma, and what else the models'
-heads say. The decoders read the frames alone into the grid, the hits and the
-notes; where the front end hears strikes, the accounting holds the notes to the
-recording under the installed scores or a judge (`Ripper.Judge`), and where the
-notes model says what plays each pitch, each note is told its voice. A stream
-(`RipStream`) does the same as the recording plays. A caller compresses a rip
-into patterns and a song, fits voices to its transcript through the engine's
-renders and hears a render against the recording (`Fidelity`). The whole is
-drawn, with the searches stapes runs over it, in stapes' [rip design
+A `Ripper` listens to a recording (`WAV`, `Samples`) and estimates what the
+sequencer would need to play it: the tempo, the meter and where the bars fall,
+the key, the chord root each bar leans on, and per bar the kick, snare and hihat
+hits, the melody and the bass line as steps of the sixteenth grid (`Rip`), a
+line holding every pitch struck at a step, so a chord keeps its notes. A front
+end (`RipFrontEnd`), `ripmodels`' frame model and any notes model beside it,
+hears the recording into frames (`RipFrames`): per frame the onset strengths,
+each pitch's salience and the chroma, and what else the models' heads say. The
+decoders read the frames alone into the grid, the hits and the notes; where the
+front end hears strikes, the accounting holds the notes to the recording under
+the installed scores or a judge (`Ripper.Judge`), and where the notes model says
+what plays each pitch, each note is told its voice. A stream (`RipStream`) does
+the same as the recording plays. A caller compresses a rip into patterns and a
+song, fits voices to its transcript through the engine's renders and hears a
+render against the recording (`Fidelity`). The whole is drawn, with the searches
+stapes runs over it, in stapes' [rip design
 §2](https://github.com/lixenwraith/stapes/blob/main/doc/rip-design.md#2-stages).
 
 A front end tells apart the pitches of a range (`RipRange`) and its frames say
@@ -590,6 +590,14 @@ the tempo and the downbeat, as a render's are known, in bars of its `Meter` or
 it and the bar line decoded, for a recording whose tempo the listener knows or
 wants on another metrical level. `Ripper.Meter` alone pins the meter and leaves
 the rest to decode.
+
+The analysis is the tests' harness alone, reached by `RipTestHarness`: no rip a
+person runs reaches it, a `Ripper` with no front end being refused at every entry
+(`WAV`, `Samples`, `Hear`, `Sound`, `NewRipStream`), and it is to be removed
+([todo](todo.md#retire-the-analysis)). `RipHarnessKeys` are the parameters only
+it reads (`kick_share`, `snare_share`, `snare_noise`, `hat_share`, `harmonics`,
+`harmonic_decay`, `compress`, `second_voice`, `cross`): a set that names one
+loads, and no rip with models reads it.
 
 The analysis runs at 22.05 kHz over 93 ms frames every 11.6 ms, each split into
 a harmonic and a percussive part by the medians across time and across frequency
@@ -829,8 +837,9 @@ so a bass's octave does not read as a melody note. A hidden path through the
 frames, scored against the costs of moving and of starting or ending a note, is
 cut into notes, which land on the key's nearest degree with the semitones left as
 an accidental, the notes' median lag against the beats taken out first, since a
-pitch path starts a few frames after the attack the beats sit on. The melody
-register is decoded as two lines at once, a path over pairs of pitches where each
+pitch path starts a few frames after the attack the beats sit on. Where the
+frames hear no strikes, as the analysis's, the melody register is decoded as two
+lines at once, a path over pairs of pitches where each
 line pays its own costs of moving and of starting or ending, no pair a unison, a
 semitone or a harmonic interval apart, and the first line paying `cross` a frame
 to be the quieter, so it is the line the ear follows and the second the one under
@@ -964,9 +973,7 @@ renders its candidate notes there (`RenderNoteAt`), so a render stands beside
 the recording at its own pitch.
 
 `RipParams` holds every threshold, each with a range (`RipGeneRanges`) and a
-place in a gene vector (`Genes`, `RipParamsFromGenes`), among them `compress`,
-the power the harmonic spectrum is raised to before the salience, under one to
-flatten the partials a saturated mix piles on every note; a `[rip]` table in a
+place in a gene vector (`Genes`, `RipParamsFromGenes`); a `[rip]` table in a
 TOML document carries a set (`LoadRipParams`, `MarshalRipParams`), each key in
 its range: `onset_min`'s reaches 0.9, as a frame model sure of its drum hits
 wants its bar far above the analysis's 0.1, and `struck`'s 0.999. The bars' weights and
@@ -1403,7 +1410,7 @@ its beat, reading, tempo, meter and key hold, the key its first bars name, their
 last no close unless the recording has ended; each later bar is decoded on from
 the last frozen one's line at that beat and reading, the notes' lag the median
 of the frozen notes' and the open bars'. A bar freezes once two follow it, laid
-out as `RipSamples` lays it out (`Bars`), under a second past those two through
+out as `Samples` lays it out (`Bars`), under a second past those two through
 the analysis and four and a half to five seconds more through a model, two to
 two and a half at the shorter wait. The decoders read the open
 bars and the two before them, against each drum's loudest onset and each
@@ -1414,7 +1421,7 @@ its own rate (10.6 MB a minute at 44.1 kHz). `Close` freezes the bars left and
 adds the voices and the drums' tone, read off each hit as it froze; `Final` rips
 the whole recording offline, as a whole decodes better, under the stream's
 judge when it has one. The engine's loops at
-100 and 140 bpm, a waltz and a jig, fed in 50 ms blocks, freeze `RipSamples`'s
+100 and 140 bpm, a waltz and a jig, fed in 50 ms blocks, freeze `Samples`'
 bars from the third on, note for note; a lag taken as the notes come can round a
 note to the next step where the whole's does not (one note a bar in the third to
 seventh bars of a loop at 175 bpm, read at 88).

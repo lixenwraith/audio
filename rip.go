@@ -25,22 +25,22 @@ type RipParams struct {
 	OnsetFloor float64 `toml:"onset_floor"` // a hit rises this far above its band's local median
 	OnsetMin   float64 `toml:"onset_min"`   // and this far, as a share of the band's loudest, at least
 	OnsetGap   float64 `toml:"onset_gap"`   // seconds between two hits of one drum
-	KickShare  float64 `toml:"kick_share"`  // the share of a hit's percussive rise under 100 Hz that makes it a kick
-	SnareShare float64 `toml:"snare_share"` // the share between 200 Hz and 4 kHz a snare has at least
-	SnareNoise float64 `toml:"snare_noise"` // and the share above 5 kHz its wires give it at least
-	HatShare   float64 `toml:"hat_share"`   // the share above 5 kHz that makes a hit a hihat
+	KickShare  float64 `toml:"kick_share"`  // the share of a hit's percussive rise under 100 Hz that makes it a kick; the harness's alone
+	SnareShare float64 `toml:"snare_share"` // the share between 200 Hz and 4 kHz a snare has at least; the harness's alone
+	SnareNoise float64 `toml:"snare_noise"` // and the share above 5 kHz its wires give it at least; the harness's alone
+	HatShare   float64 `toml:"hat_share"`   // the share above 5 kHz that makes a hit a hihat; the harness's alone
 	Struck     float64 `toml:"struck"`      // how sure a front end that hears what is struck of no pitch must be of a strike
 
-	Harmonics     int     `toml:"harmonics"`      // partials summed into a pitch's salience
-	HarmonicDecay float64 `toml:"harmonic_decay"` // the weight ratio between successive partials
+	Harmonics     int     `toml:"harmonics"`      // partials summed into a pitch's salience; the harness's alone
+	HarmonicDecay float64 `toml:"harmonic_decay"` // the weight ratio between successive partials; the harness's alone
 	Voicing       float64 `toml:"voicing"`        // the salience, against the recording's loud frames, under which a frame carries no note
 	Jump          float64 `toml:"jump"`           // the pitch track's cost per semitone moved
 	Switch        float64 `toml:"switch"`         // its cost of a note starting or ending
 	Retrigger     float64 `toml:"retrigger"`      // the fraction of a note's peak salience it dips under before a rise is a new note
 	MinNote       float64 `toml:"min_note"`       // seconds a note lasts at least
-	SecondVoice   float64 `toml:"second_voice"`   // the strength, against the melody's, a second voice in its register is kept from; 0 hears one
-	Compress      float64 `toml:"compress"`       // the power the harmonic spectrum is raised to before the salience, under one to flatten the partials saturation piles on a note; one leaves it
-	Cross         float64 `toml:"cross"`          // what the first melody line pays a frame to be the quieter of the two; the lead changes hands over a longer rest or crossing
+	SecondVoice   float64 `toml:"second_voice"`   // the strength, against the melody's, a second voice in its register is kept from; 0 hears one; the harness's alone
+	Compress      float64 `toml:"compress"`       // the power the harmonic spectrum is raised to before the salience, under one to flatten the partials saturation piles on a note; one leaves it; the harness's alone
+	Cross         float64 `toml:"cross"`          // what the first melody line pays a frame to be the quieter of the two; the lead changes hands over a longer rest or crossing; the harness's alone
 	Strike        float64 `toml:"strike"`         // how sure a front end that hears each pitch struck must be before the strike starts a note
 	StrikeHold    float64 `toml:"strike_hold"`    // the share of the register's reference a struck pitch's salience reaches within MinNote, or the strike is no note
 	StrikeGap     float64 `toml:"strike_gap"`     // seconds within which a pitch struck again is the same strike
@@ -647,8 +647,8 @@ type RipLiveFrontEnd interface {
 	Ear(p RipParams, spectrum bool) (RipEar, error)
 }
 
-// Ripper rips with a front end of its choosing; a nil FrontEnd is the package's
-// own analysis.
+// Ripper rips with a front end of its choosing; with none it rips nothing, every
+// entry refusing it.
 type Ripper struct {
 	// Grid is the tempo and downbeat to read the recording on, nil to decode them
 	Grid     *RipGrid
@@ -728,18 +728,14 @@ func (rp Ripper) pinnedMeter() Meter {
 	return Meter{}
 }
 
-// RipWAV reads a WAV stream and rips it with the package's analysis.
-func RipWAV(r io.Reader, p RipParams) (*Rip, error) {
-	return Ripper{Params: p}.WAV(r)
-}
-
-// RipSamples rips a mono recording at rate with the package's analysis.
-func RipSamples(x []float64, rate int, p RipParams) (*Rip, error) {
-	return Ripper{Params: p}.Samples(x, rate)
-}
+// errNoFrontEnd is what every entry of a Ripper with no front end returns
+var errNoFrontEnd = errors.New("rip: no front end to hear the recording with")
 
 // WAV reads a WAV stream and rips it.
 func (rp Ripper) WAV(r io.Reader) (*Rip, error) {
+	if rp.FrontEnd == nil {
+		return nil, errNoFrontEnd
+	}
 	x, rate, err := ReadWAV(r)
 	if err != nil {
 		return nil, err
@@ -753,6 +749,9 @@ func (rp Ripper) WAV(r io.Reader) (*Rip, error) {
 // degree with the semitones left as an accidental. A front end that names
 // voices leaves the registers' voices on the rip.
 func (rp Ripper) Samples(x []float64, rate int) (*Rip, error) {
+	if rp.FrontEnd == nil {
+		return nil, errNoFrontEnd
+	}
 	if rate <= 0 || len(x) < 4*rate {
 		return nil, errors.New("rip: the recording is shorter than four seconds")
 	}
@@ -1454,12 +1453,21 @@ func (r *Rip) Patterns(name string, bars int) []*PatternDef {
 	return out
 }
 
-// analysis is the package's own front end: one pass over the spectrogram, each
-// frame split into a harmonic and a percussive part by the medians across time and
-// across frequency around it, so a frame is finished ripKernel/2 frames after it
-// arrives; the drums by where the percussive magnitude rose, the pitches by a
-// harmonic salience.
+// analysis is the package's own front end, reached by RipTestHarness alone: no
+// rip a person runs reaches it, and it is the tests' until they stand on small
+// fixture models, then removed (doc/todo.md). Each frame splits into harmonic and
+// percussive parts by medians across time and frequency, the drums where the
+// percussive part rose, the pitches by a harmonic salience.
 type analysis struct{}
+
+// RipTestHarness is the package's analysis as a front end, the tests' alone: no
+// rip a person runs reaches it, and it goes once the tests stand on small fixture
+// models (doc/todo.md).
+func RipTestHarness() RipLiveFrontEnd { return analysis{} }
+
+// RipHarnessKeys are the keys of RipParams only the analysis reads: a set that
+// names one loads, and no rip with models reads it.
+var RipHarnessKeys = []string{"kick_share", "snare_share", "snare_noise", "hat_share", "harmonics", "harmonic_decay", "compress", "second_voice", "cross"}
 
 func (analysis) Hear(x []float64, rate int, p RipParams) (*RipFrames, error) {
 	x = resample(x, rate, RipRate)
