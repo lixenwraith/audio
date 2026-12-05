@@ -1018,7 +1018,9 @@ file lays it: a file without one of `FrameSpec`'s twelve, or with one of another
 size, is refused by the head's name, and a head no decoder reads is ignored.
 Every head added since those twelve is optional, its decoder running without it,
 as the two of what is struck of no pitch are (`HeadStruck`, `HeadStruckVel`,
-which a model gives both of or neither).
+which a model gives both of or neither) and the three of a kit's pieces, a tom, a
+hat and a cymbal, named as the trainer names them (`HeadTom`, `HeadHat`,
+`HeadCymbal`, all three or none), which no decoder reads yet.
 From strikes both registers' notes start where a pitch is struck, as hard
 as it was, and last while
 it sounds or until it is let go (`Release`, the pitch ringing on as far as a new

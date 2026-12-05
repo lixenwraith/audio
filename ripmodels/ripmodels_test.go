@@ -429,8 +429,7 @@ func withStruck(cfg transformer.Config) transformer.Config {
 
 // TestWhatIsStruckIsReadIntoTheFrames: a frame model with both heads of what is
 // struck gives each frame the sigmoid of each, and the frames of one without them
-// hold neither; one with one and not the other, or one of another size, is refused
-// by the head it lacks
+// hold neither
 func TestWhatIsStruckIsReadIntoTheFrames(t *testing.T) {
 	cfg := FrameSpec()
 	cfg.Dim, cfg.Heads, cfg.Layers, cfg.FFN, cfg.Window = 16, 2, 1, 32, 8
@@ -463,7 +462,38 @@ func TestWhatIsStruckIsReadIntoTheFrames(t *testing.T) {
 			t.Fatalf("frame %d struck at %g, as hard as %g", i, f.Struck[i], f.StruckVel[i])
 		}
 	}
-	for _, i := range []int{len(full.Outputs) - 2, len(full.Outputs) - 1} {
+}
+
+// TestASetOfHeadsIsReadFromOneModelOrNone: a frame model with a kit's three
+// pieces after what is struck hears the frames one without them hears, as no
+// decoder reads them yet; one that gives a set read together in part, or a head
+// of it of another size, is refused by the head it lacks
+func TestASetOfHeadsIsReadFromOneModelOrNone(t *testing.T) {
+	cfg := withStruck(FrameSpec())
+	cfg.Dim, cfg.Heads, cfg.Layers, cfg.FFN, cfg.Window = 16, 2, 1, 32, 8
+	full := cfg
+	for _, name := range []string{HeadTom, HeadHat, HeadCymbal} {
+		full.Outputs = append(slices.Clone(full.Outputs), transformer.Head{Name: name, Size: 1})
+	}
+	x, _ := struck(2)
+	var heard []*audio.RipFrames
+	for _, c := range []transformer.Config{cfg, full} {
+		m, _ := transformer.NewRandom(c, 1) // the output layer is drawn last: heads after it leave the rest
+		fe, err := New(m)
+		if err != nil {
+			t.Fatal(err)
+		}
+		f, err := fe.Hear(x, audio.RipRate, audio.DefaultRipParams())
+		if err != nil {
+			t.Fatal(err)
+		}
+		heard = append(heard, f)
+	}
+	if !reflect.DeepEqual(heard[0], heard[1]) {
+		t.Error("a kit's pieces moved the frames")
+	}
+	spec := len(FrameSpec().Outputs)
+	for i := spec; i < len(full.Outputs); i++ {
 		name := full.Outputs[i].Name
 		lone, wide := full, full
 		lone.Outputs = slices.Delete(slices.Clone(full.Outputs), i, i+1)
@@ -472,7 +502,7 @@ func TestWhatIsStruckIsReadIntoTheFrames(t *testing.T) {
 		for _, c := range []transformer.Config{lone, wide} {
 			m, _ := transformer.NewRandom(c, 1)
 			if _, err := New(m); err == nil || !strings.Contains(err.Error(), fmt.Sprintf("no head %q of 1", name)) {
-				t.Errorf("heads %v: %v", c.Outputs[len(cfg.Outputs):], err)
+				t.Errorf("heads %v: %v", c.Outputs[spec:], err)
 			}
 		}
 	}
