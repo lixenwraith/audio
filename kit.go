@@ -62,19 +62,21 @@ func (k *kit) ratio() float64 {
 }
 
 var drumSoundNames = [InstrumentCount]string{
-	InstrKick:  "kick",
-	InstrSnare: "snare",
-	InstrHihat: "hihat",
-	InstrClap:  "clap",
+	InstrKick:   "kick",
+	InstrSnare:  "snare",
+	InstrHihat:  "hihat",
+	InstrClap:   "clap",
+	InstrTom:    "tom",
+	InstrCymbal: "cymbal",
 }
 
 // buildKit renders the drums' velocity layers from the frozen registry, each
 // drum the sound names gives it, under the shapes the cache was rendered with, a
 // drum a goroutine
-func buildKit(c *soundCache, shapes map[string]SoundShape, names [InstrClap + 1]string) *kit {
+func buildKit(c *soundCache, shapes map[string]SoundShape, names [DrumCount]string) *kit {
 	k := &kit{voices: voiceTable()}
 	var wg sync.WaitGroup
-	for i := InstrumentType(0); i <= InstrClap; i++ {
+	for i := range DrumCount {
 		id := SoundIDByName(names[i])
 		k.ids[i] = id
 		if d := SoundDefByName(names[i]); d != nil {
@@ -148,8 +150,8 @@ func (k *kit) setVoice(i InstrumentType, d *VoiceDef) {
 
 // kitDrums is the sound each drum plays and its takes, what SetKit hands the mixer
 type kitDrums struct {
-	ids   [InstrClap + 1]SoundID
-	takes [InstrClap + 1]drumTakes
+	ids   [DrumCount]SoundID
+	takes [DrumCount]drumTakes
 }
 
 func (k *kit) bind(d *kitDrums) {
@@ -410,7 +412,7 @@ func (r *Rip) Kit(name string) []*SoundDef {
 	for d := range plain {
 		plain[d] = SoundDefByName(drumSoundNames[d])
 	}
-	hits := r.Hits()
+	hits := slices.DeleteFunc(r.Hits(), func(h RipHit) bool { return h.Drum >= InstrClap }) // the three lines' alone are matched
 	var at [InstrClap][]float64
 	for _, h := range hits {
 		at[h.Drum] = append(at[h.Drum], h.Start)

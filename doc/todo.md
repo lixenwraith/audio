@@ -189,13 +189,16 @@ it. What it leaves, in order:
   what they sound like, and one instant's strikes told apart, as one hit stands for
   all of them now; read on E-GMD's takes by the pairs of strikes told alike or apart
   as their keys are. A frame model may name a tom, a hat or a cymbal (`HeadTom`,
-  `HeadHat`, `HeadCymbal`), which `ripmodels` knows and nothing reads: the frames
-  carry them and the drums' decode writes a hit on the piece they name, the kick's
-  and the snare's lines first, read by stapes on E-GMD's test takes by piece and on
-  every kind beside the three lines; the heads go with this item's date where not.
-- **A kit of pieces in the engine**: the sequencer plays four percussion instruments
-  and a hit names one of three, so more than three pieces cannot be played; read by a
-  take's song rendered and scored against its recording beside the three lines' song.
+  `HeadHat`, `HeadCymbal`), and a rip writes a tom and a cymbal where the struck head
+  strikes (`pieceHits`), read by stapes on E-GMD's test takes by the five drums and on
+  every kind beside the three lines; they go with this item's date where not. Left:
+  their bars (`tom`, `cymbal`) fitted by piece on truth and read back by kind.
+- **A kit of pieces in the engine**: a tom and a cymbal are drums of the engine's
+  (`InstrTom`, `InstrCymbal`), the bank's `tom` and `cymbal` their sounds, written on
+  General MIDI's low-mid tom and ride and laid in a ripped song's beat. Left: their
+  tone matched to a recording, as the three lines' is (`Song`'s kit), and a cymbal's
+  ring past the 2 s a sound's render budget allows; read by a take's song rendered and
+  scored against its recording beside the three lines' song.
 - **The bars**: a strike of no line lies on no step, so it is in no pattern and no
   song, and a stream's bars carry none (`Final`'s rip does).
 - **Its loudness against a recording**: the head is taught on rendered loops alone, and
@@ -566,7 +569,9 @@ wave (0.69, of rms 1.45), 0.05 for the voice (0.20) and 0.03 for the family
 TestTheEarHearsAsTheWholeRecording -v -args -model <file> -notes <file> -wav
 <file>` logs each head's under both waits; the tempo, meter and key held from
 the first six bars, so a recording that changes meter or key reads on in the
-first until `Final`; and the notes' lag, a median taken as they come, which
+first until `Final`; its bars name no kit's piece, as they keep no strike, until
+`Final` (pieces in them want a reading of a live rip's drums against `Final`'s,
+which stapes' `live` does not take); and the notes' lag, a median taken as they come, which
 moved one note a bar a step in five early bars of the loop at 175 bpm. The
 smallest close: measure on the phone, and score a trained model's stream at each
 wait against its offline rip (`MatchBars`, `BarDistance`).

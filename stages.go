@@ -59,12 +59,13 @@ const (
 	WhyUnheard         // its register sounds under a tenth of the frames, and has no reference
 	WhyOutside         // a hit outside the bars
 	WhyHeld            // a hit on a step another of its drum holds
+	WhyCymbal          // a hihat's hit a cymbal's head names (RipPieces)
 	ripWhys
 )
 
 var ripWhyNames = [ripWhys]string{"", "under its bar", "within strike_gap", "a stronger strike's partial",
 	"its pitch silent within min_note", "its note under min_note", "inside its pitch's note", "while its pitch rings",
-	"its register unheard", "outside the bars", "on a step another holds"}
+	"its register unheard", "outside the bars", "on a step another holds", "named a cymbal"}
 
 func (w RipWhy) String() string {
 	if w < 0 || w >= ripWhys {
@@ -321,10 +322,10 @@ func readHits(r *Rip, hg HitsAgreement, tol float64, out StageReading) {
 		start, at float64
 		fate      string
 	}
-	var picks [InstrClap][]picked
+	var picks [DrumCount][]picked
 	index := map[[2]float64]int{}
 	for _, c := range r.Stages {
-		if c.MIDI >= 0 || c.Drum < 0 || c.Drum >= InstrClap {
+		if c.MIDI >= 0 || c.Drum < 0 || c.Drum >= DrumCount {
 			continue
 		}
 		k := [2]float64{c.Start, float64(c.Drum)}

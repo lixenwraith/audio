@@ -16,6 +16,8 @@ const (
 	InstrSnare
 	InstrHihat
 	InstrClap
+	InstrTom
+	InstrCymbal
 	InstrBass
 	InstrPiano
 	InstrPad
@@ -24,7 +26,10 @@ const (
 	InstrumentCount
 )
 
-var instrumentNames = [...]string{"kick", "snare", "hihat", "clap", "bass", "piano", "pad", "lead", "pluck"}
+// DrumCount is how many of the instruments are drums, all of them before the first tonal voice
+const DrumCount = InstrCymbal + 1
+
+var instrumentNames = [...]string{"kick", "snare", "hihat", "clap", "tom", "cymbal", "bass", "piano", "pad", "lead", "pluck"}
 
 func (i InstrumentType) String() string {
 	if i >= 0 && int(i) < len(instrumentNames) {
@@ -34,7 +39,7 @@ func (i InstrumentType) String() string {
 }
 
 // IsDrum reports whether the instrument uses pre-rendered drum variants.
-func (i InstrumentType) IsDrum() bool { return i <= InstrClap }
+func (i InstrumentType) IsDrum() bool { return i < DrumCount }
 
 // InstrumentByName resolves an instrument's canonical name.
 func InstrumentByName(name string) (InstrumentType, bool) {

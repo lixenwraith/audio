@@ -211,7 +211,8 @@ func lookup(pats ...*PatternDef) func(string) *PatternDef {
 
 // TestPatternRoundTripsThroughMIDI: a pattern written as MIDI and loaded back
 // holds the same notes, velocities and lengths, a note past its bar's end and a
-// pitch off the key among them, and the file says nothing it could not keep
+// pitch off the key among them, a tom and a cymbal among its drums, and the file
+// says nothing it could not keep
 func TestPatternRoundTripsThroughMIDI(t *testing.T) {
 	p := &PatternDef{Name: "tune", Steps: 64, Role: "melody", Track: []TrackDef{
 		{Instr: "piano", Desc: "right hand", Event: []StepDef{{Pos: 0, Vel: 0.8, Dur: 4}, {Pos: 4, Vel: 0.5, Deg: 2, Acc: 1, Dur: 2}, {Pos: 14, Vel: 1, Deg: 4, Dur: 20}, {Pos: 40, Vel: 0.3, Deg: -1, Oct: 1}, {Pos: 63, Vel: 0.6, Deg: 6, Oct: -1, Dur: 3}}},
@@ -220,6 +221,8 @@ func TestPatternRoundTripsThroughMIDI(t *testing.T) {
 		{Instr: "snare", Event: []StepDef{{Pos: 8, Vel: 0.75}, {Pos: 24, Vel: 0.6}, {Pos: 56, Vel: 0.85}}},
 		{Instr: "hihat", Event: []StepDef{{Pos: 2, Vel: 0.3}, {Pos: 6, Vel: 0.35}, {Pos: 50, Vel: 0.4}}},
 		{Instr: "clap", Event: []StepDef{{Pos: 24, Vel: 0.5}}},
+		{Instr: "tom", Event: []StepDef{{Pos: 44, Vel: 0.7}, {Pos: 46, Vel: 0.65}}},
+		{Instr: "cymbal", Event: []StepDef{{Pos: 0, Vel: 0.9}, {Pos: 32, Vel: 0.6}}},
 	}}
 	var b bytes.Buffer
 	if err := WritePatternMIDI(&b, p, 120, 45, ScaleMinor, nil); err != nil {
@@ -553,5 +556,58 @@ func TestMIDIWritesAnAddedVoiceOnItsNearest(t *testing.T) {
 		if got := midiProgram(id); got != midiInstruments[c.near].program {
 			t.Errorf("%s written on program %d, want the %s's %d", c.v.Name, got, c.near, midiInstruments[c.near].program)
 		}
+	}
+}
+
+// TestAKitsPiecesAreWrittenOnTheirKeys: a rip's tom and cymbal are written on
+// General MIDI's low-mid tom and ride; read as the three lines the ride is the
+// hihat's and the tom a strike of no line, and over every drum each its own
+func TestAKitsPiecesAreWrittenOnTheirKeys(t *testing.T) {
+	hits := []RipHit{{Start: 0.5, Drum: InstrKick, Vel: 1}, {Start: 1, Drum: InstrTom, Vel: 0.7}, {Start: 1.5, Drum: InstrCymbal, Vel: 0.8}, {Start: 2, Drum: InstrHihat, Vel: 0.5}}
+	var b bytes.Buffer
+	if err := WriteMIDI(&b, nil, hits, 120, Meter{}); err != nil {
+		t.Fatal(err)
+	}
+	m, err := ReadMIDI(bytes.NewReader(b.Bytes()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var lines []string
+	for _, h := range m.Hits {
+		lines = append(lines, fmt.Sprintf("%.1f %s %d", h.Start, h.Drum, h.Key))
+	}
+	if want := []string{"0.5 kick 36", "1.5 hihat 51", "2.0 hihat 42"}; !slices.Equal(lines, want) {
+		t.Errorf("three lines %q, want %q", lines, want)
+	}
+	if len(m.Struck) != 1 || m.Struck[0].Key != 47 || m.Struck[0].Drum != -1 {
+		t.Errorf("strikes %+v, want the tom's on 47 and of no line", m.Struck)
+	}
+	pats, _, _ := m.Song("back")
+	var drums []string
+	for _, p := range pats {
+		for _, tr := range p.Track {
+			drums = append(drums, tr.Instr)
+		}
+	}
+	slices.Sort(drums)
+	if want := []string{"cymbal", "hihat", "kick", "tom"}; !slices.Equal(slices.Compact(drums), want) {
+		t.Errorf("the song's drums %q, want %q", drums, want)
+	}
+}
+
+// TestARipsPatternCarriesItsPieces: a rip's beat over its bars holds a tom's and
+// a cymbal's track beside the three lines'
+func TestARipsPatternCarriesItsPieces(t *testing.T) {
+	r := &Rip{BPM: 120, Meter: Meter{4, 4}, Bars: make([]RipBar, 1)}
+	r.Bars[0].Drums[InstrKick] = []Step{{Pos: 0, Vel: 1}}
+	r.Bars[0].Drums[InstrTom] = []Step{{Pos: 12, Vel: 0.7}}
+	r.Bars[0].Drums[InstrCymbal] = []Step{{Pos: 0, Vel: 0.8}, {Pos: 8, Vel: 0.6}}
+	p := r.Pattern("beat", "r", RipBeat, 0, 1)
+	var got []string
+	for _, tr := range p.Track {
+		got = append(got, fmt.Sprintf("%s %d", tr.Instr, len(tr.Event)))
+	}
+	if want := []string{"kick 1", "tom 1", "cymbal 2"}; !slices.Equal(got, want) {
+		t.Errorf("tracks %q, want %q", got, want)
 	}
 }

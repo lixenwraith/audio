@@ -34,7 +34,7 @@ type PatternPlayer struct {
 
 func NewPatternPlayer(k *kit) *PatternPlayer {
 	p := &PatternPlayer{mask: ^uint32(0), stealStrategy: StealLowest, kit: k}
-	for i := InstrumentType(0); i <= InstrClap; i++ {
+	for i := range DrumCount {
 		p.drums[i][0] = NewDrumVoice(k, i)
 		p.drums[i][1] = NewDrumVoice(k, i)
 	}
@@ -208,7 +208,7 @@ func (p *PatternPlayer) Sample() float64 {
 	}
 
 	var sum float64
-	for i := InstrumentType(0); i <= InstrClap; i++ {
+	for i := range DrumCount {
 		sum += p.drums[i][0].Sample() + p.drums[i][1].Sample()
 	}
 	for _, v := range p.tonal {
@@ -240,7 +240,7 @@ func (p *PatternPlayer) Reset() {
 	p.patternData = nil
 	p.mask = ^uint32(0)
 	p.pendN = 0
-	for i := InstrumentType(0); i <= InstrClap; i++ {
+	for i := range DrumCount {
 		p.drums[i][0].Reset()
 		p.drums[i][1].Reset()
 	}

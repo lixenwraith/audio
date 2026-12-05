@@ -464,24 +464,36 @@ func TestWhatIsStruckIsReadIntoTheFrames(t *testing.T) {
 	}
 }
 
-// TestASetOfHeadsIsReadFromOneModelOrNone: a frame model with a kit's three
-// pieces after what is struck hears the frames one without them hears, as no
-// decoder reads them yet; one that gives a set read together in part, or a head
-// of it of another size, is refused by the head it lacks
-func TestASetOfHeadsIsReadFromOneModelOrNone(t *testing.T) {
+// withPieces is a frame model's config with the trainer's heads of what is
+// struck and of a kit's pieces after FrameSpec's
+func withPieces(cfg transformer.Config) transformer.Config {
+	cfg = withStruck(cfg)
+	for _, name := range pieceHeads {
+		cfg.Outputs = append(cfg.Outputs, transformer.Head{Name: name, Size: 1})
+	}
+	return cfg
+}
+
+// TestAKitsPiecesAreReadIntoTheFrames: a frame model with a kit's three pieces
+// gives each frame the sigmoid of each, and every other field the frames of the
+// model without them hold, which hold no piece
+func TestAKitsPiecesAreReadIntoTheFrames(t *testing.T) {
 	cfg := withStruck(FrameSpec())
 	cfg.Dim, cfg.Heads, cfg.Layers, cfg.FFN, cfg.Window = 16, 2, 1, 32, 8
-	full := cfg
-	for _, name := range []string{HeadTom, HeadHat, HeadCymbal} {
-		full.Outputs = append(slices.Clone(full.Outputs), transformer.Head{Name: name, Size: 1})
-	}
+	full := withPieces(FrameSpec())
+	full.Dim, full.Heads, full.Layers, full.FFN, full.Window = cfg.Dim, cfg.Heads, cfg.Layers, cfg.FFN, cfg.Window
 	x, _ := struck(2)
 	var heard []*audio.RipFrames
-	for _, c := range []transformer.Config{cfg, full} {
+	for i, c := range []transformer.Config{cfg, full} {
 		m, _ := transformer.NewRandom(c, 1) // the output layer is drawn last: heads after it leave the rest
 		fe, err := New(m)
 		if err != nil {
 			t.Fatal(err)
+		}
+		for _, name := range pieceHeads {
+			if fe.Gives(name) != (i == 1) {
+				t.Errorf("a model with the pieces %v: Gives(%s) %v", i == 1, name, !(i == 1))
+			}
 		}
 		f, err := fe.Hear(x, audio.RipRate, audio.DefaultRipParams())
 		if err != nil {
@@ -489,9 +501,37 @@ func TestASetOfHeadsIsReadFromOneModelOrNone(t *testing.T) {
 		}
 		heard = append(heard, f)
 	}
-	if !reflect.DeepEqual(heard[0], heard[1]) {
-		t.Error("a kit's pieces moved the frames")
+	for k, v := range heard[0].Pieces {
+		if v != nil {
+			t.Errorf("a model without the pieces heard %d values of %s", len(v), pieceHeads[k])
+		}
 	}
+	m, _ := transformer.NewRandom(full, 1)
+	out := m.Forward(planes(m, inputs(audio.BandFrames(x, audio.RipRate), false)))
+	f := heard[1]
+	for k, name := range pieceHeads {
+		if len(f.Pieces[k]) != len(out) {
+			t.Fatalf("%s: %d values over %d frames", name, len(f.Pieces[k]), len(out))
+		}
+		for i, o := range out {
+			if f.Pieces[k][i] != sigmoid(m.Slice(o, name)[0]) {
+				t.Fatalf("%s at frame %d: %g", name, i, f.Pieces[k][i])
+			}
+		}
+	}
+	rest := *f
+	rest.Pieces = heard[0].Pieces
+	if !reflect.DeepEqual(&rest, heard[0]) {
+		t.Error("the pieces moved another field of the frames")
+	}
+}
+
+// TestASetOfHeadsIsReadFromOneModelOrNone: a frame model that gives what is
+// struck, or a kit's pieces, in part, or a head of either of another size, is
+// refused by the head it lacks
+func TestASetOfHeadsIsReadFromOneModelOrNone(t *testing.T) {
+	full := withPieces(FrameSpec())
+	full.Dim, full.Heads, full.Layers, full.FFN, full.Window = 16, 2, 1, 32, 8
 	spec := len(FrameSpec().Outputs)
 	for i := spec; i < len(full.Outputs); i++ {
 		name := full.Outputs[i].Name

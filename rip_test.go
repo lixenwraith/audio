@@ -1506,7 +1506,7 @@ func TestMatchHitsPlacesARipsDrumsOnTheGivenOnes(t *testing.T) {
 	}
 	r.Bars[5].Drums[InstrSnare] = append(r.Bars[5].Drums[InstrSnare], Step{Pos: 6})
 	ag := MatchHits(r.Hits(), given, beat/StepsPerBeat/2, false)
-	want := [InstrClap][3]int{InstrKick: {15, 0, 1}, InstrSnare: {16, 1, 0}, InstrHihat: {64, 0, 0}}
+	want := [DrumCount][3]int{InstrKick: {15, 0, 1}, InstrSnare: {16, 1, 0}, InstrHihat: {64, 0, 0}}
 	for d, l := range ag.Drums {
 		if got := [3]int{l.Matched, len(l.OnlyA), len(l.OnlyB)}; got != want[d] {
 			t.Errorf("drum %d: matched, only the rip's, only given %v, want %v", d, got, want[d])
@@ -2877,11 +2877,11 @@ func TestMendPickupGivesAPartialFirstBarItsBeat(t *testing.T) {
 		return out
 	}
 	var first, full RipBar
-	first.Drums = [InstrClap][]Step{at(8), at(8, 12), at(6, 8, 10, 12, 14)}
-	full.Drums = [InstrClap][]Step{at(0, 8), at(4, 12), at(0, 2, 4, 8, 10, 12, 14)}
+	first.Drums = [DrumCount][]Step{at(8), at(8, 12), at(6, 8, 10, 12, 14)}
+	full.Drums = [DrumCount][]Step{at(0, 8), at(4, 12), at(0, 2, 4, 8, 10, 12, 14)}
 	r := &Rip{Bars: []RipBar{first, full, full}}
 	got := r.MendPickup(0.4).Bars[0].Drums
-	if want := [InstrClap][]Step{at(8), at(12), at(8, 10, 12, 14)}; !reflect.DeepEqual(got, want) {
+	if want := [DrumCount][]Step{at(8), at(12), at(8, 10, 12, 14)}; !reflect.DeepEqual(got, want) {
 		t.Errorf("mended to %v, want %v", got, want)
 	}
 	if !reflect.DeepEqual(r.Bars[0], first) || r.MendPickup(0.2) != r {
@@ -2925,7 +2925,7 @@ func kitRip(t *testing.T) *Rip {
 		r.Beats[i] = 0.5 + 0.5*float64(i)
 	}
 	for b := range r.Bars {
-		r.Bars[b].Drums = [InstrClap][]Step{at(1, 0, 8), at(0.9, 4, 12), at(0.7, 0, 2, 4, 6, 8, 10, 12, 14)}
+		r.Bars[b].Drums = [DrumCount][]Step{at(1, 0, 8), at(0.9, 4, 12), at(0.7, 0, 2, 4, 6, 8, 10, 12, 14)}
 	}
 	return r
 }
@@ -2952,7 +2952,7 @@ func TestToneReadsBackAnEQ(t *testing.T) {
 		drums[d] = SoundDefByName(drumSoundNames[d])
 	}
 	for b := range r.Bars { // a drum a beat, each alone
-		r.Bars[b].Drums = [InstrClap][]Step{}
+		r.Bars[b].Drums = [DrumCount][]Step{}
 		for beat := range 4 {
 			d := (4*b + beat) % 3
 			r.Bars[b].Drums[d] = append(r.Bars[b].Drums[d], Step{Pos: 4 * beat, Vel: 1})

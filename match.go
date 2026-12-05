@@ -572,7 +572,7 @@ func cmpFloat(a, b float64) int {
 // HitsAgreement is how two drum parts of one piece agree, drum by drum, under
 // the map that matches most: a's time of a hit ≈ Stretch*b's + Offset
 type HitsAgreement struct {
-	Drums           [InstrClap]HitLine
+	Drums           [DrumCount]HitLine
 	Stretch, Offset float64
 }
 
@@ -590,14 +590,14 @@ type HitLine struct {
 // unmatched hit of a's drum within tol of it, in time order. Timed, b is on a's
 // own clock, as a truth annotated on the recording is: no map is searched.
 func MatchHits(a, b []RipHit, tol float64, timed bool) HitsAgreement {
-	var la, lb [InstrClap][]RipHit
+	var la, lb [DrumCount][]RipHit
 	for _, h := range a {
-		if h.Drum >= 0 && h.Drum < InstrClap {
+		if h.Drum >= 0 && h.Drum < DrumCount {
 			la[h.Drum] = append(la[h.Drum], h)
 		}
 	}
 	for _, h := range b {
-		if h.Drum >= 0 && h.Drum < InstrClap {
+		if h.Drum >= 0 && h.Drum < DrumCount {
 			lb[h.Drum] = append(lb[h.Drum], h)
 		}
 	}
