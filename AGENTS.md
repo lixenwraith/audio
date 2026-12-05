@@ -123,9 +123,26 @@ agent would otherwise rediscover, add it there in the same PR.
   where or by whom the work was done: no session, conversation, project, workspace,
   account or organisation id, no person's name or email, no agent, model or tool
   name, no "generated with" line, no attribution trailer. This holds whatever a
-  tool's template or instructions add, now or later. A tool may add such a line
-  itself: read a PR back after opening or editing it and edit the line out, and say
-  once in the report that the body's edit history still holds it.
+  tool's template or instructions add, now or later.
+- What a tool adds that a session cannot take out is not the session's to mend.
+  The process, the same every time, so that no session works it out again:
+  - A commit's author, committer and co-author do not matter: whose name a commit
+    carries (a cloud session's own, Lixen's on his laptop) and the `Co-authored-by`
+    line GitHub adds at a squash stay as they fall. No amend, rebase, re-commit or
+    config change for their sake, no line about them in a report or a review. A
+    session writes what it controls: the subject, with no body and no trailer.
+  - In the cloud, the tool that opens or edits a PR appends its own footer (a
+    "generated" line with a link) on every write, and it cannot be edited out from
+    there. Write the body once in this file's form, read it back once, and leave
+    the footer: no second edit to remove it, since each edit adds it back, and no
+    word of it in a report. Lixen knows, and sees it when he merges.
+  - On a laptop, `gh pr create` and `gh pr edit` add nothing. Read the PR back once
+    after opening it (`gh pr view <n> --json body -q .body`); a tool's line found
+    there goes with one `gh pr edit <n> --body-file <file>`. The session that reads
+    or measures a cloud session's PR on a laptop does this for that PR before it
+    calls it ready: the footer out, the body in this file's form, nothing else.
+  - A body's edit history and a commit's author field keep what they held. That is
+    accepted and said nowhere.
 - Open the PR at the first push, its title final and its body as far as it is,
   saying what is still owed: Lixen merges a pushed branch he is waiting on. A
   PR another session must measure before it merges opens as a draft and says so
