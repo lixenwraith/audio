@@ -81,6 +81,18 @@ func TestRipHearsTheLoop(t *testing.T) {
 	if self := CompareRips(want, want); self.Total != 1 {
 		t.Fatalf("the truth grades itself %+v", self)
 	}
+	// a timeline that empties every slot after the first bar falls near silent
+	// there, and plays on when the third bar fills them again
+	timeline := [][MusicSlots]PatternID{slots, {}, slots}
+	tl, err := ae.RenderTimeline(timeline, bpm, Meter{}, DefaultRootNote, ScalePhrygian, nil, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := SamplesPerBar(bpm, Meter{})
+	full, empty, again := energy(tl[:n]), energy(tl[n:2*n]), energy(tl[2*n:])
+	if empty > full/10 || again < full/2 {
+		t.Errorf("timeline bars carry %g, %g and %g", full, empty, again)
+	}
 	plainOnly(t)
 	r, err := harnessRip(buf, AudioSampleRate)
 	if err != nil {
@@ -121,18 +133,6 @@ func TestRipHearsTheLoop(t *testing.T) {
 	}
 	if len(r.Notes) < 16 || r.Notes[0].Start > r.Notes[len(r.Notes)-1].Start {
 		t.Errorf("%d notes in the transcript, in order %v", len(r.Notes), len(r.Notes) > 1)
-	}
-	// a timeline that empties every slot after the first bar falls near silent
-	// there, and plays on when the third bar fills them again
-	timeline := [][MusicSlots]PatternID{slots, {}, slots}
-	tl, err := ae.RenderTimeline(timeline, bpm, Meter{}, DefaultRootNote, ScalePhrygian, nil, 1)
-	if err != nil {
-		t.Fatal(err)
-	}
-	n := SamplesPerBar(bpm, Meter{})
-	full, empty, again := energy(tl[:n]), energy(tl[n:2*n]), energy(tl[2*n:])
-	if empty > full/10 || again < full/2 {
-		t.Errorf("timeline bars carry %g, %g and %g", full, empty, again)
 	}
 }
 

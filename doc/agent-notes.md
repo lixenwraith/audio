@@ -40,14 +40,19 @@ that a document now states, and link the document instead.
   can take 200 ms under `-race`: a test waiting on mixer state gives it seconds,
   not periods. Force it with a sleep at the top of `Mixer.renderTick`.
 - CI runs the tests in two jobs side by side, plain and under `-race`, each with
-  `-timeout 20m`; the detector costs a test eight to eighteen times its time, by
-  the runner. Under it a test runs to its `plainOnly`, set after a started
-  engine's render and before the rip of what it rendered, which shares nothing
-  with the engine's goroutines: the engine's work stays under the detector and
-  the plain job reads the rip. `TestANoteOverTheHighestKeyIsNotWritten` rips
-  whole under it, so a goroutine added to the rip is seen. `plainOnly` reads
-  `-race` from the binary's build settings (`debug.ReadBuildInfo`), not a tag.
-  Keep a rip test to the fewest bars that still fail when its rule breaks.
+  `-timeout 20m`; the detector costs a test six to sixteen times its time. Under
+  it a test runs to its `plainOnly`, set before the rip of what a started engine
+  rendered and after each engine call the test makes has run once: the engine's
+  work stays under the detector, and the plain job reads the rip, which shares
+  nothing with the engine's goroutines. `TestANoteOverTheHighestKeyIsNotWritten`
+  rips whole under it, so a goroutine added to the rip is seen. `plainOnly`
+  reads `-race` from the binary's build settings (`debug.ReadBuildInfo`), not a
+  tag. `ripmodels` runs whole under it (transformer's goroutines, parallel
+  subtests) and is the race job's longest package. Keep a rip test to the
+  fewest bars that still fail when its rule breaks.
+- A test's elapsed time leaves out its parallel subtests':
+  `TestEveryKeyReadsItsPeakAtItsOwnBin` reads 0.01 s and takes two minutes of
+  four cores under `-race`. Read a package's time, or `-json`'s subtest lines.
 - A race between the supervisor and `Stop` is forced, not waited for: a sleep
   laid over `supervise` ahead of its `failover` (`go test -overlay`), and for
   players two scripts named `pacat` and `aplay` on a `PATH` of the test's own,
