@@ -893,6 +893,20 @@ func TestANotesVelocityFollowsItsPassage(t *testing.T) {
 	}
 }
 
+// TestEachHarnessKeyIsARipKey: every key RipHarnessKeys names is a key of a set,
+// so a set naming one is told it does nothing.
+func TestEachHarnessKeyIsARipKey(t *testing.T) {
+	data, err := MarshalRipParams(DefaultRipParams())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, k := range RipHarnessKeys {
+		if !strings.Contains(string(data), "\n"+k+" = ") {
+			t.Errorf("%s is no key of a set", k)
+		}
+	}
+}
+
 // TestALowNoteNeedsASurerStrike: a strike a melody note would start on starts no
 // low note, as every attack rings a body's or a room's low mode.
 func TestALowNoteNeedsASurerStrike(t *testing.T) {

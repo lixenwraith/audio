@@ -591,6 +591,13 @@ it and the bar line decoded, for a recording whose tempo the listener knows or
 wants on another metrical level. `Ripper.Meter` alone pins the meter and leaves
 the rest to decode.
 
+The analysis is the tests' harness alone: no rip a person runs reaches it, as
+stapes refuses a rip without its models, and it is to be removed
+([todo](todo.md#retire-the-analysis)). `RipHarnessKeys` are the parameters only
+it reads (`kick_share`, `snare_share`, `snare_noise`, `hat_share`, `harmonics`,
+`harmonic_decay`, `compress`, `second_voice`, `cross`): a set that names one
+loads, and no rip with models reads it.
+
 The analysis runs at 22.05 kHz over 93 ms frames every 11.6 ms, each split into
 a harmonic and a percussive part by the medians across time and across frequency
 around it. It reads the recording's tuning first (`Rip.Tuning`): over windows
