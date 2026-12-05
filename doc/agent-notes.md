@@ -39,11 +39,15 @@ that a document now states, and link the document instead.
 - The mixer drops ticks under load, so audio time lags the wall clock and one tick
   can take 200 ms under `-race`: a test waiting on mixer state gives it seconds,
   not periods. Force it with a sleep at the top of `Mixer.renderTick`.
-- CI's `go test -race` runs the root package at eight to sixteen times its time
-  here, by the runner: 377 s for its 25 s at v0.13.0, and 257 s and 515 s for
-  its 32 s at v0.14.0, so the race step runs with `-timeout 20m`. A test that
-  rips whole recordings costs CI that factor: keep one to the fewest bars that
-  still fail when its rule breaks, and read the package's time in the PR's run.
+- CI runs the tests in two jobs side by side, plain and under `-race`, each with
+  `-timeout 20m`; the detector costs a test eight to eighteen times its time, by
+  the runner. Under it a test runs to its `plainOnly`, set after a started
+  engine's render and before the rip of what it rendered, which shares nothing
+  with the engine's goroutines: the engine's work stays under the detector and
+  the plain job reads the rip. `TestANoteOverTheHighestKeyIsNotWritten` rips
+  whole under it, so a goroutine added to the rip is seen. `plainOnly` reads
+  `-race` from the binary's build settings (`debug.ReadBuildInfo`), not a tag.
+  Keep a rip test to the fewest bars that still fail when its rule breaks.
 - A race between the supervisor and `Stop` is forced, not waited for: a sleep
   laid over `supervise` ahead of its `failover` (`go test -overlay`), and for
   players two scripts named `pacat` and `aplay` on a `PATH` of the test's own,

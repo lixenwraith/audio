@@ -81,6 +81,7 @@ func TestRipHearsTheLoop(t *testing.T) {
 	if self := CompareRips(want, want); self.Total != 1 {
 		t.Fatalf("the truth grades itself %+v", self)
 	}
+	plainOnly(t)
 	r, err := harnessRip(buf, AudioSampleRate)
 	if err != nil {
 		t.Fatal(err)
@@ -181,6 +182,7 @@ func TestRipHearsTheMeter(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		plainOnly(t)
 		r, err := harnessRip(buf, AudioSampleRate)
 		if err != nil {
 			t.Fatal(err)
@@ -220,6 +222,7 @@ func TestRipHearsABarByItsRepetition(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	plainOnly(t)
 	r, err := harnessRip(buf, AudioSampleRate)
 	if err != nil {
 		t.Fatal(err)
@@ -253,6 +256,7 @@ func TestASongInThreeEightChangesPatternsOnItsBarLines(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	plainOnly(t)
 	r, err := harnessRip(buf, AudioSampleRate)
 	if err != nil {
 		t.Fatal(err)
@@ -301,6 +305,7 @@ func TestRipNoteBrightIsTheFundamentalsShare(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		plainOnly(t)
 		r, err := Ripper{Params: DefaultRipParams(), FrontEnd: RipTestHarness(), Grid: &RipGrid{BPM: bpm}}.Samples(buf, AudioSampleRate)
 		if err != nil {
 			t.Fatal(err)
@@ -378,6 +383,7 @@ func TestRipHearsASecondVoice(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := ExpectedRip(slots, bpm, Meter{}, bars, DefaultRootNote, ScalePhrygian, nil)
+	plainOnly(t)
 	// on the render's own grid: the pad's change on the third beat moves the
 	// bar-line decoder, which is not the rule under test
 	one := DefaultRipParams()
@@ -447,6 +453,7 @@ func twoLines(t *testing.T, leadEvs, counterEvs []Step, lead LeadRule) (*Rip, ma
 	if err != nil {
 		t.Fatal(err)
 	}
+	plainOnly(t)
 	r, err := Ripper{Params: DefaultRipParams(), FrontEnd: RipTestHarness(), Grid: &RipGrid{BPM: bpm}, Lead: lead}.Samples(buf, AudioSampleRate)
 	if err != nil {
 		t.Fatal(err)
@@ -585,6 +592,7 @@ func TestRipKeepsABassLineThatClimbs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	plainOnly(t)
 	r, err := Ripper{Params: DefaultRipParams(), FrontEnd: RipTestHarness(), Grid: &RipGrid{BPM: bpm}}.Samples(buf, AudioSampleRate)
 	if err != nil {
 		t.Fatal(err)
@@ -2551,7 +2559,16 @@ func TestRipReadsADetunedRecording(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// the engine's own tuning: the loop rendered forty cents flat, as a corpus
+	// loop standing in for such a recording is
+	ae.SetTuning(-40)
+	low, err := ae.RenderMusic(slots, bpm, Meter{}, bars, DefaultRootNote, ScalePhrygian, nil, 1)
+	ae.SetTuning(0)
+	if err != nil {
+		t.Fatal(err)
+	}
 	want := ExpectedRip(slots, bpm, Meter{}, bars, DefaultRootNote, ScalePhrygian, nil)
+	plainOnly(t)
 	inTune, err := Ripper{Params: DefaultRipParams(), FrontEnd: RipTestHarness(), Grid: &RipGrid{BPM: bpm}}.Samples(buf, AudioSampleRate)
 	if err != nil {
 		t.Fatal(err)
@@ -2572,14 +2589,7 @@ func TestRipReadsADetunedRecording(t *testing.T) {
 	if b.Melody < a.Melody-0.1 || b.Bass < a.Bass-0.1 {
 		t.Errorf("detuned melody %.2f bass %.2f against %.2f and %.2f in tune", b.Melody, b.Bass, a.Melody, a.Bass)
 	}
-	// the engine's own tuning: the loop rendered forty cents flat, as a corpus
-	// loop standing in for such a recording is, reads so and keeps its notes
-	ae.SetTuning(-40)
-	low, err := ae.RenderMusic(slots, bpm, Meter{}, bars, DefaultRootNote, ScalePhrygian, nil, 1)
-	ae.SetTuning(0)
-	if err != nil {
-		t.Fatal(err)
-	}
+	// the loop rendered flat reads so and keeps its notes
 	lowRip, err := Ripper{Params: DefaultRipParams(), FrontEnd: RipTestHarness(), Grid: &RipGrid{BPM: bpm}}.Samples(low, AudioSampleRate)
 	if err != nil {
 		t.Fatal(err)
@@ -2677,6 +2687,7 @@ func TestRipOpensAPickupBar(t *testing.T) {
 	}
 	want := ExpectedRip(slots, bpm, Meter{}, bars, DefaultRootNote, ScalePhrygian, nil)
 	cut := 10 * SamplesPerBar(bpm, Meter{}) / StepsPerBar // the recording starts on the tenth step
+	plainOnly(t)
 	r, err := harnessRip(buf[cut:], AudioSampleRate)
 	if err != nil {
 		t.Fatal(err)
@@ -3087,6 +3098,7 @@ func TestFidelityHearsTheDifference(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	plainOnly(t)
 	rp := Ripper{Params: DefaultRipParams(), FrontEnd: RipTestHarness(), Grid: &RipGrid{BPM: bpm}}
 	a, err := rp.Sound(same, AudioSampleRate, nil)
 	if err != nil {
@@ -3373,6 +3385,7 @@ func TestRipHearsThreeEight(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	plainOnly(t)
 	r, err := harnessRip(buf, AudioSampleRate)
 	if err != nil {
 		t.Fatal(err)
@@ -3417,6 +3430,7 @@ func TestRipFollowsABarThatSlows(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	plainOnly(t)
 	r, err := harnessRip(buf, AudioSampleRate)
 	if err != nil {
 		t.Fatal(err)
@@ -3604,6 +3618,7 @@ func heardLoop(t *testing.T, ae *AudioEngine, slots [MusicSlots]PatternID, m Met
 	if err != nil {
 		t.Fatal(err)
 	}
+	plainOnly(t)
 	x := resample(buf, AudioSampleRate, RipRate)
 	f, err := RipTestHarness().Hear(x, RipRate, DefaultRipParams())
 	if err != nil {
