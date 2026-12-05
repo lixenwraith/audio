@@ -945,6 +945,72 @@ func TestTheEarHearsAsTheWholeRecording(t *testing.T) {
 	}
 }
 
+// TestAPassageIsHeardAsAlone: a passage 20 dB under the rest of a recording,
+// before the loud part and after it, is heard (Hear) as it is alone, to rounding,
+// on the frames RipLift lifts all the way and whose frames a model or a band reads
+// are, the loud part's PCEN average long forgotten; its drums' heads are the whole
+// recording's at its own level, as a model gives them over it at once.
+func TestAPassageIsHeardAsAlone(t *testing.T) {
+	cfg := FrameSpec()
+	cfg.Dim, cfg.Heads, cfg.Layers, cfg.FFN, cfg.Window = 16, 2, 2, 32, 32
+	m, _ := transformer.NewRandom(withStruck(cfg), 1)
+	notes := NotesSpec()
+	notes.Cells.Reduce, notes.Cells.Wide, notes.Cells.Cell, notes.Cells.Frame = 2, 3, 4, 5
+	fe, err := New(m, exported(t, notes, 2, 0.7))
+	if err != nil {
+		t.Fatal(err)
+	}
+	const frames = 1536 // 17.8 s a part, on the frame grid and on every band level's
+	quiet, loud := make([]float64, frames*audio.RipHop), make([]float64, frames*audio.RipHop)
+	for i := range quiet { // a pluck each half second, each the same samples
+		s := float64(i) / audio.RipRate
+		quiet[i] = 0.05 * math.Sin(2*math.Pi*220*s) * math.Exp(-6*math.Mod(s, 0.5))
+		loud[i] = 10 * quiet[i]
+	}
+	x := slices.Concat(quiet, loud, quiet)
+	alone, whole := map[string][]float32{}, map[string][]float32{}
+	f, _ := fe.Hear(quiet, audio.RipRate, audio.DefaultRipParams())
+	byHead(alone, f)
+	f, _ = fe.Hear(x, audio.RipRate, audio.DefaultRipParams())
+	byHead(whole, f)
+	level, drums := map[string][]float32{}, []string{HeadDrums, HeadStruck, HeadStruckVel}
+	byHead(level, forward(fe, x))
+	for _, head := range drums {
+		if _, d, _ := apart(whole[head], level[head], len(whole[HeadOnset]), 0); d > 1e-5 {
+			t.Errorf("%s lies %.3g from the whole's at its own level", head, d)
+		}
+	}
+	lift, reach := audio.RipLift(x), max(fe.Models[0].Reach(), fe.Models[1].Reach())+audio.RipBandsAhead/audio.RipHop+1
+	held := 0
+	for _, at := range []int{0, 2 * frames} { // each quiet part, frame k of it against frame k alone
+		for k := range frames {
+			if slices.ContainsFunc(lift[max(at+k-reach, 0):min(at+k+reach, len(lift))], func(g float64) bool { return math.Abs(g-20) > 1e-9 }) ||
+				(at > 0 && k < 700) { // 8 s after the loud part, its average weighs under e^-20
+				continue
+			}
+			held++
+			for head, v := range alone {
+				if slices.Contains(drums, head) {
+					continue
+				}
+				per := len(v) / frames
+				bar := 1e-5
+				if head == HeadPitchVoice {
+					bar += 1.0 / 255
+				}
+				for i := k * per; i < (k+1)*per; i++ {
+					if d := math.Abs(float64(whole[head][at*per+i]) - float64(v[i])); d > bar {
+						t.Fatalf("frame %d of the part at %d: %s lies %.3g from its own alone", k, at, head, d)
+					}
+				}
+			}
+		}
+	}
+	if held < frames/2 {
+		t.Errorf("%d frames held to the part alone, want half of both parts' at least", held)
+	}
+}
+
 // forward is x's frames as each model gives them over the whole recording at
 // once (transformer's Forward), what Hear and an ear are held to
 func forward(fe *FrontEnd, x []float64) *audio.RipFrames {

@@ -3,6 +3,7 @@ package audio
 import (
 	"math"
 	"math/rand/v2"
+	"slices"
 	"testing"
 )
 
@@ -108,6 +109,52 @@ func TestAStruckLowNoteRisesWhereTheMelFramesDo(t *testing.T) {
 				if b, m := rise(BandFrames(x, RipRate), near), rise(MelFrames(x, RipRate), near); b < m-1 || b > m+1 {
 					t.Errorf("key %d struck at sample %d, under a held fourth %v: the bands rise most at frame %d, the mel frames at %d", midi, start, under, b, m)
 				}
+			}
+		}
+	}
+}
+
+// plucks is sec seconds of a pluck each half second, its loudest sample a, each
+// pluck the same samples
+func plucks(sec, a float64) []float64 {
+	x := make([]float64, int(sec*RipRate))
+	for i := range x {
+		s := float64(i) / RipRate
+		x[i] = a * math.Sin(2*math.Pi*220*s) * math.Exp(-6*math.Mod(s, 0.5))
+	}
+	return x
+}
+
+// TestAPassageIsLiftedToItsOwnLevel: a recording of one level is lifted nowhere,
+// nor one whose quiet half is less than ripLiftUnder under; a half 20 or 40 dB
+// under is lifted by that, ripLiftMost at most, once its lift has risen past the
+// span, and the frames within the span of the loud half are not.
+func TestAPassageIsLiftedToItsOwnLevel(t *testing.T) {
+	if lift := RipLift(plucks(30, 0.5)); lift != nil {
+		t.Errorf("plucks of one level lifted up to %.1f dB", slices.Max(lift))
+	}
+	near := math.Pow(10, -(ripLiftUnder-1)/20)
+	if lift := RipLift(slices.Concat(plucks(20, 0.5*near), plucks(20, 0.5))); lift != nil {
+		t.Errorf("a half %.0f dB under lifted up to %.1f dB", ripLiftUnder-1, slices.Max(lift))
+	}
+	frame := RipFrameSec // a variable, so a frame count rounds down as a constant could not
+	for _, under := range []float64{20, 40} {
+		x := slices.Concat(plucks(20, 0.5*math.Pow(10, -under/20)), plucks(20, 0.5))
+		lift, edge := RipLift(x), int(20/frame)
+		full := edge - int((ripLiftSpan+(ripLiftUnder+min(under, ripLiftMost))/ripLiftFall)/RipFrameSec) - 1
+		for f, g := range lift {
+			switch {
+			case f < full && math.Abs(g-min(under, ripLiftMost)) > 0.01:
+				t.Fatalf("%.0f dB under, frame %d of the quiet half lifted %.2f dB", under, f, g)
+			case f >= edge-int(ripLiftSpan/frame)+1 && g != 0:
+				t.Fatalf("%.0f dB under, frame %d, within the span of the loud half or in it, lifted %.2f dB", under, f, g)
+			case g > ripLiftMost:
+				t.Fatalf("%.0f dB under, frame %d lifted %.2f dB", under, f, g)
+			}
+		}
+		for f := 1; f < len(lift); f++ {
+			if d := math.Abs(lift[f] - lift[f-1]); d > ripLiftFall*RipFrameSec+1e-9 {
+				t.Fatalf("%.0f dB under, the lift moves %.2f dB from frame %d to %d", under, d, f-1, f)
 			}
 		}
 	}

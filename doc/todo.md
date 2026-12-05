@@ -613,6 +613,9 @@ Hearing again, at each new loudest sample, the frames not yet given and the
 reach before them would make every frame given from then on the whole's: at
 the default wait each time runs the frame model over 555 frames again, 6.4 s
 of them, and the notes model over 345. Not taken: each frame runs once.
+Nor does a stream lift a passage far under the rest of its recording, as `Hear`
+does (`RipLift`), which reads seconds ahead: such a passage after a louder one is
+heard against it, as the whole once heard it.
 
 ### Read more of a stream from outside
 
