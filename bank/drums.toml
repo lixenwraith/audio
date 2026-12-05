@@ -212,3 +212,152 @@ gain = 0.12
 length = 0.05
 source = { kind = "burst", burst = { count = 4, len = 0.008, gap = 0.004, tau = 0.0015, decay = 0.1, jitter = 0.5, amp_jitter = 0.35 } }
 chain = [{ kind = "bp", freq = 4500, q = 0.8, vel_track = 0.3 }]
+
+[[sound]]
+name = "tom"
+desc = "a tom: a membrane over the kick's, its fall slower and its ring a third of a second, a stick's tap"
+duration = 0.8
+norm = 0.5
+variants = 6
+velocities = [0.35, 0.65, 1.0]
+pitch_walk = 0.02
+length_walk = 0.06
+# the (0,1) mode: a few semitones' fall as the head settles
+[[sound.layer]]
+length = 0.75
+source = { kind = "sweep", wave = "sine", freq = 150, freq_end = 118, curve = "exp", curve_k = 8, vel_track = 0.3 }
+chain = [{ kind = "decay", attack = 0.002, tau = 0.16 }]
+# the (1,1) mode, 1.59 times up, shorter
+[[sound.layer]]
+gain = 0.35
+vel_gain = 0.6
+length = 0.4
+source = { kind = "sweep", wave = "sine", freq = 239, freq_end = 188, curve = "exp", curve_k = 8, vel_track = 0.3 }
+chain = [{ kind = "decay", attack = 0.002, tau = 0.07 }]
+# the stick on the head
+[[sound.layer]]
+gain = 1.5
+vel_gain = 1.0
+length = 0.02
+source = { kind = "noise" }
+chain = [{ kind = "decay", tau = 0.004 }, { kind = "bp", freq = 2500, q = 0.9, vel_track = 0.5 }]
+
+[[sound]]
+name = "cymbal"
+desc = "a ride: unrelated partials, some close enough to beat, and a wash whose higher bands die first, the stick's tick"
+duration = 2.0
+norm = 0.3
+variants = 6
+velocities = [0.3, 0.6, 1.0]
+pitch_walk = 0.005
+length_walk = 0.06
+# each layer ends near 39 dB under its start (four and a half of its decays) or at 2 s, the render under the engine's
+# budget of 2^26 sample-ops a sound
+# the wash: four bands of noise, the higher the shorter, so the ring darkens as it fades; the top a high-pass, as
+# the engine takes no filter at or over 11,025 Hz
+[[sound.layer]]
+gain = 0.6
+source = { kind = "noise" }
+chain = [{ kind = "decay", attack = 0.001, tau = 0.75 }, { kind = "bp", freq = 3200, q = 1.1 }]
+[[sound.layer]]
+gain = 0.5
+length = 2
+source = { kind = "noise" }
+chain = [{ kind = "decay", attack = 0.001, tau = 0.5 }, { kind = "bp", freq = 5200, q = 1.1, vel_track = 0.2 }]
+[[sound.layer]]
+gain = 0.3
+length = 1.44
+source = { kind = "noise" }
+chain = [{ kind = "decay", attack = 0.001, tau = 0.32 }, { kind = "bp", freq = 7800, q = 1.1, vel_track = 0.2 }]
+[[sound.layer]]
+gain = 0.2
+length = 0.81
+source = { kind = "noise" }
+chain = [{ kind = "decay", attack = 0.001, tau = 0.18 }, { kind = "hp", freq = 9000, q = 0.707 }]
+# the plate's partials at unrelated pitches, three pairs a few hertz apart that beat
+[[sound.layer]]
+gain = 0.125
+source = { kind = "osc", wave = "sine", freq = 2871 }
+chain = [{ kind = "decay", attack = 0.001, tau = 0.9 }]
+[[sound.layer]]
+gain = 0.125
+source = { kind = "osc", wave = "sine", freq = 2876 }
+chain = [{ kind = "decay", attack = 0.001, tau = 0.9 }]
+[[sound.layer]]
+gain = 0.1125
+source = { kind = "osc", wave = "sine", freq = 3693 }
+chain = [{ kind = "decay", attack = 0.001, tau = 0.7 }]
+[[sound.layer]]
+gain = 0.1
+source = { kind = "osc", wave = "sine", freq = 4427 }
+chain = [{ kind = "decay", attack = 0.001, tau = 0.65 }]
+[[sound.layer]]
+gain = 0.1
+source = { kind = "osc", wave = "sine", freq = 4434 }
+chain = [{ kind = "decay", attack = 0.001, tau = 0.65 }]
+[[sound.layer]]
+gain = 0.0875
+length = 2
+source = { kind = "osc", wave = "sine", freq = 5309 }
+chain = [{ kind = "decay", attack = 0.001, tau = 0.5 }]
+[[sound.layer]]
+gain = 0.075
+length = 1.8
+source = { kind = "osc", wave = "sine", freq = 6187 }
+chain = [{ kind = "decay", attack = 0.001, tau = 0.4 }]
+[[sound.layer]]
+gain = 0.075
+length = 1.8
+source = { kind = "osc", wave = "sine", freq = 6195 }
+chain = [{ kind = "decay", attack = 0.001, tau = 0.4 }]
+[[sound.layer]]
+gain = 0.0625
+length = 1.35
+source = { kind = "osc", wave = "sine", freq = 7351 }
+chain = [{ kind = "decay", attack = 0.001, tau = 0.3 }]
+[[sound.layer]]
+gain = 0.05
+length = 1.12
+source = { kind = "osc", wave = "sine", freq = 8653 }
+chain = [{ kind = "decay", attack = 0.001, tau = 0.25 }]
+[[sound.layer]]
+gain = 0.1
+source = { kind = "osc", wave = "sine", freq = 3341 }
+chain = [{ kind = "decay", attack = 0.001, tau = 0.8 }]
+[[sound.layer]]
+gain = 0.1
+source = { kind = "osc", wave = "sine", freq = 3347 }
+chain = [{ kind = "decay", attack = 0.001, tau = 0.8 }]
+[[sound.layer]]
+gain = 0.08
+length = 2
+source = { kind = "osc", wave = "sine", freq = 5087 }
+chain = [{ kind = "decay", attack = 0.001, tau = 0.55 }]
+[[sound.layer]]
+gain = 0.08
+length = 2
+source = { kind = "osc", wave = "sine", freq = 5094 }
+chain = [{ kind = "decay", attack = 0.001, tau = 0.55 }]
+# the low partials, short: the plate's body under the stick
+[[sound.layer]]
+gain = 0.12
+length = 0.4
+source = { kind = "osc", wave = "sine", freq = 617 }
+chain = [{ kind = "decay", attack = 0.001, tau = 0.09 }]
+[[sound.layer]]
+gain = 0.1
+length = 0.4
+source = { kind = "osc", wave = "sine", freq = 893 }
+chain = [{ kind = "decay", attack = 0.001, tau = 0.07 }]
+[[sound.layer]]
+gain = 0.08
+length = 0.3
+source = { kind = "osc", wave = "sine", freq = 1291 }
+chain = [{ kind = "decay", attack = 0.001, tau = 0.05 }]
+# the stick's tick
+[[sound.layer]]
+gain = 0.8
+vel_gain = 1.0
+length = 0.02
+source = { kind = "noise" }
+chain = [{ kind = "decay", tau = 0.003 }, { kind = "bp", freq = 4500, q = 0.9, vel_track = 0.3 }]

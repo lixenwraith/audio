@@ -25,7 +25,8 @@ const (
 // each bar freezes once two follow it, as the offline rip lays it out, from the
 // first six bars on, whose tempo, meter and key then hold (Bars). It keeps the
 // frames the open bars and two before them read, and the recording for Final; its
-// bars are the same whatever the blocks. It is not safe for concurrent use.
+// bars are the same whatever the blocks. Its bars name no piece of a kit, as its
+// rip keeps no strike: Final's do. It is not safe for concurrent use.
 type RipStream struct {
 	rp   Ripper
 	p    RipParams

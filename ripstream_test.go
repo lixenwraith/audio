@@ -510,6 +510,123 @@ func headLines(r *Rip) (lines []int) {
 	return lines
 }
 
+// TestAKitsPieceNamesAStrikeAndStrikesNone: on frames of four beats a bar whose
+// lines strike a kick, a snare and a hihat, a tom's peak where the struck head
+// strikes is a tom and one where it does not is none, the hat's peak alone is
+// nothing, a hihat hit the cymbal's head is surer of than the hat's is a cymbal at
+// the line's velocity, one the hat's is surer of stays, and a cymbal's peak the
+// line leaves where the struck head strikes is one; the kick and snare as without.
+// A stream's bars name none, and its Final names them as the file's rip does.
+func TestAKitsPieceNamesAStrikeAndStrikesNone(t *testing.T) {
+	const n, beat = 1200, 40
+	frames := func(pieces bool) *RipFrames {
+		f := headFrames(n, beat, beat, 0, 4, 0)
+		f.Salience = make([]float32, n*RipPitches)
+		mark := func(v []float64, at int, to float64) {
+			for k := max(at-1, 0); k <= at+1 && k < n; k++ {
+				v[k] = to
+			}
+		}
+		for d := range f.Onset {
+			f.Onset[d] = slices.Repeat([]float64{0.01}, n)
+		}
+		for at := 0; at < n; at += beat {
+			mark(f.Onset[InstrHihat], at, 0.98)
+			mark(f.Onset[[2]InstrumentType{InstrKick, InstrSnare}[at/beat%2]], at, 0.98)
+		}
+		if !pieces {
+			return f
+		}
+		f.Struck, f.StruckVel = slices.Repeat([]float64{0.01}, n), slices.Repeat([]float64{0.7}, n)
+		for k := range f.Pieces {
+			f.Pieces[k] = slices.Repeat([]float64{0.01}, n)
+		}
+		tom, hat, cym := f.Pieces[0], f.Pieces[1], f.Pieces[2]
+		for _, at := range []int{410, 500, 600, 640, 700} {
+			mark(f.Struck, at, 0.99)
+		}
+		mark(tom, 410, 0.99) // struck: a tom
+		mark(tom, 450, 0.99) // no strike: none
+		mark(hat, 500, 0.99) // struck, no line: nothing
+		mark(hat, 600, 0.3)
+		mark(cym, 600, 0.97) // the line's, surer than the hat: a cymbal
+		mark(hat, 640, 0.99)
+		mark(cym, 640, 0.95) // the line's, the hat surer: stays
+		mark(cym, 700, 0.98) // struck, no line: a cymbal
+		return f
+	}
+	x := make([]float64, n*RipHop)
+	for i := range x {
+		x[i] = 0.3 * math.Sin(float64(i)*2*math.Pi*220/RipRate)
+	}
+	var rips [2]*Rip
+	for i, pieces := range []bool{false, true} {
+		r, err := framesRip(Ripper{}, frames(pieces), x, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		rips[i] = r
+	}
+	by := func(r *Rip) map[InstrumentType][]RipHit {
+		out := map[InstrumentType][]RipHit{}
+		for _, h := range r.Hits() {
+			out[h.Drum] = append(out[h.Drum], h)
+		}
+		return out
+	}
+	without, with := by(rips[0]), by(rips[1])
+	near := func(hs []RipHit, frame int) (RipHit, bool) {
+		for _, h := range hs {
+			if math.Abs(h.Start-float64(frame)*RipFrameSec) < 2*RipFrameSec {
+				return h, true
+			}
+		}
+		return RipHit{}, false
+	}
+	if toms := with[InstrTom]; len(toms) != 1 || !slices.ContainsFunc(toms, func(h RipHit) bool { return math.Abs(h.Start-410*RipFrameSec) < 2*RipFrameSec && h.Vel == 0.7 }) {
+		t.Errorf("toms %v, want one at frame 410, as hard as the struck head says", toms)
+	}
+	cyms := with[InstrCymbal]
+	hat, _ := near(without[InstrHihat], 600)
+	if c, ok := near(cyms, 600); len(cyms) != 2 || !ok || c.Vel != hat.Vel {
+		t.Errorf("cymbals %v, want two: the hihat's at frame 600 at its velocity %g, and one at 700", cyms, hat.Vel)
+	}
+	if _, ok := near(cyms, 700); !ok {
+		t.Errorf("cymbals %v, want one at frame 700", cyms)
+	}
+	if _, ok := near(with[InstrHihat], 600); ok || len(with[InstrHihat]) != len(without[InstrHihat])-1 {
+		t.Errorf("%d hihats, want the %d without the pieces less the one at frame 600", len(with[InstrHihat]), len(without[InstrHihat]))
+	}
+	if !reflect.DeepEqual(with[InstrKick], without[InstrKick]) || !reflect.DeepEqual(with[InstrSnare], without[InstrSnare]) {
+		t.Error("the pieces moved the kick's or the snare's line")
+	}
+	var live [2]*Rip // streamed: its bars as with no pieces, its Final as the file's rip
+	for i, pieces := range []bool{false, true} {
+		s, err := NewRipStream(Ripper{FrontEnd: headFront{frames(pieces)}, Params: DefaultRipParams()})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for at, block := 0, RipRate/20; at < len(x); at += block {
+			if err := s.Write(x[at:min(at+block, len(x))], RipRate); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if live[i], err = s.Close(); err != nil {
+			t.Fatal(err)
+		}
+		final, err := s.Final()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !reflect.DeepEqual(final.Hits(), rips[i].Hits()) {
+			t.Errorf("pieces %v: a stream's Final has hits %v, the file's rip %v", pieces, by(final), by(rips[i]))
+		}
+	}
+	if len(live[0].Hits()) == 0 || !reflect.DeepEqual(live[1].Hits(), live[0].Hits()) {
+		t.Errorf("a stream's bars hold hits %v with the pieces, want those it holds without them %v", by(live[1]), by(live[0]))
+	}
+}
+
 // TestRipStreamReadsTheHeads: a stream through an ear whose frames carry the
 // heads holds the head's tempo and meter, and every bar it freezes, the first
 // and those it follows on with, starts on a line the downbeat head marks
