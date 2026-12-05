@@ -134,8 +134,8 @@ agent would otherwise rediscover, add it there in the same PR.
   - In the cloud, the tool that opens or edits a PR appends its own footer (a
     "generated" line with a link) on every write, and it cannot be edited out from
     there. Write the body once in this file's form, read it back once, and leave
-    the footer: no second edit to remove it, since each edit adds it back. The
-    report says `the body carries the tool's footer`, once, and nothing more.
+    the footer: no second edit to remove it, since each edit adds it back, and no
+    word of it in a report. Lixen knows, and sees it when he merges.
   - On a laptop, `gh pr create` and `gh pr edit` add nothing. Read the PR back once
     after opening it (`gh pr view <n> --json body -q .body`); a tool's line found
     there goes with one `gh pr edit <n> --body-file <file>`. The session that reads
