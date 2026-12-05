@@ -639,6 +639,19 @@ belong to.
 
 ## The repository
 
+### Retire the analysis
+
+- Priority: P3
+- Affected files: `rip.go` (`analysis`, `analysisEar`, `RipWAV`, `RipSamples`,
+  `RipHarnessKeys`), `ripstream.go`, the tests
+
+The analysis is the tests' harness alone: no rip a person runs reaches it, stapes
+refusing a rip without its models. Some 47 of the package's tests rip through it
+(34 of `rip_test.go`'s, 8 of `ripstream_test.go`'s and 5 through the front ends
+built on it, `struck` and `widened`) and some 15 of stapes'. Close: those tests
+moved onto small fixture models or frames written by hand, then the analysis, its
+ear and the keys only it reads deleted, and a `Ripper` with no front end refused.
+
 ### Rewrite the history without the third-party names
 
 - Priority: P1
