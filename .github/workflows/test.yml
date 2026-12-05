@@ -1,5 +1,10 @@
 name: Test
-on: [push, pull_request]
+# one run a commit: main's on its push, a branch's on its pull request, none on
+# a tag's push
+on:
+  push:
+    branches: [main]
+  pull_request:
 permissions:
   contents: read
 jobs:
