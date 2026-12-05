@@ -905,7 +905,7 @@ func TestANotesVelocityFollowsItsPassage(t *testing.T) {
 }
 
 // TestEachHarnessKeyIsARipKey: every key RipHarnessKeys names is a key of a set,
-// so a set naming one is told it does nothing.
+// so the list marks keys a set can name.
 func TestEachHarnessKeyIsARipKey(t *testing.T) {
 	data, err := MarshalRipParams(DefaultRipParams())
 	if err != nil {
