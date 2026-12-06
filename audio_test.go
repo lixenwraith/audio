@@ -9,6 +9,7 @@ import (
 	"math/cmplx"
 	"os"
 	"path/filepath"
+	"runtime/debug"
 	"slices"
 	"strings"
 	"sync"
@@ -90,6 +91,23 @@ func checkBuffer(t *testing.T, name string, buf []float64) float64 {
 		}
 	}
 	return peak
+}
+
+// underRace is whether the test binary was built with -race, as its build
+// settings say
+var underRace = func() bool {
+	bi, ok := debug.ReadBuildInfo()
+	return ok && slices.Contains(bi.Settings, debug.BuildSetting{Key: "-race", Value: "true"})
+}()
+
+// plainOnly ends a test under -race where what follows shares nothing with
+// another goroutine, the rip of what a started engine rendered: the detector
+// finds no race there at many times the time, and the plain run reads it
+func plainOnly(t testing.TB) {
+	t.Helper()
+	if underRace {
+		t.Skip("what follows shares nothing with another goroutine: the plain run reads it")
+	}
 }
 
 func TestStrictKeysRejectsTypo(t *testing.T) {

@@ -165,6 +165,7 @@ func TestARipReadsThePitchesItsFramesSay(t *testing.T) {
 			t.Errorf("%s: %d notes and %d strikes of E1 to C7's planes, %d and %d of the piano's", how, len(narrow.Notes), len(narrow.Strikes), len(wide.Notes), len(wide.Strikes))
 		}
 	}
+	plainOnly(t)
 	for how, judge := range map[string]*RipJudge{"by the installed scores": nil, "under a judge": judgeSaying([judgeStages]float64{0.9, 0.2})} {
 		rp := Ripper{Params: DefaultRipParams(), FrontEnd: struck{}, Judge: judge, Strikes: true, Rows: true}
 		narrow, err := rp.Samples(buf, AudioSampleRate)
