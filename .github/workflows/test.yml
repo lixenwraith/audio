@@ -1,5 +1,10 @@
 name: Test
-on: [push, pull_request]
+# one run a commit: main's on its push, a branch's on its pull request, none on
+# a tag's push
+on:
+  push:
+    branches: [main]
+  pull_request:
 permissions:
   contents: read
 jobs:
@@ -13,10 +18,19 @@ jobs:
       - run: go vet ./...
       - name: gofmt -l
         run: out=$(gofmt -l .); [ -z "$out" ] || { echo "$out"; exit 1; }
-      - run: go test -race -timeout 20m ./...
-        env:
-          GORACE: halt_on_error=1
+      - run: go test -timeout 20m ./...
       - run: GOOS=js GOARCH=wasm go build ./...
       - run: GOOS=freebsd GOARCH=amd64 go build ./...
       - run: GOOS=android GOARCH=arm64 go build ./...
       - run: GOARCH=386 go build ./...
+  race:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      # a test stops at its plainOnly here, where one goroutine is left: the test job reads the rest
+      - run: go test -race -timeout 20m ./...
+        env:
+          GORACE: halt_on_error=1

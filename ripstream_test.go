@@ -21,6 +21,7 @@ func TestRipStreamFreezesTheOfflineBars(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	plainOnly(t)
 	off, err := harnessRip(buf, AudioSampleRate)
 	if err != nil {
 		t.Fatal(err)
@@ -81,6 +82,7 @@ func TestRipStreamHoldsOnlyItsLastBars(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	plainOnly(t)
 	s, err := NewRipStream(Ripper{Params: DefaultRipParams(), FrontEnd: RipTestHarness()})
 	if err != nil {
 		t.Fatal(err)
@@ -116,6 +118,7 @@ func TestRipStreamBarsAreTheSameWhateverTheBlocks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	plainOnly(t)
 	rng := rand.New(rand.NewPCG(3, 4))
 	var rips []*Rip
 	for _, block := range []func() int{func() int { return AudioSampleRate / 20 }, func() int { return rng.IntN(AudioSampleRate) + 1 }} {
@@ -156,6 +159,7 @@ func TestRipStreamGivesEachFrameOnce(t *testing.T) {
 	for i := range buf { // louder to its end, so the loudest onset heard keeps moving
 		buf[i] *= 0.5 + 0.5*float64(i)/float64(len(buf))
 	}
+	plainOnly(t)
 	var given []*RipFrames
 	for _, block := range []int{AudioSampleRate / 20, 6 * AudioSampleRate} {
 		s, err := NewRipStream(Ripper{Params: DefaultRipParams(), FrontEnd: RipTestHarness(), Spectrum: true})
@@ -214,6 +218,7 @@ func TestRipStreamFreezesItsOpenBarsAsRead(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	plainOnly(t)
 	s, err := NewRipStream(Ripper{Params: DefaultRipParams(), FrontEnd: RipTestHarness()})
 	if err != nil {
 		t.Fatal(err)
@@ -272,6 +277,7 @@ func TestRipStreamFinalUnderAJudgeIsTheOfflineRip(t *testing.T) {
 	for i, v := range buf { // as a stream keeps them
 		buf[i] = float64(float32(v))
 	}
+	plainOnly(t)
 	rp := Ripper{Params: DefaultRipParams(), FrontEnd: struck{}, Judge: judgeSaying([judgeStages]float64{0.9, 0.9})}
 	off, err := rp.Samples(buf, AudioSampleRate)
 	if err != nil {
@@ -321,6 +327,7 @@ func TestRipStreamGivesTheStrikesOfTheFramesItHolds(t *testing.T) {
 		slices.SortFunc(at, func(a, b [2]int) int { return cmp.Or(a[0]-b[0], a[1]-b[1]) })
 		return at
 	}
+	plainOnly(t)
 	rp := Ripper{Params: DefaultRipParams(), FrontEnd: struck{}, Strikes: true}
 	off, err := rp.Samples(buf, AudioSampleRate)
 	if err != nil {

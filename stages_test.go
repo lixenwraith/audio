@@ -17,6 +17,7 @@ func TestARipsStagesAreItsOwn(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	plainOnly(t)
 	for name, c := range map[string]struct {
 		fe  RipFrontEnd
 		ran []string
