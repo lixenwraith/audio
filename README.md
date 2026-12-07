@@ -49,6 +49,8 @@ sounds, err := audio.LoadSoundsFS(own, "sfx.toml") // the embedder's sound effec
 played, err := bank.Sounds()                      // the instruments, registered after them
 patterns, err := audio.LoadPatternsTOML(music)    // its music as written: what SavePatternFile saves it over
 
+var keep audio.Renders // the process's: a later engine starts on the takes it holds
+
 cfg := audio.DefaultAudioConfig()
 cfg.Enabled = true
 cfg.BaseSounds, cfg.BaseVoices, cfg.BasePatterns = append(sounds.Sound, played.Sound...), played.Voice, patterns
@@ -56,12 +58,14 @@ cfg.SfxLevels, cfg.SoundShapes = levels, shapes      // the embedder's mix, by s
 cfg.SoundFS, cfg.SoundFile = os.DirFS(userDir), "sounds.toml" // overrides by name
 cfg.PatternTOML = userMusic
 cfg.Sink = speakers // the host's own writer; else ForceBackend names one, "" detects
+cfg.Renders, cfg.RenderBehind = &keep, true // Start returns as the sounds render
 
 eng, err := audio.NewAudioEngine(cfg)
 if err := eng.Start(); errors.Is(err, audio.ErrNoAudioBackend) {
 	// silent, still valid: every Play is counted and dropped
 }
 coin := eng.SoundID("coin") // resolve once, after Start
+<-eng.Ready()                // the sounds are in: eng.Rendered() is how far until then
 eng.Play(coin)
 eng.PlayAt(coin, audio.Placement{Pan: -0.5, Pitch: 2, Cutoff: 1200, Gain: -6}) // left, higher, muffled, quieter
 eng.SetHarmony(40, audio.ScalePhrygian, nil)
@@ -72,8 +76,10 @@ eng.Stop()
 ```
 
 `Start` registers the base banks, loads the sound document with its includes,
-freezes the sound registry, pre-renders every sound's variants, builds the kit
-of drums and voices, registers the patterns and builds the arrangement, then
+freezes the sound registry, registers the patterns and builds the arrangement,
+pre-renders every sound's variants and the kit's drums, on the caller or behind
+it (`RenderBehind`), into a keep where one is named (`Renders`, which `Prepare`
+fills before any engine exists), then
 probes backends in order: `pacat`, `pw-cat`, `aplay`, `sox`, `ffplay`, `/dev/dsp`
 on FreeBSD. `null` discards, `wav:<path>` captures the stream, `Sink` replaces
 detection. A backend that dies fails over to the next; none left latches silence.

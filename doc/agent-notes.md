@@ -59,7 +59,7 @@ that a document now states, and link the document instead.
   one that outlives the probe and exits, one that reads to its end. A failover
   that attached after `Stop` left that player running and `Stop` waiting on it.
 - A labelled corpus for the rip renders offline with no device: register a bank and
-  voices, `freezeSounds`, `buildKit(newSoundCache(), nil, names)`, which renders
+  voices, `freezeSounds`, `buildKit(newSoundCache(), nil, names, nil)`, which renders
   the cache and the kit, `NewSequencer(bpm, kit)` with patterns placed in its
   slots, then `Generate` over whole bars. The music fades in over
   `MusicStartFadeIn`, so the first bar is quiet and a recall test skips it.
@@ -155,6 +155,11 @@ that a document now states, and link the document instead.
 - Two tones of one level read one envelope, yet a limiter following one ear
   alone lets the other through once music plays under them, as the ears' peaks
   then fall on different samples: test the limiter's two ears over music.
+- On js Go hands its one thread to the page's event loop only while every
+  goroutine waits: `runtime.Gosched` passes it among goroutines, never to the
+  page, so a goroutine that renders without sleeping holds back a fetch's reply
+  and every message from the page until it ends. A render behind `Start` sleeps
+  a millisecond every `renderSlice`.
 
 ## vif's music
 

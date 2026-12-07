@@ -42,6 +42,23 @@ times at one pressure, to set its strokes' spread (the Sonor set has one take a
 pressure); and the analysis reading the natural kit's kick, ringing at 52 Hz, as
 bass, which a model trained on the new corpus is to be benched against.
 
+### Review the cymbal's takes for their render time
+
+- Priority: P2
+- Affected files: `bank/drums.toml`, `generator.go`, `sound_render.go`
+
+The cymbal's 18 takes (six variants at three velocities, 2 s and 22 layers
+each) are three quarters of a start's render: of 0.70 s of one core for vif's sfx
+and the instruments, 0.26 s on four idle cores
+([Audio §5](audio.md#5-sounds-and-sound-effects)). A start that renders behind
+`Start` hides the wait but spends the time. To review: fewer variants or
+velocity layers, and what of the strokes' spread each cut loses; and the
+render's two costs, `math.Sin` in the partials' oscillators (28% of it) and
+`math.Exp` in their decays (23%). One decay curve shared by a take's layers of
+the same attack and tau (6 of the 22) keeps every sample, about 8% by the
+profile's share, unmeasured; a recurrence in place of either call saves more but
+moves every take's bits, so it goes with a change that moves what plays.
+
 ### Fit a struck sound nearer the bank's kick and snare
 
 - Priority: P3
@@ -357,6 +374,22 @@ note outside E1 to C7 and the analysis hears no other
 - The analysis's bass is the strongest pitch of its register by its first
   partials, so more pitches under E1 move its rips; nothing is gained there
   until its long window reads them apart.
+
+## Startup
+
+### Bound the keep
+
+- Priority: P2
+- Affected files: `cache.go`, `sequencer.go`
+- Guide: [Audio §5](audio.md#5-sounds-and-sound-effects)
+
+A keep (`Renders`) holds every take rendered through it for the life of the
+process: 31 MB for vif's sfx and the instruments (152 takes), the buffers its
+engine's cache holds too, so nothing beside them today. A larger bank, or one
+that is edited live, wants a bound: kept, the sounds of the group in play and
+those its arrangement is likely to draw next; the rest rendered again when asked.
+The smallest close: a cap in bytes, and an eviction that passes over the takes a
+running engine's cache holds.
 
 ## vif's music
 
