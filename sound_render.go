@@ -9,6 +9,7 @@ import (
 	"slices"
 	"sync"
 	"sync/atomic"
+	"time"
 )
 
 // SoundShape is embedder-supplied per-sound shaping applied at render time.
@@ -81,7 +82,7 @@ func clampScale(v, lo, hi float64) float64 {
 func RenderVariants(d *SoundDef, p SoundShape) []floatBuffer {
 	var r renders
 	out := r.set(d, p, 1)
-	r.run()
+	r.run(nil)
 	return out
 }
 
@@ -90,12 +91,12 @@ func RenderVariants(d *SoundDef, p SoundShape) []floatBuffer {
 func renderTakes(d *SoundDef, p SoundShape, full []floatBuffer) drumTakes {
 	var r renders
 	t := r.takes(d, p, full)
-	r.run()
+	r.run(nil)
 	return t
 }
 
 // renders is takes planned to render together, each into its set's slot, which
-// holds it once run returns
+// holds it once they have rendered
 type renders []render
 
 // render is variant i of d struck as v, its noise drawn from a stream of its own
@@ -133,23 +134,142 @@ func (r *renders) set(d *SoundDef, p SoundShape, vel float64) []floatBuffer {
 	return out
 }
 
-// run renders the takes over the machine's processors, the longest first, so no
-// long sound's takes are left to one processor at the end
-func (r renders) run() {
+// run renders the takes on the caller, over the machine's processors
+func (r renders) run(keep *Renders) {
+	newRendering(r, keep).work(runtime.GOMAXPROCS(0), false)
+}
+
+// behind renders the takes behind the caller, on every processor but the one it
+// is left; on js, whose one thread the host's events wait on, in slices
+func (r renders) behind(keep *Renders) *Rendering {
+	g := newRendering(r, keep)
+	go g.work(max(runtime.GOMAXPROCS(0)-1, 1), runtime.GOOS == "js")
+	return g
+}
+
+// Rendering is takes rendering behind their caller, Prepare's or a Start's: how
+// far they are, and when each holds its samples
+type Rendering struct {
+	takes   renders
+	keep    *Renders
+	weights []uint64 // each take's share of the work, its cost
+	total   uint64
+	done    atomic.Uint64
+	halts   chan struct{} // closed to leave the takes not begun
+	haltOne sync.Once
+	fin     chan struct{}
+}
+
+// newRendering orders the takes longest first, so no long sound's takes are left
+// to one processor at the end
+func newRendering(r renders, keep *Renders) *Rendering {
 	slices.SortStableFunc(r, func(a, b render) int { return cmp.Compare(b.cost(), a.cost()) })
+	g := &Rendering{takes: r, keep: keep, weights: make([]uint64, len(r)), halts: make(chan struct{}), fin: make(chan struct{})}
+	for j, t := range r {
+		g.weights[j] = uint64(t.cost()*1e6) + 1
+		g.total += g.weights[j]
+	}
+	return g
+}
+
+// Rendered is the share of the work done, from 0 to 1, each take weighed by its
+// samples times its stages
+func (g *Rendering) Rendered() float64 {
+	if g.total == 0 {
+		return 1
+	}
+	return float64(g.done.Load()) / float64(g.total)
+}
+
+// Done is closed once every take holds its samples, or the render was stopped
+func (g *Rendering) Done() <-chan struct{} { return g.fin }
+
+// halt leaves the takes not begun; those begun finish
+func (g *Rendering) halt() { g.haltOne.Do(func() { close(g.halts) }) }
+
+func (g *Rendering) halted() bool {
+	select {
+	case <-g.halts:
+		return true
+	default:
+		return false
+	}
+}
+
+// work renders the takes over n goroutines, the caller's among them, once the
+// render before it on its keep is done: one at a time, a later one takes what an
+// earlier one kept rather than racing it for processors. A slice ends with a sleep,
+// which leaves js's thread to the host's event loop: a fetch's reply or a key
+// reaches Go only while every goroutine waits.
+func (g *Rendering) work(n int, sliced bool) {
+	defer close(g.fin)
+	if prev := g.keep.queue(g); prev != nil {
+		select {
+		case <-prev.fin:
+		case <-g.halts:
+			return
+		}
+	}
+	keys := g.digests()
 	var next atomic.Int64
 	work := func() {
-		for j := next.Add(1) - 1; j < int64(len(r)); j = next.Add(1) - 1 {
-			t := r[j]
-			*t.into = renderSound(t.d, t.v, rand.New(rand.NewPCG(fnv64a(t.d.Name), uint64(t.i)+1)))
+		slice := time.Now()
+		for j := next.Add(1) - 1; j < int64(len(g.takes)) && !g.halted(); j = next.Add(1) - 1 {
+			t := g.takes[j]
+			*t.into = g.take(t, keys)
+			g.done.Add(g.weights[j])
+			if sliced {
+				runtime.Gosched()
+				if time.Since(slice) >= renderSlice {
+					time.Sleep(time.Millisecond)
+					slice = time.Now()
+				}
+			}
 		}
 	}
 	var wg sync.WaitGroup
-	for range min(runtime.GOMAXPROCS(0), len(r)) - 1 {
+	for range min(n, len(g.takes)) - 1 {
 		wg.Go(work)
 	}
 	work()
 	wg.Wait()
+}
+
+// digests is each definition's digest, once a definition, where a keep is used
+func (g *Rendering) digests() map[*SoundDef]digest {
+	if g.keep == nil {
+		return nil
+	}
+	keys := make(map[*SoundDef]digest)
+	for _, t := range g.takes {
+		if _, ok := keys[t.d]; !ok {
+			if k, ok := defDigest(t.d); ok {
+				keys[t.d] = k
+			}
+		}
+	}
+	return keys
+}
+
+// take renders t, or takes it from the keep: kept, or waited for where another
+// render has begun it
+func (g *Rendering) take(t render, keys map[*SoundDef]digest) floatBuffer {
+	key, ok := keys[t.d]
+	if !ok {
+		return t.render()
+	}
+	e, mine := g.keep.claim(takeKey{def: key, v: t.v, i: t.i})
+	if mine {
+		e.buf = t.render()
+		close(e.done)
+	} else {
+		<-e.done
+	}
+	return e.buf
+}
+
+func (t render) render() floatBuffer {
+	return renderSound(t.d, t.v, rand.New(rand.NewPCG(fnv64a(t.d.Name), uint64(t.i)+1)))
 }
 
 // cost is what a take's render time follows: its samples times its stages

@@ -127,6 +127,10 @@ play rejections are categorized as not running, silent, paused, muted, bad ID,
 or queue full, and `Stats` and `Rejections` report the played and dropped totals
 and the categories.
 
+The sounds a `Start` renders behind it reach the mixer in a slot it reads at the
+top of a pass rather than through the queue, which can be full, and `Stop` ends
+such a render between two takes.
+
 Shutdown stops the mixer and backend with a bounded wait, so a wedged audio
 process cannot hold up the embedder's own shutdown, such as restoring a
 terminal's raw mode.
@@ -170,17 +174,36 @@ At startup the engine:
    its sounds and voices replacing same-name definitions and a new voice name
    adding an instrument;
 3. freezes the name-to-ID registry of sounds;
-4. pre-renders the variant cache, under the embedder's sound shapes
-   (`SoundShapes`), and the kit: the drums' velocity layers and the tonal voices,
-   all one batch of takes over the machine's processors, the longest first;
-5. resolves the embedder's sfx levels (`SfxLevels`) by stable sound name, a sound
+4. resolves the embedder's sfx levels (`SfxLevels`) by stable sound name, a sound
    it gives none playing at `DefaultSfxLevel`;
-6. registers `melody_gen`, `BasePatterns` and the `PatternTOML` document (same
-   name replaces), and builds the group arrangement before probing backends.
+5. registers `melody_gen`, `BasePatterns` and the `PatternTOML` document (same
+   name replaces), and builds the group arrangement;
+6. pre-renders the variant cache, under the embedder's sound shapes
+   (`SoundShapes`), and the kit's drums' velocity layers, all one batch of takes
+   over the machine's processors, the longest first, then probes backends.
+
+With `RenderBehind` the batch renders on every processor but one, and `Start`
+returns once it has begun. `Rendered` is the share done, a take weighed by its
+samples times its stages, and `Ready` closes once the mixer has the sounds; until
+then a `Play` is silent, and music asked for waits and fades in with them
+(`MusicStartFadeIn`). A sound reloaded or a kit set meanwhile keeps what it put in
+place. On js, where a fetch's reply or a key reaches Go only while every
+goroutine waits, the render sleeps a moment every `renderSlice`.
+
+A keep (`Renders`, named by `AudioConfig.Renders`) holds every take rendered
+through it, found by its definition's encoding, its variance and its variant: an
+engine takes a kept take rather than rendering it. Its renders run one at a time,
+each once the one begun before it is done, so an engine started behind a
+`Prepare` takes what that kept rather than racing it for the processors.
+`Prepare` renders a config's sounds into it before any engine exists, as vif does
+at launch while it fetches a linked scenario, and a process that keeps one starts
+each later engine on the takes the first rendered.
 
 vif's sfx and the instruments render in 0.70 s of one core, three quarters of it
 the cymbal's 18 takes: 0.26 s on four idle cores (median of seven), where the sfx
-in turn and then a drum a goroutine took 0.64 s.
+in turn and then a drum a goroutine took 0.64 s. Behind `Start` (0.2 ms) they are
+in at 0.35 s on three of the four, and a later engine on the keep has them at its
+mixer's first pass, 51 ms at the default period.
 
 Each sound normally has three pre-rendered variants. The mixer rotates variants
 to reduce repetition, allows at most two concurrent sfx per sound and 12 in all,

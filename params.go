@@ -67,6 +67,10 @@ const (
 
 	MaxPlacedAttenuation = 120.0 // dB a Placement's Gain takes off at most, past audible
 
+	// renderSlice is how long a render behind its caller holds js's one thread
+	// before the host's event loop has it for a moment
+	renderSlice = 50 * time.Millisecond
+
 	// Rapid-fire dampening: repeats inside the cooldown attenuate, then
 	// recover proportionally over RapidFireRecovery
 	RapidFireCooldown  = 250 * time.Millisecond
