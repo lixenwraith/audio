@@ -174,7 +174,6 @@ func (ae *AudioEngine) Start() error {
 	}
 	freezeSounds()
 
-	ae.cache.preloadAll(ae.config.SoundShapes)
 	kit := buildKit(ae.cache, ae.config.SoundShapes, ae.drumNames())
 	ae.resolveLevels()
 	registerMelodyGen()

@@ -10,11 +10,12 @@ type soundCache struct {
 
 func newSoundCache() *soundCache { return &soundCache{} }
 
-func (c *soundCache) preloadAll(shapes map[string]SoundShape) {
+// preloadAll plans every registered sound's set into r, the cache sized to them
+func (c *soundCache) preloadAll(r *renders, shapes map[string]SoundShape) {
 	defs := registeredSounds()
 	c.store = make([][]floatBuffer, len(defs))
 	for id := 1; id < len(defs); id++ {
-		c.store[id] = RenderVariants(defs[id], shapes[defs[id].Name])
+		c.store[id] = r.set(defs[id], shapes[defs[id].Name], 1)
 	}
 }
 
