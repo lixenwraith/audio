@@ -1039,12 +1039,11 @@ func writeSMF(w io.Writer, tracks [][]midiEvent) error {
 }
 
 // WriteMIDI writes a transcript as a Standard MIDI File of type 1 at bpm in meter
-// m: each line over the bass as a track of its name (melody and under where lines
-// is nil, a note's by RipNote.Second), the melody's first, then the
-// bass's, on channels from 1 on the lead's and the bass's programs, a note's glide
-// as pitch bend (midiBends), the tempo and a meter other than 4/4 on the first; its
-// hits as a drums track, a sixteenth each on its key or its line's first. A note
-// reads back within half a tick.
+// m: a track a line over the bass of its name (melody and under where lines is
+// nil, a note's by RipNote.Second), the melody's first, and the bass's, on the
+// lead's and the bass's programs, a glide as pitch bend (midiBends), the tempo and
+// a meter other than 4/4 on the first; the hits as a drums track, a sixteenth each
+// on its key or its line's first. A note reads back within half a tick.
 func WriteMIDI(w io.Writer, notes []RipNote, lines []RipLine, hits []RipHit, bpm int, m Meter) error {
 	if bpm <= 0 {
 		return fmt.Errorf("midi: tempo %d bpm", bpm)
@@ -1059,12 +1058,22 @@ func WriteMIDI(w io.Writer, notes []RipNote, lines []RipLine, hits []RipHit, bpm
 	}
 	names = append(names, ripLineNames[2])
 	tracks := make([][]midiEvent, len(names)+1) // each line, the bass, the drums
+	// the melody's channel 1, the next line's 2, the bass's 3 as ever, the rest from 4
+	channel := func(l int) byte {
+		switch {
+		case l == len(lines):
+			return 2
+		case l >= 2:
+			return byte(l + 1)
+		}
+		return byte(l)
+	}
 	for l, name := range names {
 		voice := InstrLead
 		if l == len(lines) {
 			voice = InstrBass
 		}
-		tracks[l] = []midiEvent{midiMeta(0, 0x03, []byte(name)...), midiProgramAt(byte(l), midiInstruments[voice].program)}
+		tracks[l] = []midiEvent{midiMeta(0, 0x03, []byte(name)...), midiProgramAt(channel(l), midiInstruments[voice].program)}
 	}
 	tracks[0] = append(tracks[0], midiTempoAt(float64(bpm)))
 	if m.Doc() != "" {
@@ -1098,9 +1107,9 @@ func WriteMIDI(w io.Writer, notes []RipNote, lines []RipLine, hits []RipHit, bpm
 			reach = max(reach, math.Abs(n.bend))
 		}
 		if reach > 0 {
-			tracks[l] = append(tracks[l], midiBends(byte(l), reach, line)...)
+			tracks[l] = append(tracks[l], midiBends(channel(l), reach, line)...)
 		}
-		tracks[l] = append(tracks[l], midiNotes(byte(l), line)...)
+		tracks[l] = append(tracks[l], midiNotes(channel(l), line)...)
 	}
 	for _, h := range hits {
 		if h.Drum < 0 || h.Drum >= DrumCount || h.Drum == InstrClap || h.Start < 0 {
