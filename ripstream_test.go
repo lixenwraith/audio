@@ -60,7 +60,7 @@ func TestRipStreamFreezesTheOfflineBars(t *testing.T) {
 	for i := 2; i < len(r.Bars); i++ {
 		if d := BarDistance(&r.Bars[i], &off.Bars[i]); d != 0 {
 			t.Errorf("bar %d is %.2f from the offline rip's: %v | %v | %v | %v, want %v | %v | %v | %v", i, d,
-				r.Bars[i].Drums, r.Bars[i].Melody, r.Bars[i].Under, r.Bars[i].Bass, off.Bars[i].Drums, off.Bars[i].Melody, off.Bars[i].Under, off.Bars[i].Bass)
+				r.Bars[i].Drums, r.Bars[i].Lines[0], r.Bars[i].Lines[1], r.Bars[i].Bass, off.Bars[i].Drums, off.Bars[i].Lines[0], off.Bars[i].Lines[1], off.Bars[i].Bass)
 		}
 	}
 	var downbeats []float64

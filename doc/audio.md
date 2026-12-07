@@ -596,8 +596,9 @@ the program of the shipped voice nearest it, its wave first, then its genes
 A `Ripper` listens to a recording (`WAV`, `Samples`) and estimates what the
 sequencer would need to play it: the tempo, the meter and where the bars fall,
 the key, the chord root each bar leans on, and per bar the kick, snare and hihat
-hits, the melody and the bass line as steps of the sixteenth grid (`Rip`), a
-line holding every pitch struck at a step, so a chord keeps its notes. A front
+hits and each line's notes, a line a player heard, the melody first, and the bass,
+as steps of the sixteenth grid (`Rip`), a line holding every pitch struck at a
+step, so a chord keeps its notes. A front
 end (`RipFrontEnd`), `ripmodels`' frame model and any notes model beside it,
 hears the recording into frames (`RipFrames`): per frame the onset strengths,
 each pitch's salience and the chroma, and what else the models' heads say. The
@@ -882,18 +883,20 @@ semitone or a harmonic interval apart, and the first line paying `cross` a frame
 to be the quieter, so it is the line the ear follows and the second the one under
 it through a crossing or a short rest; the second line's notes are kept where
 they reach `second_voice` of the first's strength, so a slow line under a pluck
-is heard too, in the bar's own `Under` steps, a track of its own in the pattern
-and a voice of its own (`Rip.UnderVoice`). The decoder follows the louder line,
-and the lead is often the softer, so the two lines' notes are then parted again
-by what a line keeps, its pitch from note to note, the length of its notes, their
-strength and no two at once (`streams`). Two partings that cost the same are
-compared from the last note back by the last note so far of the line each note
-is not on: at the first note where that differs, the earlier in time order wins,
-a line not yet begun before any, so one input gives one parting every run. The
-lead is the line a rule names (`Ripper.Lead`): the busier by default, the one
-with the most notes for its sounding time, or the higher, lower, louder, softer,
-longer or shorter in its notes. The bass line is decoded up to A3, over the
-melody's lowest rows: a reached note the bass line does not continue is not the
+is heard too, on a line of its own (`RipBar.Lines`, `Rip.Lines`), a track of its
+own in the pattern and a voice of its own. The decoder follows the louder line,
+and the lead is often the softer, so where the front end says nothing of who
+plays, the two lines' notes are then parted again by what a line keeps, its pitch
+from note to note, the length of its notes, their strength and no two at once
+(`streams`); where it does, every note goes to its player's line (below). Two
+partings that cost the same are compared from the last note back by the last note
+so far of the line each note is not on: at the first note where that differs, the
+earlier in time order wins, a line not yet begun before any, so one input gives
+one parting every run. The lead is the line a rule names (`Ripper.Lead`): by
+default the singer's where the front end hears one, else the busier, the one with
+the most notes for its sounding time; or the busier, higher, lower, louder,
+softer, longer or shorter in its notes. The bass line is decoded up to A3, over
+the melody's lowest rows: a reached note the bass line does not continue is not the
 bass's, and a note both registers hear goes to the line it continues, the one
 whose nearest other note is nearer in pitch, so a bass line that climbs over E3
 is not cut and a melody that dips keeps its note.
@@ -1297,11 +1300,18 @@ file carries (`RipFrames.Sure`, the head `ripmodels.HeadSure`: the share the
 notes of a family the trainer was told no name of reach at their surest, its
 row of weights zero and its bias the measure, so a file whose head says another
 number as what it hears changes is refused at load), and none otherwise; a file
-that carries no measure names no note. A line's voice (`Rip.MelodyVoice`,
-`UnderVoice`, `BassVoice`) is then its own
-notes' mean voice by length, on the wave of the highest mean share, the melody
-and the line under it each their own. A live rip's lines take their registers'
-notes' mean the same way, and its notes carry no voice yet.
+that carries no measure names no note. The notes of both registers are then
+dealt to the lines by who plays them (`players`): a note's player is the family
+of its highest share, sure or not, and each player heard a line, as many as there
+are; a note told nothing goes to the line of the told note that starts nearest
+it. A bass's line is the bass, empty where none is heard; every other is a line
+over it (`Rip.Lines`, named by its family), the one the lead rule names first, the
+melody, and the rest by how long each is heard. So a guitar's chords and its low
+strings are one line, and a singer beside it another. A line's voice
+(`RipLine.Voice`, `Rip.BassVoice`) is then its own notes' mean voice by length, on
+the wave of the highest mean share. A live rip's lines are its reads' by name, a
+player first heard later added with no steps in the bars before; each takes its
+own notes' mean voice, and its notes carry no voice yet.
 
 The models hear the band frames (`BandStream`, a recording's samples as they
 come, or `BandFrames` at once), the layout `RipLayout` names: 315 bands three a semitone (`RipBands`),

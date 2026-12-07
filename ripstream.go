@@ -290,7 +290,15 @@ func (s *RipStream) Close() (*Rip, error) {
 		r.Tone[d].Bands, r.Tone[d].Hits = toneOf(tones)
 		r.Tone[d].Level, r.Tone[d].Levels = levelOf(levels)
 	}
-	r.MelodyVoice, r.UnderVoice, r.BassVoice = voiceOf(s.melody), voiceOf(s.melody), voiceOf(s.bass)
+	told := slices.ContainsFunc(s.melody, func(n ripNote) bool { return n.said != nil })
+	for l := range r.Lines { // each line's own notes where they were told what plays them, else the register's
+		notes := s.melody
+		if told {
+			notes = slices.DeleteFunc(slices.Clone(notes), func(n ripNote) bool { return n.line != l })
+		}
+		r.Lines[l].Voice = voiceOf(notes)
+	}
+	r.BassVoice = voiceOf(s.bass)
 	slices.SortStableFunc(r.Notes, func(a, b RipNote) int { return cmp.Compare(a.Start, b.Start) })
 	return s.Bars(), nil
 }
@@ -506,6 +514,20 @@ func (s *RipStream) freeze(f *RipFrames, x []float64, g ripGrid, ev ripEvents, f
 		}
 	}
 	r := g.lay(f, x, ev, s.tempo, shift, loud, s.p)
+	// the read's lines are the stream's by name, one first heard now added
+	at := make([]int, len(r.Lines))
+	for i, l := range r.Lines {
+		if at[i] = slices.IndexFunc(s.rip.Lines, func(o RipLine) bool { return o.Name == l.Name }); at[i] < 0 {
+			at[i], s.rip.Lines = len(s.rip.Lines), append(s.rip.Lines, RipLine{Name: l.Name})
+		}
+	}
+	for b := range r.Bars {
+		lines := make([][]Step, len(s.rip.Lines))
+		for i, steps := range r.Bars[b].Lines {
+			lines[at[i]] = steps
+		}
+		r.Bars[b].Lines = lines
+	}
 	s.open, s.openAt = r.Bars[first+n:], s.openAt[:0]
 	for _, l := range g.lines[first+n:] {
 		s.openAt = append(s.openAt, s.w0+l)
@@ -550,10 +572,11 @@ func (s *RipStream) freeze(f *RipFrames, x []float64, g ripGrid, ev ripEvents, f
 				bright = RipUnmeasured
 				s.bass = append(s.bass, nt)
 			} else {
+				nt.line = at[nt.line]
 				s.melody = append(s.melody, nt)
 			}
 			if s.p.writes(nt.midi) {
-				notes = append(notes, RipNote{Start: float64(nt.start) * f.Hop, End: float64(nt.end) * f.Hop, MIDI: nt.midi, Vel: nt.vel, Bass: i == 1, Second: nt.second, Bright: bright, Bend: nt.bend, BendAt: nt.bendAt, Program: -1})
+				notes = append(notes, RipNote{Start: float64(nt.start) * f.Hop, End: float64(nt.end) * f.Hop, MIDI: nt.midi, Vel: nt.vel, Bass: i == 1, Second: nt.second, Line: nt.line, Bright: bright, Bend: nt.bend, BendAt: nt.bendAt, Program: -1})
 			}
 			if nt.start >= line-near {
 				tail = append(tail, nt)

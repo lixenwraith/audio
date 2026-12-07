@@ -382,7 +382,7 @@ func (r *Rip) PartBar(part RipPart, b int) *RipBar {
 	case RipBeat:
 		out.Drums = r.Bars[b].Drums
 	case RipMelody:
-		out.Melody, out.Under = r.Bars[b].Melody, r.Bars[b].Under
+		out.Lines = r.Bars[b].Lines
 	case RipBass:
 		out.Bass = r.Bars[b].Bass
 	}
@@ -392,7 +392,10 @@ func (r *Rip) PartBar(part RipPart, b int) *RipBar {
 // empty reports a part with nothing in a bar
 func (r *Rip) empty(part RipPart, b int) bool {
 	pb := r.PartBar(part, b)
-	n := len(pb.Melody) + len(pb.Under) + len(pb.Bass)
+	n := len(pb.Bass)
+	for _, l := range pb.Lines {
+		n += len(l)
+	}
 	for d := range pb.Drums {
 		n += len(pb.Drums[d])
 	}
@@ -401,8 +404,8 @@ func (r *Rip) empty(part RipPart, b int) bool {
 
 // Pattern writes one part over the bars lo to hi as a pattern of that many bars
 // of the rip's meter named name, in a group of the rip's own and no tier; nil
-// when the part is silent there. A register's track names the voice heard for
-// it, or the lead and the bass when none was.
+// when the part is silent there. A line's track names the voice heard for it
+// (LineVoice), or the lead and the bass when none was.
 func (r *Rip) Pattern(name, group string, part RipPart, lo, hi int) *PatternDef {
 	bar := r.Meter.Steps()
 	p := &PatternDef{Name: name, Steps: (hi - lo) * bar, Meter: r.Meter.Doc(), Role: [RipParts]string{"rhythm", "melody", "bass"}[part], Groups: []string{group}}
@@ -440,10 +443,16 @@ func (r *Rip) Pattern(name, group string, part RipPart, lo, hi int) *PatternDef 
 		}
 	}
 	if part == RipBass {
-		track("bass", "_bass_voice", r.BassVoice, func(b *RipBar) []Step { return b.Bass })
+		track("bass", r.LineVoice("", -1), r.BassVoice, func(b *RipBar) []Step { return b.Bass })
 	} else {
-		track("lead", "_melody_voice", r.MelodyVoice, func(b *RipBar) []Step { return b.Melody })
-		track("lead", "_under_voice", r.UnderVoice, func(b *RipBar) []Step { return b.Under })
+		for l, line := range r.Lines {
+			track("lead", r.LineVoice("", l), line.Voice, func(b *RipBar) []Step {
+				if l < len(b.Lines) {
+					return b.Lines[l]
+				}
+				return nil
+			})
+		}
 	}
 	if len(p.Track) == 0 {
 		return nil
@@ -465,7 +474,7 @@ func (r *Rip) MendPickup(threshold float64) *Rip {
 			from = min(from, s.Pos)
 		}
 	}
-	for _, line := range [][]Step{first.Melody, first.Under, first.Bass} {
+	for _, line := range append(slices.Clone(first.Lines), first.Bass) {
 		for _, s := range line {
 			from = min(from, s.Pos)
 		}
