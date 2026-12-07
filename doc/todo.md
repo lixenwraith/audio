@@ -16,7 +16,7 @@ todo](https://github.com/lixenwraith/vif/blob/main/doc/todo.md#audio).
 ### Bring the tonal voices nearer their recordings
 
 - Priority: P2
-- Affected files: `voice.go`, `bank/voices.toml`
+- Affected files: `voice.go`, vif's bank `voices.toml`
 
 The fit ([Audio §7](audio.md#7-music-sequencer)) took the piano and the bass to
 Iowa's notes at pp, mf and ff by their level at 0.25 to 3 s, mel distance and
@@ -33,7 +33,7 @@ and the pad and the lead are measured against main only, by their energy above
 ### Bring the drum kit nearer its recordings
 
 - Priority: P2
-- Affected files: `bank/drums.toml`, `kit.go`, `rip.go`
+- Affected files: vif's bank `drums.toml`, `kit.go`, `rip.go`
 
 The kit ([Audio §7](audio.md#7-music-sequencer)) was measured against CC0 MP3
 previews and Iowa's hihat, at three velocities each. What is left: an open hihat,
@@ -59,9 +59,10 @@ wants them.
 ### Cut the struck genome on hits that ring
 
 - Priority: P3
-- Affected files: `struck.go`, `bank/struck_test.go`
+- Affected files: `struck.go`, `snapshot/struck_test.go`
 
-Every gene ships. The bank's four drums cannot tell seven of them apart
+Every gene ships. The bank's four drums, as the stand-in holds them, cannot tell
+seven of them apart
 ([Audio §5](audio.md#5-sounds-and-sound-effects)), but they ring 0.11 s at most
 and the fit hears 93 ms, the matched kit's reach: held where those drums hold
 them, the body would ring at 21 ms and the noise at 62 ms, and no struck sound
@@ -364,7 +365,7 @@ note outside E1 to C7 and the analysis hears no other
 
 - Priority: P2
 - Affected files: `pattern_spec.go`, `track.go`, `kit.go`, `sequencer.go`,
-  `bank/bank.go`
+  `patternfile.go`
 - Guide: [Audio §7](audio.md#7-music-sequencer)
 
 What the bank's phrases wanted and a pattern cannot say, a line each:
@@ -372,7 +373,7 @@ What the bank's phrases wanted and a pattern cannot say, a line each:
 - a track that plays a struck sound of its own, a tom, a cymbal or an open
   hat: the kit is four drums, and `SetKit` binds them for the whole engine;
 - a bank pattern that names a voice the bank's own sound document adds (a
-  bell, a bowed line, an acid voice): `bank.Patterns` resolves instruments
+  bell, a bowed line, an acid voice): `LoadPatternsTOML` resolves instruments
   before those voices are registered, so the bank plays the model's five;
 - a second line under a melody that the ear keeps apart from it: two moving
   parts in a mono mix's one register read as two melodies at once, so a
@@ -390,7 +391,7 @@ What the bank's phrases wanted and a pattern cannot say, a line each:
 ### Settle what a macro over a base does with a default that invokes
 
 - Priority: P3
-- Affected files: `lixenwraith/toml/macro`, `bank/music.toml`
+- Affected files: `lixenwraith/toml/macro`, vif's bank `music.toml`
 
 A macro written over a base ([toml's
 Macros](https://github.com/lixenwraith/toml#macros)) passes each parameter it
@@ -415,7 +416,7 @@ TOML module's to change.
 
 A save ([README](../README.md#documents)) writes every entry anew, so a comment
 inside one is lost: above a key or a sub-table's header, as the eight above
-`[[sound.layer]]` in `bank/drums.toml`, at a line's end, or under its last key,
+`[[sound.layer]]` in the bank's `drums.toml`, at a line's end, or under its last key,
 which by toml's rule takes in a comment below the last entry that stands nearer
 it than what follows: commented-out entries a blank line under it and two above
 a closing line. The comment above an entry's own header stays, and `desc` is

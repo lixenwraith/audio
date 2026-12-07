@@ -1,4 +1,4 @@
-package bank
+package main
 
 import (
 	"cmp"
@@ -57,7 +57,11 @@ func TestStruckGenesReachTheBankDrums(t *testing.T) {
 	}
 	names := audio.StruckGeneNames()
 	var pieces []*struckPiece
-	for _, d := range loadSounds(t) {
+	sounds, _, err := standIn()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range sounds.Sound {
 		if !slices.Contains([]string{"kick", "snare", "hihat", "clap"}, d.Name) {
 			continue
 		}

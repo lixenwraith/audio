@@ -85,8 +85,8 @@ that a document now states, and link the document instead.
 
 ## The snapshot
 
-- `go run ./bank/snapshot [-wav] <dir> [document.toml ...]` writes down what a
-  build plays, 14 s for the bank. `patterns.txt` and `sounds.txt` list what the
+- `go run ./snapshot [-wav] <dir> [document.toml ...]` writes down what a
+  build plays over its stand-in bank, 3 s. `patterns.txt` and `sounds.txt` list what the
   engine holds once started: every pattern in the order registered, a line an
   event, and every sound and voice, a line a table, a field left unset left
   out. `index.txt` is a line a render, with its samples, its peak and first half
@@ -99,11 +99,19 @@ that a document now states, and link the document instead.
 - So `diff -r` of two holds a change that must not move what plays, a diff of
   `index.txt` reads a render's or a voice's levels before and after, and a
   document says what it plays: one music and one sound document are laid over
-  the bank as vif lays a player's (`PatternTOML`, `SoundFS` and `SoundFile`), a
-  name the bank has replaced in place, so a diff against the bank's own
-  snapshot is what the document changes, note by note. One argument moved in
-  `Kick8` moves 17 lines of `patterns.txt`, a line a pattern that invokes it,
-  those 17 renders and the song.
+  the stand-in as vif lays a player's over its bank (`PatternTOML`, `SoundFS`
+  and `SoundFile`), a name the stand-in has replaced in place, so a diff against
+  the stand-in's own snapshot is what the document changes, note by note. One
+  argument moved in a macro moves a line of `patterns.txt` a pattern that
+  invokes it, those renders and the song.
+- The stand-in (`snapshot/testdata`) is a cut of the bank as it left for vif:
+  each source and chain kind, a bus, a ref and a `Tone` among seven effects,
+  the kit, the five voices, each role and macro in eleven patterns, and the
+  bank's `melody_gen`, without which the generator's pattern renders silent.
+  Every line of its listings and its index but `song` was a line of the bank's
+  snapshot, so an entry is added by cutting it whole from vif's bank with a
+  save (`LoadPatternFile`, drop the rest, `SavePatternFile`), never rewritten;
+  what vif's whole bank plays beyond it is vif's to hold.
 - It does not cover a sound's variants and a drum's velocity layers except as
   the patterns' hits play them; what only the live engine makes (the drawn
   arrangement, fills, reveals and crossfades, the mixer's levels, ducking and
@@ -112,7 +120,7 @@ that a document now states, and link the document instead.
   document's `[[song]]`; MIDI and the rip.
 - `melody_gen` is listed as registered, before any render: its own render
   rewrites its lead (Tests, above), and the song starts it on what that left.
-- The listings are the same on amd64 and 386; 171 of the bank's 199 renders
+- The listings are the same on amd64 and 386; 46 of the stand-in's 66 renders
   hash differently there, their levels the same to the hundredth of a dB.
   Compare snapshots taken on one platform.
 - A rewrite of a bank's macros is checked below the engine too: both files
@@ -130,7 +138,7 @@ that a document now states, and link the document instead.
   buffers.
 - The snapshot never reaches the mixer, so a change that must not move what it
   writes is held by a scratch test put in a worktree of main and in the branch:
-  the bank read from `bank/*.toml`, a mixer stepped through music, sfx, a tier
+  the stand-in read from `snapshot/testdata/*.toml`, a mixer stepped through music, sfx, a tier
   and a tempo change, a pause, a mute and a stop, and the sha256 printed of the
   stream, the music recording, a WAV sink's file, `RenderMusic`,
   `RenderTimeline`, `RenderBars` and `WriteWAV`. Only how each tree steps its
@@ -148,13 +156,13 @@ that a document now states, and link the document instead.
 
 ## The bank's music
 
-- A bank pattern names the model's five voices only: `bank.Patterns` resolves
+- A bank pattern names the model's five voices only: `LoadPatternsTOML` resolves
   each track's instrument as it parses, before any embedder registers the
   bank's voices, so one that names a voice `voices.toml` adds fails as an
   unknown instrument ([todo](todo.md#give-a-pattern-what-the-banks-music-could-not-name)).
 - The draw is rendered offline from a scratch test in the root package, as no
-  exported call holds a group at a tier: the bank read from `bank/*.toml` on
-  disk (the package cannot import `bank`), `NewSequencer` on a kit from
+  exported call holds a group at a tier: the bank read from a vif checkout's
+  `internal/asset/audio/bank/*.toml`, `NewSequencer` on a kit from
   `buildKit`, `arr = buildArrangement()`, `setGroup(g)`, `SetIntensity`, then
   `Generate` a bar at a time, the slots' `activeID` read after each. Four
   phrases is a group's whole hold; a slot alone is the same run with the
@@ -197,17 +205,14 @@ that a document now states, and link the document instead.
   `bend_at` and `prob` as arrays the lane's length when one step sets them: a
   bass line with one glide carries 48 zeros. It costs text, not the expansion
   budget (58,123 of 262,144 values for the bank).
-- stapes' tests name `beat_basic` and `beat_driving`, and one moves
-  `beat_driving.track.1.event.3` and counts the save's changed lines as one:
-  that lane stays a `Drum` of four hits or more.
 
 ## The save
 
-- `bank/music.toml` and `bank/sfx.toml` are committed as a save writes them
-  (`TestBankIsAsASaveWritesIt`), so a save of either moves only what was
-  edited. After a hand edit, `go test ./bank -resave` writes both in the save's
-  spelling, then the snapshot gate holds it: a resave must not move what plays.
-  `drums.toml` and `voices.toml` define no macros and stay as written by hand.
+- vif commits its bank's `music.toml` and `sfx.toml` as a save writes them
+  (its `TestBankIsAsASaveWritesIt`, with `-resave`), so a save of either moves
+  only what was edited; `drums.toml` and `voices.toml` define no macros and stay
+  as written by hand. The stand-in's two are cut from them by a save, and no
+  test here holds them to it.
 - A save loses a comment inside an entry, the comment of an entry the session
   renamed or removed, and an entry's layout: keys come back sorted and each
   layer, filter and source a block (`sfx.toml` went from 304 lines to 645). An

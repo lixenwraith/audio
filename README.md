@@ -32,10 +32,10 @@ the harmony resolves at play time.
   (`github.com/lixenwraith/transformer`) over band frames, three bands a
   semitone from G♯0, with a notes model, a cell net over their harmonic stack,
   beside it when one is given.
-- `audio/bank` is the set vif and stapes ship, embedded: the sound effects, the
-  drum kit, the tonal voices and the music patterns. Any other embedder may
-  ignore it and hand the engine its own; the high-quality tonal voices are the
-  part meant to be shared.
+- `audio/snapshot` is a command: it writes down what a build plays, over a
+  stand-in bank of its own (`snapshot/testdata`: a few sound effects, the drum
+  kit, the tonal voices and a few patterns), for the gate that a change moves no
+  render. The bank vif ships lives in vif's assets; none is part of this module.
 - [doc/audio.md](doc/audio.md): the design; [doc/term-index.md](doc/term-index.md):
   its terms; [doc/todo.md](doc/todo.md): where it may grow;
   [doc/agent-notes.md](doc/agent-notes.md): what earlier work learned.
@@ -45,9 +45,8 @@ stapes, the authoring tool, runs over this engine alone.
 ## Embedding
 
 ```go
-sounds, err := bank.Sounds()     // or audio.LoadSoundsFS(own, "sfx.toml", "voices.toml")
-patterns, err := bank.Patterns() // or audio.LoadPatternsTOML(ownMusic)
-written, err := bank.MusicTOML() // the music as written: what SavePatternFile saves it over
+sounds, err := audio.LoadSoundsFS(own, "sfx.toml", "drums.toml", "voices.toml") // the embedder's bank
+patterns, err := audio.LoadPatternsTOML(music) // its music as written: what SavePatternFile saves it over
 
 cfg := audio.DefaultAudioConfig()
 cfg.Enabled = true
