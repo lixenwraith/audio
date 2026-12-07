@@ -1,12 +1,14 @@
 // Command snapshot writes down what a build plays: the patterns, sounds and
-// voices the engine holds once the bank is registered, with any documents laid
-// over it, and a render of each. Two snapshots compare with diff -r, and one
+// voices the engine holds once the instruments are registered beside stand-in
+// sound effects and patterns (testdata, a few of each), with any documents laid
+// over them, and a render of each. Two snapshots compare with diff -r, and one
 // build writes the same bytes every run.
 package main
 
 import (
 	"cmp"
 	"crypto/sha256"
+	"embed"
 	"encoding/binary"
 	"errors"
 	"flag"
@@ -22,6 +24,29 @@ import (
 	"github.com/lixenwraith/audio"
 	"github.com/lixenwraith/audio/bank"
 )
+
+//go:embed testdata/*.toml
+var testdata embed.FS
+
+// standIn is what the snapshot registers, in the order an embedder's loads:
+// its own sound effects, the instruments, and its own patterns
+func standIn() (*audio.SoundSpecFile, []*audio.Pattern, error) {
+	sounds, err := audio.LoadSoundsFS(testdata, "testdata/sfx.toml")
+	if err != nil {
+		return nil, nil, err
+	}
+	played, err := bank.Sounds()
+	if err != nil {
+		return nil, nil, err
+	}
+	sounds.Sound, sounds.Voice = append(sounds.Sound, played.Sound...), append(sounds.Voice, played.Voice...)
+	music, err := testdata.ReadFile("testdata/music.toml")
+	if err != nil {
+		return nil, nil, err
+	}
+	patterns, err := audio.LoadPatternsTOML(music)
+	return sounds, patterns, err
+}
 
 // What the renders play: a voice's notes at each velocity, held and then let
 // ring for so many seconds, a pattern for so many bars, under one seed
@@ -49,9 +74,7 @@ func main() {
 	}
 	dir := flag.Arg(0)
 
-	sounds, err := bank.Sounds()
-	check(err)
-	patterns, err := bank.Patterns()
+	sounds, patterns, err := standIn()
 	check(err)
 	cfg := audio.DefaultAudioConfig()
 	cfg.ForceBackend = audio.BackendNameNull

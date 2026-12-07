@@ -41,7 +41,9 @@ imports only `lixenwraith/toml` and its `macro` expander, and `ripmodels` adds
 wherever Go does. `model` holds the identifiers an embedder's protocol carries
 (sound, instrument, pattern, scale and tier) with no mixer, backend or synthesis
 dependency, for builds that leave the engine out. The root package ships no
-sounds, voices or patterns; `bank` embeds the ones vif and stapes ship.
+sounds, voices or patterns; `bank` embeds the instruments, the drum kit and the
+tonal voices, and an embedder hands the engine its sound effects and patterns
+beside them, as vif does with the bank in its assets.
 
 ## 2. Stream contract
 
@@ -334,7 +336,7 @@ as events there. An offline render's head may give each beat a tempo
 tempo that drifts. A beat is its steps of its tempo's whole samples, and
 `BeatStarts` is the sample each starts on. The tempo a player reads is the beat the meter is felt in
 (`Meter.FeltTempo`): a 3/8 at 73 is eighth 147, a 6/8 at 140 dotted quarter
-93. The bank's music is 4/4.
+93. The music vif ships is 4/4.
 
 A pattern has up to 64 steps, 32 tracks, and 512 events per track. A track sets
 its instrument, chord-following, and humanization; its events set step position,
@@ -472,32 +474,6 @@ downbeat, while a downbeat the four-bar rest holds still moves nothing and the
 melody plays on into it. A melody change quantized to the bar lands on the end of
 the pattern's own cycle, so a four-bar theme is heard through. Fills come from
 the same group and tier. A slot placed explicitly is left alone.
-
-The bank's music is written to that draw:
-
-- a pattern is a phrase of two or four bars whose last bar turns it round, a
-  ghost, a run or a glide into the one; only `beat_basic`, the generated
-  lead's bed, the scripted drop and the fills are a bar;
-- a melody pattern holds one line, its first track, and a higher rung of its
-  ladder adds under it, in the order a reveal brings them in, a pad and at most
-  one figure, quiet and an octave below the line, or a second voice on the
-  line's own notes: nothing else moves in the line's register, where it would
-  read as a second melody over the first (`melody_gen`'s line is its last
-  track, the one the generator writes);
-- a fill is drums alone: the melody rests under a fill only when the downbeat
-  moves it, so a pitched fill would sound over it the rest of the time;
-- a chord's root lifts a chord-following line a sixth on the VI, so a line
-  above the bass writes its third and fourth bars an octave down and the pads
-  invert there, the bass alone taking the roots: right while a four-bar
-  pattern and the progression count bars together, as they do from a start;
-- a snare, clap or kick fill plays between the steps the beat's own kick and
-  backbeat land on, or ghosts them, and a hat ghosts the step its pattern's
-  backbeat takes;
-- the drums' norms and the voices' levels leave the mix its headroom: every
-  rhythm, melody and bass a group's pools hold at a tier, played together and
-  under each of the tier's fills at seed 1, peaks under the limiter's ceiling
-  (-0.9 dBFS), the loudest at -1.4, and a group held at each tier in turn is
-  louder at every step from calm to peak.
 
 Harmony holds root note, scale, and chord progression. Pattern degrees resolve
 through the current harmony at trigger time. Setting the key, or the progression
@@ -1479,7 +1455,7 @@ It writes the engine's grid and scale: an estimate to edit, not a transcription.
 For a new sound:
 
 1. author and validate a named sound definition;
-2. add it to `bank/` or to an embedder's tested document;
+2. add it to an embedder's tested document, a kit's piece to `bank/drums.toml`;
 3. an embedder that plays it as an sfx gives it a level and a shape by name
    (`SfxLevels`, `SoundShapes`);
 4. verify rapid-fire, polyphony, mute, pause, silent-backend, and 256-command
@@ -1504,4 +1480,4 @@ unaware of what drives it: tempo, tier and harmony arrive as commands.
   and read or written, and patterns and songs as MIDI files: `match.go`,
   `midi.go`; its learned front end `ripmodels`, over `lixenwraith/transformer`
 - Shared protocol identifiers: `model`
-- The shipped banks: `bank`
+- The instruments: `bank`

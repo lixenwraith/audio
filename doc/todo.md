@@ -358,22 +358,22 @@ note outside E1 to C7 and the analysis hears no other
   partials, so more pitches under E1 move its rips; nothing is gained there
   until its long window reads them apart.
 
-## The bank's music
+## vif's music
 
-### Give a pattern what the bank's music could not name
+### Give a pattern what vif's music could not name
 
 - Priority: P2
 - Affected files: `pattern_spec.go`, `track.go`, `kit.go`, `sequencer.go`,
-  `bank/bank.go`
+  `patternfile.go`
 - Guide: [Audio §7](audio.md#7-music-sequencer)
 
-What the bank's phrases wanted and a pattern cannot say, a line each:
+What the phrases of vif's bank wanted and a pattern cannot say, a line each:
 
 - a track that plays a struck sound of its own, a tom, a cymbal or an open
   hat: the kit is four drums, and `SetKit` binds them for the whole engine;
-- a bank pattern that names a voice the bank's own sound document adds (a
-  bell, a bowed line, an acid voice): `bank.Patterns` resolves instruments
-  before those voices are registered, so the bank plays the model's five;
+- a pattern of vif's bank that names a voice its own sound document adds (a
+  bell, a bowed line, an acid voice): `LoadPatternsTOML` resolves instruments
+  before those voices are registered, so that bank plays the model's five;
 - a second line under a melody that the ear keeps apart from it: two moving
   parts in a mono mix's one register read as two melodies at once, so a
   pattern holds one line; a place in a stereo field would let one back in;
@@ -383,14 +383,14 @@ What the bank's phrases wanted and a pattern cannot say, a line each:
 - a fill that takes the rhythm's bar: slot 2 plays over the beat, so no fill
   drops the kick or the backbeat it leads back into;
 - a chord-following line that keeps its register: the chord's root lifts it a
-  sixth on the VI, so the bank writes a phrase's third and fourth bars an
+  sixth on the VI, so vif's bank writes a phrase's third and fourth bars an
   octave down, right only while pattern and progression count bars together;
 - swing as a track's own: a swung lane writes `late` on each offbeat step.
 
 ### Settle what a macro over a base does with a default that invokes
 
 - Priority: P3
-- Affected files: `lixenwraith/toml/macro`, `bank/music.toml`
+- Affected files: `lixenwraith/toml/macro`, vif's bank `music.toml`
 
 A macro written over a base ([toml's
 Macros](https://github.com/lixenwraith/toml#macros)) passes each parameter it
@@ -398,7 +398,7 @@ leaves open on to the base as an argument, its default when the invocation
 gives none. A default that itself invokes a macro so expands in the macro over
 the base and arrives as one value, where the base invoked alone expands it in
 place, and in an array splices it: `["${p}", 9]` reads `[[1, 2], 9]` through
-the one and `[1, 2, 9]` through the other. No macro the bank or vif ships has a
+the one and `[1, 2, 9]` through the other. No macro `bank` or vif ships has a
 default that invokes, so nothing reads differently today. The root is older
 than the form: in toml v0.7.0 already, an invocation given as an argument is
 one element where the same invocation as a default splices. Two ways settle it

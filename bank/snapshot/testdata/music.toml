@@ -1,0 +1,336 @@
+# The snapshot's stand-in music: each role, macro and voice in a pattern or two,
+# and the generator's own. A step is a sixteenth, sixteen to a bar; vel, prob and
+# humanize are 0..1; deg is a scale degree, from the bar's chord root on a
+# chord-following track, and oct an octave above the harmony root. role, groups,
+# tiers and motif place a pattern in the drawn music (doc/audio.md §7).
+
+[macros.Hit]
+doc = "One drum hit at pos; prob under 1 makes it a chance hit, late sounds it that share of a step after"
+params = { pos = "int", vel = "float", prob = "float", late = "float" }
+defaults = { prob = 0, late = 0 }
+body = { pos = "${pos}", vel = "${vel}", prob = "${prob}", late = "${late}" }
+
+[macros.Drum]
+doc = "A drum lane: instr at every pos, its vel, prob and late each one value or one a hit"
+params = { instr = "string", pos = "array", vel = "any", humanize = "float", prob = "any", late = "any" }
+defaults = { humanize = 0.4, prob = 0, late = 0 }
+body = { instr = "${instr}", humanize = "${humanize}", event = [
+  { macro = "Hit", each = { pos = "${pos}", vel = "${vel}", prob = "${prob}", late = "${late}" } },
+] }
+
+[macros.Kick4]
+doc = "Four-on-the-floor kick over a bar"
+base = "Drum"
+defaults = { vel = 1.0 }
+with = { instr = "kick", pos = [0, 4, 8, 12], humanize = 0 }
+
+[macros.Kick8]
+doc = "Four-on-the-floor kick over two bars"
+base = "Drum"
+defaults = { vel = 1.0 }
+with = { instr = "kick", pos = [0, 4, 8, 12, 16, 20, 24, 28], humanize = 0 }
+
+[macros.Kick16]
+doc = "Four-on-the-floor kick over four bars"
+base = "Drum"
+defaults = { vel = 1.0 }
+with = { instr = "kick", pos = [0, 4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48, 52, 56, 60], humanize = 0 }
+
+[macros.Note]
+doc = "One note: pos, deg, dur in steps, vel, oct above the root; acc the semitones off the degree, late the share of a step it sounds after pos, bend the semitones it glides by its end from bend_at of its length, prob its chance"
+params = { pos = "int", deg = "int", dur = "int", vel = "float", oct = "int", acc = "int", late = "float", bend = "float", bend_at = "float", prob = "float" }
+defaults = { deg = 0, dur = 1, vel = 0.5, oct = 2, acc = 0, late = 0, bend = 0, bend_at = 0, prob = 0 }
+body = { pos = "${pos}", deg = "${deg}", dur = "${dur}", vel = "${vel}", oct = "${oct}", acc = "${acc}", late = "${late}", bend = "${bend}", bend_at = "${bend_at}", prob = "${prob}" }
+
+[macros.Line]
+doc = "A line on instr: a note per pos, its deg, dur, vel, acc, late, bend, bend_at and prob each one value or one a note; follow reads deg from the chord"
+params = { instr = "string", pos = "array", deg = "any", dur = "any", vel = "any", oct = "int", follow = "bool", humanize = "float", acc = "any", late = "any", bend = "any", bend_at = "any", prob = "any" }
+defaults = { vel = 0.5, oct = 2, follow = true, humanize = 0.25, acc = 0, late = 0, bend = 0, bend_at = 0, prob = 0 }
+body = { instr = "${instr}", follow_chord = "${follow}", humanize = "${humanize}", event = [
+  { macro = "Note", each = { pos = "${pos}", deg = "${deg}", dur = "${dur}", vel = "${vel}", acc = "${acc}", late = "${late}", bend = "${bend}", bend_at = "${bend_at}", prob = "${prob}" }, oct = "${oct}" },
+] }
+
+[macros.Lead]
+doc = "A lead line in absolute degrees of the key, so it reads across the progression"
+base = "Line"
+defaults = { instr = "lead" }
+with = { follow = false, humanize = 0.25 }
+
+[macros.Chord]
+doc = "A chord of degs at one pos"
+params = { pos = "int", deg = "array", dur = "int", vel = "float", oct = "int" }
+defaults = { dur = 1, vel = 0.4, oct = 2 }
+body = [{ macro = "Note", each = { deg = "${deg}" }, pos = "${pos}", dur = "${dur}", vel = "${vel}", oct = "${oct}" }]
+
+[[pattern]]
+desc = "The rolling bass: three sixteenths after every kick, an octave step closing each bar pair, the fourth falling through its chord and gliding up into the one"
+groups = ["rolling"]
+name = "bass_rolling"
+role = "bass"
+steps = 64
+tiers = ["calm", "normal", "elevated", "intense", "peak"]
+
+[[pattern.track]]
+macro = "Line"
+bend = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 2.0]
+bend_at = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.25]
+deg = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 7, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -7, 0, 0, 0, 0, 0, 0, 0, 0, 0, -3, -5, -7]
+dur = 1
+humanize = 0.12
+instr = "bass"
+oct = 0
+pos = [1, 2, 3, 5, 6, 7, 9, 10, 11, 13, 14, 15, 17, 18, 19, 21, 22, 23, 25, 26, 27, 29, 30, 31, 33, 34, 35, 37, 38, 39, 41, 42, 43, 45, 46, 47, 49, 50, 51, 53, 54, 55, 57, 58, 59, 61, 62, 63]
+vel = [0.85, 0.7, 0.7, 0.85, 0.7, 0.7, 0.85, 0.7, 0.7, 0.85, 0.7, 0.7, 0.85, 0.7, 0.7, 0.85, 0.7, 0.7, 0.85, 0.7, 0.7, 0.85, 0.7, 0.55, 0.85, 0.7, 0.7, 0.85, 0.7, 0.7, 0.85, 0.7, 0.7, 0.85, 0.7, 0.55, 0.85, 0.7, 0.7, 0.85, 0.7, 0.7, 0.85, 0.7, 0.7, 0.85, 0.7, 0.7]
+
+[[pattern]]
+desc = "Four-on-the-floor kick under offbeat hats"
+groups = ["rolling", "offbeat", "trance"]
+name = "beat_basic"
+role = "rhythm"
+steps = 16
+tiers = ["calm"]
+
+[[pattern.track]]
+macro = "Kick4"
+vel = 0.9
+
+[[pattern.track]]
+macro = "Drum"
+humanize = 0.5
+instr = "hihat"
+pos = [2, 6, 10, 14]
+vel = 0.4
+
+[[pattern]]
+desc = "Four-floor kick under faint ticking sixteenths that lean late on the offbeat"
+groups = ["rolling"]
+name = "beat_ticking"
+role = "rhythm"
+steps = 32
+tiers = ["calm", "normal"]
+
+[[pattern.track]]
+macro = "Kick8"
+vel = 0.8
+
+[[pattern.track]]
+macro = "Drum"
+humanize = 0.5
+instr = "hihat"
+late = [0.0, 0.0, 0.1, 0.0, 0.0, 0.1, 0.0, 0.0, 0.1, 0.0, 0.0, 0.1, 0.0, 0.0, 0.1, 0.0, 0.0, 0.1, 0.0, 0.0, 0.1, 0.0, 0.0, 0.1]
+pos = [1, 2, 3, 5, 6, 7, 9, 10, 11, 13, 14, 15, 17, 18, 19, 21, 22, 23, 25, 26, 27, 29, 30, 31]
+prob = [0.7, 0.0, 0.7, 0.7, 0.0, 0.7, 0.7, 0.0, 0.7, 0.7, 0.0, 0.7, 0.7, 0.0, 0.7, 0.7, 0.0, 0.7, 0.7, 0.0, 0.7, 0.0, 0.0, 0.0]
+vel = [0.12, 0.35, 0.12, 0.12, 0.35, 0.12, 0.12, 0.35, 0.12, 0.12, 0.35, 0.12, 0.12, 0.35, 0.12, 0.12, 0.35, 0.12, 0.12, 0.35, 0.12, 0.2, 0.35, 0.2]
+
+[[pattern]]
+desc = "The rolling theme's bones, two piano tones a chord that leave the bar's end to ring, over an open pad"
+groups = ["rolling"]
+motif = "theme"
+name = "melody_theme_pad"
+role = "melody"
+steps = 64
+tiers = ["calm"]
+
+[[pattern.track]]
+macro = "Lead"
+deg = [7, 4, 4, 0, 2, 7, 3, 5, 6]
+dur = [8, 6, 8, 6, 8, 6, 6, 2, 6]
+instr = "piano"
+pos = [0, 8, 16, 24, 32, 40, 48, 54, 56]
+vel = 0.59
+
+[[pattern.track]]
+macro = "Line"
+deg = [0, 4, 0, 4, 9, -5, 0, -5, -3, 0]
+dur = 16
+humanize = 0.0
+instr = "pad"
+oct = 1
+pos = [0, 0, 16, 16, 16, 32, 32, 48, 48, 48]
+vel = 0.16
+
+[[pattern]]
+desc = "A lead generated every bar from a phrase motif over a pad; the generator rewrites the last track"
+groups = ["rolling"]
+motif = "drift"
+name = "melody_gen"
+role = "melody"
+steps = 16
+tiers = ["peak"]
+
+[[pattern.track]]
+macro = "Line"
+deg = [0, 4, 9]
+dur = 16
+humanize = 0.0
+instr = "pad"
+oct = 1
+pos = [0, 0, 0]
+vel = 0.2
+
+[[pattern.track]]
+event = []
+follow_chord = true
+humanize = 0.3
+instr = "lead"
+
+[[pattern]]
+desc = "Sixteenth hats with open offbeats, claps on two and four, pickup claps turning every other bar"
+groups = ["offbeat"]
+name = "beat_clap_drive"
+role = "rhythm"
+steps = 64
+tiers = ["intense", "peak"]
+
+[[pattern.track]]
+macro = "Kick16"
+
+[[pattern.track]]
+macro = "Drum"
+humanize = 0.6
+instr = "hihat"
+pos = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63]
+vel = [0.4, 0.25, 0.7, 0.25, 0.2, 0.25, 0.6, 0.25, 0.4, 0.25, 0.7, 0.25, 0.2, 0.25, 0.6, 0.25, 0.4, 0.25, 0.7, 0.25, 0.2, 0.25, 0.6, 0.25, 0.4, 0.25, 0.7, 0.25, 0.2, 0.25, 0.6, 0.35, 0.4, 0.25, 0.7, 0.25, 0.2, 0.25, 0.6, 0.25, 0.4, 0.25, 0.7, 0.25, 0.2, 0.25, 0.6, 0.25, 0.4, 0.25, 0.7, 0.25, 0.2, 0.25, 0.6, 0.25, 0.4, 0.25, 0.7, 0.25, 0.2, 0.25, 0.7, 0.6]
+
+[[pattern.track]]
+macro = "Drum"
+humanize = 0.3
+instr = "clap"
+pos = [4, 12, 20, 28, 31, 36, 44, 52, 60, 62, 63]
+prob = [0.0, 0.0, 0.0, 0.0, 0.6, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+vel = [0.65, 0.65, 0.65, 0.65, 0.35, 0.65, 0.65, 0.65, 0.65, 0.35, 0.45]
+
+[[pattern]]
+desc = "An eighth pluck arpeggio of chord tones over the offbeat bass, reaching the tenth and falling home"
+groups = ["offbeat"]
+motif = "lead"
+name = "melody_pulse_arp"
+role = "melody"
+steps = 64
+tiers = ["normal", "elevated"]
+
+[[pattern.track]]
+macro = "Line"
+deg = [0, 2, 4, 7, 4, 2, 4, 7, 0, 2, 4, 7, 9, 7, 4, 2, -7, -5, -3, 0, -3, -5, -3, 0, -5, -3, 0, 2, 0, -3, -5, -7]
+dur = 2
+humanize = 0.2
+instr = "pluck"
+pos = [0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 32, 34, 36, 38, 40, 42, 44, 46, 48, 50, 52, 54, 56, 58, 60, 62]
+vel = [0.59, 0.45, 0.51, 0.45, 0.59, 0.45, 0.51, 0.47, 0.59, 0.45, 0.51, 0.45, 0.59, 0.45, 0.51, 0.47, 0.59, 0.45, 0.51, 0.45, 0.59, 0.45, 0.51, 0.47, 0.59, 0.45, 0.51, 0.45, 0.59, 0.45, 0.51, 0.47]
+
+[[pattern]]
+desc = "A kick and a clap, for a scripted drop; never drawn"
+name = "beat_breakdown"
+steps = 16
+
+[[pattern.track]]
+macro = "Drum"
+humanize = 0.0
+instr = "kick"
+pos = [0]
+vel = 0.9
+
+[[pattern.track]]
+macro = "Drum"
+humanize = 0.3
+instr = "clap"
+pos = [8]
+vel = 0.6
+
+[[pattern]]
+desc = "The turn alone: a step up and back, down through the chord and a step into the next, twice; then upside down, and a held close, both an octave lower"
+groups = ["sway"]
+motif = "turn"
+name = "melody_sway_turn"
+role = "melody"
+steps = 64
+tiers = ["normal", "elevated"]
+
+[[pattern.track]]
+macro = "Line"
+deg = [2, 3, 2, 0, -3, 2, 1, 2, 3, 2, 0, -3, 2, 1, -5, -6, -5, -3, 0, -5, -4, -5, -4, -7]
+dur = [1, 1, 1, 1, 1, 1, 2, 2, 1, 1, 1, 2, 1, 1, 2, 2, 1, 1, 1, 2, 1, 1, 2, 6]
+instr = "lead"
+pos = [0, 2, 4, 5, 6, 12, 14, 16, 18, 20, 21, 22, 28, 30, 32, 34, 36, 37, 38, 44, 46, 48, 50, 52]
+vel = [0.65, 0.39, 0.52, 0.39, 0.39, 0.52, 0.39, 0.65, 0.39, 0.52, 0.39, 0.39, 0.52, 0.39, 0.65, 0.39, 0.52, 0.39, 0.39, 0.52, 0.39, 0.65, 0.39, 0.52]
+
+[[pattern]]
+desc = "The dusk bass: quarters on the chord's root and its octave, a passing note into the turn"
+groups = ["dusk"]
+name = "bass_dusk"
+role = "bass"
+steps = 64
+tiers = ["calm", "normal", "elevated", "intense", "peak"]
+
+[[pattern.track]]
+macro = "Line"
+acc = [0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+deg = [0, 7, 0, 7, 0, 3, 0, 7, 0, 0, 0, 7, 0, 4, -1, 0]
+dur = 4
+humanize = 0.12
+instr = "bass"
+oct = 0
+pos = [0, 4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48, 52, 56, 60]
+vel = [0.85, 0.67, 0.67, 0.67, 0.85, 0.67, 0.67, 0.67, 0.85, 0.67, 0.67, 0.67, 0.85, 0.67, 0.67, 0.67]
+
+[[pattern]]
+desc = "The glow's bones: its long tones on the piano over the chord held quiet"
+groups = ["dusk"]
+motif = "glow"
+name = "melody_dusk_glow_bones"
+role = "melody"
+steps = 64
+tiers = ["calm"]
+
+[[pattern.track]]
+macro = "Line"
+deg = [2, 0, 4, 2, 0, 5, 2, 4, 0, 2, 1]
+dur = [4, 8, 4, 4, 8, 4, 4, 8, 4, 4, 12]
+instr = "piano"
+pos = [0, 4, 12, 16, 20, 28, 32, 36, 44, 48, 52]
+vel = [0.65, 0.52, 0.52, 0.65, 0.52, 0.52, 0.65, 0.52, 0.52, 0.65, 0.52]
+
+[[pattern.track]]
+follow_chord = true
+instr = "pad"
+
+[[pattern.track.event]]
+macro = "Chord"
+deg = [2, 4, 7, 14]
+dur = 23
+pos = 0
+vel = 0.1
+
+[[pattern.track.event]]
+macro = "Chord"
+deg = [2, 4, 6, 0]
+dur = 16
+pos = 32
+vel = 0.1
+
+[[pattern.track.event]]
+macro = "Chord"
+deg = [2, 4, 6, 0]
+dur = 16
+pos = 48
+vel = 0.1
+
+[[pattern]]
+desc = "Clap build between the beats into a snare pickup"
+name = "fill_clap_build"
+role = "fill"
+steps = 16
+tiers = ["elevated", "intense", "peak"]
+
+[[pattern.track]]
+macro = "Drum"
+instr = "clap"
+pos = [2, 3, 5, 6, 9, 10, 11, 14, 15]
+vel = [0.5, 0.5, 0.5, 0.65, 0.5, 0.65, 0.5, 0.55, 0.5]
+
+[[pattern.track]]
+macro = "Drum"
+humanize = 0.3
+instr = "snare"
+pos = [10, 13, 14, 15]
+vel = [0.5, 0.65, 0.85, 0.95]
