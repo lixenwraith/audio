@@ -32,10 +32,15 @@ agent would otherwise rediscover, add it there in the same PR.
 
 ## Data
 
-- Embedded files live in `bank/` only: the sounds, the drum kit, the voices and
-  the music vif and stapes ship.
+- Embedded files live in `bank/` only. The instruments, the drum kit and the
+  tonal voices the sequencer's instruments play, are the one content the module
+  ships. Under `bank/snapshot/testdata/` are the stand-in sound effects and
+  patterns the snapshot renders beside them: the fewest that reach what the
+  engine renders, each cut whole from vif's bank, read by nothing else.
 - The root package ships no content: every sound, voice and pattern it plays is
-  data its embedder hands it, from `bank` or from documents of its own.
+  data its embedder hands it, from `bank` or from documents of its own. Sound
+  effects and patterns are an embedder's: vif's bank lives in vif's assets and
+  is never imported here, nor copied whole.
 
 ## Scope
 
@@ -56,11 +61,14 @@ agent would otherwise rediscover, add it there in the same PR.
 - The module is at v0: a change may break the API or a document's keys, and
   takes the next minor version; never hold or narrow a fix for backward
   compatibility.
-- A change to what a rip decodes is read with trained models on recordings
-  before it merges: by kind of sound (a guitar, singing, recorded drums,
-  generated mixes), each kind before and after and what fell among them. This
-  module holds no trained model, so such a PR opens as a draft and names the
-  reading in stapes it waits for.
+- A change to what a rip decodes is read with trained models before it merges:
+  first on mixes of held-out recorded takes (stapes' `tool/rip-train/mixes.py`,
+  the table's mixes rows), each figure with its interval and its list's size, a
+  fall or a gain said only over twice the interval; then by kind of sound (a
+  guitar, singing, recorded drums, generated loops), said as recordings of one
+  kind, each kind before and after and what fell among them. This module holds
+  no trained model, so such a PR opens as a draft and names the reading in
+  stapes it waits for; the reading is kept as a measurement is (Commits and PRs).
 - A count on built heads, or with the labels in the models' place, is the
   decoders' ceiling: it is given as that, never as a benefit, and nothing is
   changed or merged on it alone.
@@ -115,8 +123,11 @@ agent would otherwise rediscover, add it there in the same PR.
   the docs hold the detail: the body repeats neither and is shorter than the
   change. A large or unclear scope opens with a few lines of summary.
 - Verification is the two words `gates passed`: never the commands, their output or
-  the tests run. A figure a rule here asks for (a measurement, a count) is given as
-  the figure alone, before and after.
+  the tests run. A body holds no table and no reading.
+- A measurement a rule here asks for goes in `doc/`, beside what it measures, or
+  in a round's record outside the repository: a PR body cannot be corrected and
+  is lost when the repository is remade. The body gives one figure of it, before
+  and after, on a line at most; a count a gate asks for is such a figure.
 - A body says nothing a reader can infer, no reasoning and no caveat: `doc only`,
   never `doc only, so no new tag`.
 - A commit message and a PR's title, body and comments carry no URL and nothing of
@@ -148,15 +159,16 @@ agent would otherwise rediscover, add it there in the same PR.
   PR another session must measure before it merges opens as a draft and says so
   in its first line. Before calling a PR ready, check that its head is the
   commit pushed (`gh api repos/<owner>/<repo>/pulls/<n> -q .head.sha`).
-- A change made for performance reports its measurement, before and after, in the
-  PR body: the benchmark or the reading, the shape it was taken in, and the
-  benefit in the unit the user feels (CPU, bytes, allocations, latency). A
-  projection is not a result; a change whose measured benefit is nil says so.
-- A change to a render or a voice reports its measurement, before and after, in
-  the PR body: levels re peak and the first half second's RMS over a few notes
-  and velocities (`RenderNote`), against the recordings it was fitted to where
-  there are some. It names the vif and stapes bumps it needs, since a moved
-  render changes what vif plays and what stapes' corpus and bench read.
+- A change made for performance records its measurement, before and after, in
+  `doc/` or the round's record, one figure of it in the body: the benchmark or
+  the reading, the shape it was taken in, and the benefit in the unit the user
+  feels (CPU, bytes, allocations, latency). A projection is not a result; a
+  change whose measured benefit is nil says so.
+- A change to a render or a voice records its measurement the same way: levels
+  re peak and the first half second's RMS over a few notes and velocities
+  (`RenderNote`), against the recordings it was fitted to where there are some.
+  Its body names the vif and stapes bumps it needs, since a moved render changes
+  what vif plays and what stapes' corpus and bench read.
 - A change that needs another of these modules' new version names it in `go.mod` in
   the same PR, before the tag exists, as if it were merged and tagged; a bump is
   never a PR of its own. Until the tag exists the gates run locally against the
@@ -205,7 +217,8 @@ GOARCH=amd64`, `GOOS=android GOARCH=arm64` and `GOARCH=386` `go build ./...`.
   states the count.
 - A change that must not move what plays (a refactor, a speed-up) leaves the
   snapshot the same before and after, on one platform: `go run ./bank/snapshot
-  <dir>` on each, the two compared with `diff -r`; the PR body states the line
-  each printed.
+  <dir>` on each, the two compared with `diff -r`. `gates passed` says so: the
+  body states neither line. The snapshot renders the instruments beside its
+  stand-in sound effects and patterns, not vif's bank.
 - Do not run `-race` tests unless investigating a known/suspected race issue; CI
   runs them, with the cross builds.
