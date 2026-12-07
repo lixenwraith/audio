@@ -32,10 +32,10 @@ the harmony resolves at play time.
   (`github.com/lixenwraith/transformer`) over band frames, three bands a
   semitone from G♯0, with a notes model, a cell net over their harmonic stack,
   beside it when one is given.
-- `audio/snapshot` is a command: it writes down what a build plays, over a
-  stand-in bank of its own (`snapshot/testdata`: a few sound effects, the drum
-  kit, the tonal voices and a few patterns), for the gate that a change moves no
-  render. The bank vif ships lives in vif's assets; none is part of this module.
+- `audio/bank` is the engine's instruments, embedded: the drum kit and the tonal
+  voices the sequencer's instruments play. An embedder registers them after
+  sound effects of its own, with patterns of its own, as vif does with its
+  bank, or ignores them and hands the engine its own.
 - [doc/audio.md](doc/audio.md): the design; [doc/term-index.md](doc/term-index.md):
   its terms; [doc/todo.md](doc/todo.md): where it may grow;
   [doc/agent-notes.md](doc/agent-notes.md): what earlier work learned.
@@ -45,12 +45,13 @@ stapes, the authoring tool, runs over this engine alone.
 ## Embedding
 
 ```go
-sounds, err := audio.LoadSoundsFS(own, "sfx.toml", "drums.toml", "voices.toml") // the embedder's bank
-patterns, err := audio.LoadPatternsTOML(music) // its music as written: what SavePatternFile saves it over
+sounds, err := audio.LoadSoundsFS(own, "sfx.toml") // the embedder's sound effects
+played, err := bank.Sounds()                      // the instruments, registered after them
+patterns, err := audio.LoadPatternsTOML(music)    // its music as written: what SavePatternFile saves it over
 
 cfg := audio.DefaultAudioConfig()
 cfg.Enabled = true
-cfg.BaseSounds, cfg.BaseVoices, cfg.BasePatterns = sounds.Sound, sounds.Voice, patterns
+cfg.BaseSounds, cfg.BaseVoices, cfg.BasePatterns = append(sounds.Sound, played.Sound...), played.Voice, patterns
 cfg.SfxLevels, cfg.SoundShapes = levels, shapes      // the embedder's mix, by sound name
 cfg.SoundFS, cfg.SoundFile = os.DirFS(userDir), "sounds.toml" // overrides by name
 cfg.PatternTOML = userMusic

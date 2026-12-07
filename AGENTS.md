@@ -32,13 +32,15 @@ agent would otherwise rediscover, add it there in the same PR.
 
 ## Data
 
-- The module ships no content: every sound, voice and pattern the engine plays
-  is data its embedder hands it. The bank vif ships lives in vif's assets and is
-  never imported here, nor copied whole.
-- Embedded files live in `snapshot/testdata/` only: the stand-in bank the
-  snapshot and the struck genome's reading render, a few sounds, the kit, the
-  voices and a few patterns, each cut whole from vif's bank. It holds the fewest
-  that reach what the engine renders, and nothing else reads it.
+- Embedded files live in `bank/` only. The instruments, the drum kit and the
+  tonal voices the sequencer's instruments play, are the one content the module
+  ships. Under `bank/snapshot/testdata/` are the stand-in sound effects and
+  patterns the snapshot renders beside them: the fewest that reach what the
+  engine renders, each cut whole from vif's bank, read by nothing else.
+- The root package ships no content: every sound, voice and pattern it plays is
+  data its embedder hands it, from `bank` or from documents of its own. Sound
+  effects and patterns are an embedder's: vif's bank lives in vif's assets and
+  is never imported here, nor copied whole.
 
 ## Scope
 
@@ -87,9 +89,8 @@ agent would otherwise rediscover, add it there in the same PR.
 - Collapse tests: when a broader test covers a narrower one, delete the narrower
   one or do not add it. No test for simple behaviour that is unlikely to fail or
   is already exercised elsewhere.
-- A test registers stand-in sounds and voices of its own and clears the
-  registries after (`ResetRegistries`). The stand-in bank is the snapshot's and
-  the struck reading's alone (`snapshot`); the bank's own tests are vif's.
+- A test registers stand-in voices, never the bank, unless it tests the bank
+  (`bank`'s own tests), and clears the registries after (`ResetRegistries`).
 
 ## Docs
 
@@ -111,7 +112,7 @@ agent would otherwise rediscover, add it there in the same PR.
 - A commit message is its subject alone, at most 72 characters: no body, no
   trailer. A PR's title is a subject too.
 - Commits are versions: a subject starts with the version it makes
-  (`v0.1.1 rip: ...`), the next minor for a break or a new feature and the next
+  (`v0.1.1 bank: ...`), the next minor for a break or a new feature and the next
   patch otherwise, and Lixen tags it. Lixen squash-merges: a PR of one commit lands
   under that commit's subject and a PR of several under its title, so the title and
   every commit's subject start with the version.
@@ -215,8 +216,9 @@ GOARCH=amd64`, `GOOS=android GOARCH=arm64` and `GOARCH=386` `go build ./...`.
   literal tab); a search that matches nothing proves nothing, and the PR body
   states the count.
 - A change that must not move what plays (a refactor, a speed-up) leaves the
-  snapshot the same before and after, on one platform: `go run ./snapshot <dir>`
-  on each, the two compared with `diff -r`. `gates passed` says so: the body
-  states neither line. The snapshot renders the stand-in bank, not vif's.
+  snapshot the same before and after, on one platform: `go run ./bank/snapshot
+  <dir>` on each, the two compared with `diff -r`. `gates passed` says so: the
+  body states neither line. The snapshot renders the instruments beside its
+  stand-in sound effects and patterns, not vif's bank.
 - Do not run `-race` tests unless investigating a known/suspected race issue; CI
   runs them, with the cross builds.

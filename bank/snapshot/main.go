@@ -1,7 +1,8 @@
 // Command snapshot writes down what a build plays: the patterns, sounds and
-// voices the engine holds once its stand-in bank is registered (testdata, a few
-// of each), with any documents laid over it, and a render of each. Two
-// snapshots compare with diff -r, and one build writes the same bytes every run.
+// voices the engine holds once the instruments are registered beside stand-in
+// sound effects and patterns (testdata, a few of each), with any documents laid
+// over them, and a render of each. Two snapshots compare with diff -r, and one
+// build writes the same bytes every run.
 package main
 
 import (
@@ -12,7 +13,6 @@ import (
 	"errors"
 	"flag"
 	"fmt"
-	"io/fs"
 	"math"
 	"os"
 	"path/filepath"
@@ -22,22 +22,25 @@ import (
 	"strings"
 
 	"github.com/lixenwraith/audio"
+	"github.com/lixenwraith/audio/bank"
 )
 
 //go:embed testdata/*.toml
 var testdata embed.FS
 
-// standIn is the bank the snapshot registers, in the order an embedder's loads
+// standIn is what the snapshot registers, in the order an embedder's loads:
+// its own sound effects, the instruments, and its own patterns
 func standIn() (*audio.SoundSpecFile, []*audio.Pattern, error) {
-	files, err := fs.Sub(testdata, "testdata")
+	sounds, err := audio.LoadSoundsFS(testdata, "testdata/sfx.toml")
 	if err != nil {
 		return nil, nil, err
 	}
-	sounds, err := audio.LoadSoundsFS(files, "sfx.toml", "drums.toml", "voices.toml")
+	played, err := bank.Sounds()
 	if err != nil {
 		return nil, nil, err
 	}
-	music, err := fs.ReadFile(files, "music.toml")
+	sounds.Sound, sounds.Voice = append(sounds.Sound, played.Sound...), append(sounds.Voice, played.Voice...)
+	music, err := testdata.ReadFile("testdata/music.toml")
 	if err != nil {
 		return nil, nil, err
 	}

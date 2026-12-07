@@ -85,12 +85,13 @@ that a document now states, and link the document instead.
 
 ## The snapshot
 
-- `go run ./snapshot [-wav] <dir> [document.toml ...]` writes down what a
-  build plays over its stand-in bank, 3 s. `patterns.txt` and `sounds.txt` list what the
-  engine holds once started: every pattern in the order registered, a line an
-  event, and every sound and voice, a line a table, a field left unset left
-  out. `index.txt` is a line a render, with its samples, its peak and first half
-  second's RMS in dB and the sha256 of its samples: each sound
+- `go run ./bank/snapshot [-wav] <dir> [document.toml ...]` writes down what a
+  build plays, the instruments beside its stand-in sound effects and patterns,
+  3 s. `patterns.txt` and `sounds.txt` list what the engine holds once started:
+  every pattern in the order registered, a line an event, and every sound and
+  voice, a line a table, a field left unset left out. `index.txt` is a line a
+  render, with its samples, its peak and first half second's RMS in dB and the
+  sha256 of its samples: each sound
   (`RenderPreview`), each voice at C2 to C5 at 0.4 and 0.8 (`RenderNote`), each
   pattern alone for four bars in its role's slot, the free layer for one of no
   role, and one song of them all by name, four at a time for four bars, at 140
@@ -104,14 +105,14 @@ that a document now states, and link the document instead.
   the stand-in's own snapshot is what the document changes, note by note. One
   argument moved in a macro moves a line of `patterns.txt` a pattern that
   invokes it, those renders and the song.
-- The stand-in (`snapshot/testdata`) is a cut of the bank as it left for vif:
-  each source and chain kind, a bus, a ref and a `Tone` among seven effects,
-  the kit, the five voices, each role and macro in eleven patterns, and the
+- The stand-in (`bank/snapshot/testdata`) is a cut of the sound effects and the
+  music as they left for vif: each source and chain kind, a bus, a ref and a
+  `Tone` among seven effects, each role and macro in eleven patterns, and that
   bank's `melody_gen`, without which the generator's pattern renders silent.
-  Every line of its listings and its index but `song` was a line of the bank's
-  snapshot, so an entry is added by cutting it whole from vif's bank with a
-  save (`LoadPatternFile`, drop the rest, `SavePatternFile`), never rewritten;
-  what vif's whole bank plays beyond it is vif's to hold.
+  Every line of the listings and the index but `song` was a line of the
+  snapshot before they left, so an entry is added by cutting it whole from
+  vif's bank with a save (`LoadPatternFile`, drop the rest, `SavePatternFile`),
+  never rewritten; what vif's whole bank plays beyond it is vif's to hold.
 - It does not cover a sound's variants and a drum's velocity layers except as
   the patterns' hits play them; what only the live engine makes (the drawn
   arrangement, fills, reveals and crossfades, the mixer's levels, ducking and
@@ -120,7 +121,7 @@ that a document now states, and link the document instead.
   document's `[[song]]`; MIDI and the rip.
 - `melody_gen` is listed as registered, before any render: its own render
   rewrites its lead (Tests, above), and the song starts it on what that left.
-- The listings are the same on amd64 and 386; 46 of the stand-in's 66 renders
+- The listings are the same on amd64 and 386; 46 of the snapshot's 66 renders
   hash differently there, their levels the same to the hundredth of a dB.
   Compare snapshots taken on one platform.
 - A rewrite of a bank's macros is checked below the engine too: both files
@@ -138,7 +139,8 @@ that a document now states, and link the document instead.
   buffers.
 - The snapshot never reaches the mixer, so a change that must not move what it
   writes is held by a scratch test put in a worktree of main and in the branch:
-  the stand-in read from `snapshot/testdata/*.toml`, a mixer stepped through music, sfx, a tier
+  the instruments read from `bank/*.toml` and the stand-in from
+  `bank/snapshot/testdata/*.toml`, a mixer stepped through music, sfx, a tier
   and a tempo change, a pause, a mute and a stop, and the sha256 printed of the
   stream, the music recording, a WAV sink's file, `RenderMusic`,
   `RenderTimeline`, `RenderBars` and `WriteWAV`. Only how each tree steps its
@@ -154,15 +156,16 @@ that a document now states, and link the document instead.
   alone lets the other through once music plays under them, as the ears' peaks
   then fall on different samples: test the limiter's two ears over music.
 
-## The bank's music
+## vif's music
 
-- A bank pattern names the model's five voices only: `LoadPatternsTOML` resolves
+- A pattern of vif's bank names the model's five voices only: `LoadPatternsTOML` resolves
   each track's instrument as it parses, before any embedder registers the
   bank's voices, so one that names a voice `voices.toml` adds fails as an
-  unknown instrument ([todo](todo.md#give-a-pattern-what-the-banks-music-could-not-name)).
+  unknown instrument ([todo](todo.md#give-a-pattern-what-vifs-music-could-not-name)).
 - The draw is rendered offline from a scratch test in the root package, as no
-  exported call holds a group at a tier: the bank read from a vif checkout's
-  `internal/asset/audio/bank/*.toml`, `NewSequencer` on a kit from
+  exported call holds a group at a tier: the music read from a vif checkout's
+  `internal/asset/audio/bank/music.toml` and the instruments from `bank/*.toml`
+  on disk (the package cannot import `bank`), `NewSequencer` on a kit from
   `buildKit`, `arr = buildArrangement()`, `setGroup(g)`, `SetIntensity`, then
   `Generate` a bar at a time, the slots' `activeID` read after each. Four
   phrases is a group's whole hold; a slot alone is the same run with the
@@ -210,9 +213,9 @@ that a document now states, and link the document instead.
 
 - vif commits its bank's `music.toml` and `sfx.toml` as a save writes them
   (its `TestBankIsAsASaveWritesIt`, with `-resave`), so a save of either moves
-  only what was edited; `drums.toml` and `voices.toml` define no macros and stay
-  as written by hand. The stand-in's two are cut from them by a save, and no
-  test here holds them to it.
+  only what was edited; `bank`'s `drums.toml` and `voices.toml` define no macros
+  and stay as written by hand. The stand-in's two are cut from vif's by a save,
+  and no test here holds them to it.
 - A save loses a comment inside an entry, the comment of an entry the session
   renamed or removed, and an entry's layout: keys come back sorted and each
   layer, filter and source a block (`sfx.toml` went from 304 lines to 645). An

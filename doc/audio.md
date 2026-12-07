@@ -40,10 +40,10 @@ imports only `lixenwraith/toml` and its `macro` expander, and `ripmodels` adds
 `lixenwraith/transformer`. No file carries a build tag, so every package builds
 wherever Go does. `model` holds the identifiers an embedder's protocol carries
 (sound, instrument, pattern, scale and tier) with no mixer, backend or synthesis
-dependency, for builds that leave the engine out. The module ships no sounds,
-voices or patterns: an embedder hands the engine its bank, and what this document
-calls shipped is the bank vif ships, in vif's assets. `snapshot` holds a stand-in
-of a few of each (`snapshot/testdata`), for its renders alone.
+dependency, for builds that leave the engine out. The root package ships no
+sounds, voices or patterns; `bank` embeds the instruments, the drum kit and the
+tonal voices, and an embedder hands the engine its sound effects and patterns
+beside them, as vif does with the bank in its assets.
 
 ## 2. Stream contract
 
@@ -165,7 +165,7 @@ sound that sets none of these renders once at full velocity, as every sfx does.
 At startup the engine:
 
 1. registers `AudioConfig.BaseSounds` and `BaseVoices`, which an embedder fills
-   from its bank's documents (`LoadSoundsFS`);
+   from `bank.Sounds` or from documents of its own;
 2. loads the sound document `SoundFS` and `SoundFile` name, with its includes,
    its sounds and voices replacing same-name definitions and a new voice name
    adding an instrument;
@@ -202,7 +202,7 @@ A struck sound is a sound made from genes, as a voice is (§7):
 `StruckFromGenes` reads `StruckGeneCount` values in [0, 1], in the order
 `StruckGeneNames` gives, each over its row of `struckGenes` on a linear or a
 log scale, into a `SoundDef` of the layers and processors above, each part
-following the velocity and the stroke as the shipped drums' like part does, in the
+following the velocity and the stroke as the bank drums' like part does, in the
 snare's three layers of six takes. It registers as any sound, a kit binds it
 (`SetKit`), and `RenderHit` plays one hit of any sound alone at a velocity as
 the drum's voice does. Its level is no gene: it is its norm, set after, as the
@@ -221,7 +221,7 @@ matched kit sets a drum's (§9). The genes, and where each range ends:
     rendered. A ring under a frame (11.6 ms) is the attack's; at 1 s the
     costliest sound stays within the engine's render budget.
   - `metal`, 0 to 1: from the ideal membrane's first six modes (Bessel
-    zeros), their gains falling as one over the mode, to the shipped hihat's six
+    zeros), their gains falling as one over the mode, to the bank hihat's six
     partials at even gains, the ratios between them geometric and the gains
     linear.
 - noise: a band the click shares
@@ -246,10 +246,9 @@ the matched kit reads a hit (`hitStart`), the `toneReach` frames the kit reads
 its tone over, in the rip's mel bands, each in dB over 60 under the hit's
 loudest, so silence is zero and the level is no part of it; two hits are their
 frames' `MelDistance` apart, and a hit's floor is the mean distance between two
-of its takes. `go test ./snapshot -run TestStruckGenesReachTheBankDrums -fit
--timeout 2h`, half an hour on four cores, fits each of the stand-in's kick,
-snare, hihat and clap (the shipped ones, as `snapshot/testdata` holds them) as a
-point in the genes, a preview's mean distance to its six takes at full velocity. Then, round
+of its takes. `go test ./bank -run TestStruckGenesReachTheBankDrums -fit
+-timeout 2h`, half an hour on four cores, fits each bank drum as a point in the
+genes, a preview's mean distance to its six takes at full velocity. Then, round
 by round, it holds the gene whose hold costs the drums least at its median over
 the four fits, and fits the rest again, while the genes held cost each drum less
 than its floor over that first fit. The genes it holds are those the drums
@@ -257,7 +256,7 @@ cannot tell apart, `fall`, `fall_rate`, `decay`, `metal`, `noise_width`,
 `noise_decay` and `gap`, and it pins them as a reading, not a cut: drums that
 ring 0.11 s at most, heard over 93 ms, cannot say what a tom or a cymbal needs
 (doc/todo.md). Each drum's distance and floor, and its distance in floors in
-all the genes, with those held and from the drum's own preview:
+all the genes, with those held and from the bank's own preview:
 
     drum    distance  floor  genes   held  preview
     kick       27.77  12.84   2.16   2.50     0.77
@@ -337,7 +336,7 @@ as events there. An offline render's head may give each beat a tempo
 tempo that drifts. A beat is its steps of its tempo's whole samples, and
 `BeatStarts` is the sample each starts on. The tempo a player reads is the beat the meter is felt in
 (`Meter.FeltTempo`): a 3/8 at 73 is eighth 147, a 6/8 at 140 dotted quarter
-93. The shipped music is 4/4.
+93. The music vif ships is 4/4.
 
 A pattern has up to 64 steps, 32 tracks, and 512 events per track. A track sets
 its instrument, chord-following, and humanization; its events set step position,
@@ -355,9 +354,8 @@ sample, and a modal voice's partials. The tonal voices are data: a `[[voice]]` o
 names an instrument and its synthesis, an oscillator stage (sine, saw or square),
 with a vibrato and a vowel's formants if a voice has them, through a resonant
 low-pass under a filter envelope into an ADSR, or a string, as a delay line or as
-its partials (`VoiceDef`). The five shipped are the model's instruments, bass,
-piano, pad, lead and pluck (vif's `voices.toml`, and the stand-in's); a
-document's voice of a registered name retunes that instrument in place and a new
+its partials (`VoiceDef`). The five `bank` ships are `bank/voices.toml`; a
+document's voice of a shipped name retunes that instrument in place and a new
 name adds an instrument, which patterns name as they name any. `DefineVoice`
 hot-swaps one: the next note plays the new voice while a sounding one finishes on
 its own, and an instrument no voice defines plays a plain sine.
@@ -1081,7 +1079,7 @@ leaves, is its head's peak over `tom` or `cymbal` where the struck head's peak o
 writes nothing, and the kick's and the snare's lines are as they were (`pieceHits`).
 `tom` and `cymbal` start at the trainer's half-sure, as `struck` does, until a fit
 sets them; a bar holds the toms and cymbals beside the three (`RipBar.Drums`, a lane
-a drum, `DrumCount`), a rip's beat lays them as tracks (`Rip.Pattern`), a bank's
+a drum, `DrumCount`), a rip's beat lays them as tracks (`Rip.Pattern`), the bank's
 `tom` and `cymbal` play them, and `MatchHits` reads hits drum by drum over every drum. A
 stream's bars name no piece, as its rip keeps no strike: its `Final` names them. A register's voice is the mean of the frames' genes over its
 notes, one voice over the melody's two lines, on a modal bank whatever wave the
@@ -1457,14 +1455,14 @@ It writes the engine's grid and scale: an estimate to edit, not a transcription.
 For a new sound:
 
 1. author and validate a named sound definition;
-2. add it to an embedder's tested document, as vif's bank in its assets;
+2. add it to an embedder's tested document, a kit's piece to `bank/drums.toml`;
 3. an embedder that plays it as an sfx gives it a level and a shape by name
    (`SfxLevels`, `SoundShapes`);
 4. verify rapid-fire, polyphony, mute, pause, silent-backend, and 256-command
    saturation behavior.
 
-For a new instrument, author a `[[voice]]` in an embedder's sound document and
-name it in a pattern's track. Keep the sequencer
+For a new instrument, author a `[[voice]]` in `bank/voices.toml` or in an
+embedder's sound document and name it in a pattern's track. Keep the sequencer
 unaware of what drives it: tempo, tier and harmony arrive as commands.
 
 ## 11. Source map
@@ -1482,4 +1480,4 @@ unaware of what drives it: tempo, tier and harmony arrive as commands.
   and read or written, and patterns and songs as MIDI files: `match.go`,
   `midi.go`; its learned front end `ripmodels`, over `lixenwraith/transformer`
 - Shared protocol identifiers: `model`
-- What a build plays, written down over a stand-in bank: `snapshot`
+- The instruments: `bank`

@@ -16,7 +16,7 @@ todo](https://github.com/lixenwraith/vif/blob/main/doc/todo.md#audio).
 ### Bring the tonal voices nearer their recordings
 
 - Priority: P2
-- Affected files: `voice.go`, vif's bank `voices.toml`
+- Affected files: `voice.go`, `bank/voices.toml`
 
 The fit ([Audio §7](audio.md#7-music-sequencer)) took the piano and the bass to
 Iowa's notes at pp, mf and ff by their level at 0.25 to 3 s, mel distance and
@@ -33,7 +33,7 @@ and the pad and the lead are measured against main only, by their energy above
 ### Bring the drum kit nearer its recordings
 
 - Priority: P2
-- Affected files: vif's bank `drums.toml`, `kit.go`, `rip.go`
+- Affected files: `bank/drums.toml`, `kit.go`, `rip.go`
 
 The kit ([Audio §7](audio.md#7-music-sequencer)) was measured against CC0 MP3
 previews and Iowa's hihat, at three velocities each. What is left: an open hihat,
@@ -59,10 +59,9 @@ wants them.
 ### Cut the struck genome on hits that ring
 
 - Priority: P3
-- Affected files: `struck.go`, `snapshot/struck_test.go`
+- Affected files: `struck.go`, `bank/struck_test.go`
 
-Every gene ships. The bank's four drums, as the stand-in holds them, cannot tell
-seven of them apart
+Every gene ships. The bank's four drums cannot tell seven of them apart
 ([Audio §5](audio.md#5-sounds-and-sound-effects)), but they ring 0.11 s at most
 and the fit hears 93 ms, the matched kit's reach: held where those drums hold
 them, the body would ring at 21 ms and the noise at 62 ms, and no struck sound
@@ -359,22 +358,22 @@ note outside E1 to C7 and the analysis hears no other
   partials, so more pitches under E1 move its rips; nothing is gained there
   until its long window reads them apart.
 
-## The bank's music
+## vif's music
 
-### Give a pattern what the bank's music could not name
+### Give a pattern what vif's music could not name
 
 - Priority: P2
 - Affected files: `pattern_spec.go`, `track.go`, `kit.go`, `sequencer.go`,
   `patternfile.go`
 - Guide: [Audio §7](audio.md#7-music-sequencer)
 
-What the bank's phrases wanted and a pattern cannot say, a line each:
+What the phrases of vif's bank wanted and a pattern cannot say, a line each:
 
 - a track that plays a struck sound of its own, a tom, a cymbal or an open
   hat: the kit is four drums, and `SetKit` binds them for the whole engine;
-- a bank pattern that names a voice the bank's own sound document adds (a
+- a pattern of vif's bank that names a voice its own sound document adds (a
   bell, a bowed line, an acid voice): `LoadPatternsTOML` resolves instruments
-  before those voices are registered, so the bank plays the model's five;
+  before those voices are registered, so that bank plays the model's five;
 - a second line under a melody that the ear keeps apart from it: two moving
   parts in a mono mix's one register read as two melodies at once, so a
   pattern holds one line; a place in a stereo field would let one back in;
@@ -384,7 +383,7 @@ What the bank's phrases wanted and a pattern cannot say, a line each:
 - a fill that takes the rhythm's bar: slot 2 plays over the beat, so no fill
   drops the kick or the backbeat it leads back into;
 - a chord-following line that keeps its register: the chord's root lifts it a
-  sixth on the VI, so the bank writes a phrase's third and fourth bars an
+  sixth on the VI, so vif's bank writes a phrase's third and fourth bars an
   octave down, right only while pattern and progression count bars together;
 - swing as a track's own: a swung lane writes `late` on each offbeat step.
 
@@ -399,7 +398,7 @@ leaves open on to the base as an argument, its default when the invocation
 gives none. A default that itself invokes a macro so expands in the macro over
 the base and arrives as one value, where the base invoked alone expands it in
 place, and in an array splices it: `["${p}", 9]` reads `[[1, 2], 9]` through
-the one and `[1, 2, 9]` through the other. No macro the bank or vif ships has a
+the one and `[1, 2, 9]` through the other. No macro `bank` or vif ships has a
 default that invokes, so nothing reads differently today. The root is older
 than the form: in toml v0.7.0 already, an invocation given as an argument is
 one element where the same invocation as a default splices. Two ways settle it
@@ -416,7 +415,7 @@ TOML module's to change.
 
 A save ([README](../README.md#documents)) writes every entry anew, so a comment
 inside one is lost: above a key or a sub-table's header, as the eight above
-`[[sound.layer]]` in the bank's `drums.toml`, at a line's end, or under its last key,
+`[[sound.layer]]` in `bank/drums.toml`, at a line's end, or under its last key,
 which by toml's rule takes in a comment below the last entry that stands nearer
 it than what follows: commented-out entries a blank line under it and two above
 a closing line. The comment above an entry's own header stays, and `desc` is
