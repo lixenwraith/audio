@@ -1,10 +1,14 @@
 package audio
 
 import (
+	"cmp"
 	"hash/fnv"
 	"math"
 	"math/rand/v2"
+	"runtime"
 	"slices"
+	"sync"
+	"sync/atomic"
 )
 
 // SoundShape is embedder-supplied per-sound shaping applied at render time.
@@ -75,12 +79,35 @@ func clampScale(v, lo, hi float64) float64 {
 // noise realizations are stable regardless of registration order: overriding or
 // inserting a sound cannot perturb any other sound's timbre.
 func RenderVariants(d *SoundDef, p SoundShape) []floatBuffer {
-	return renderSet(d, p, 1)
+	var r renders
+	out := r.set(d, p, 1)
+	r.run()
+	return out
 }
 
 // renderTakes renders a drum's velocity layers; full, the set at full velocity
 // when the caller holds it already, is the top layer it shares
 func renderTakes(d *SoundDef, p SoundShape, full []floatBuffer) drumTakes {
+	var r renders
+	t := r.takes(d, p, full)
+	r.run()
+	return t
+}
+
+// renders is takes planned to render together, each into its set's slot, which
+// holds it once run returns
+type renders []render
+
+// render is variant i of d struck as v, its noise drawn from a stream of its own
+type render struct {
+	d    *SoundDef
+	v    variance
+	i    int
+	into *floatBuffer
+}
+
+// takes plans a drum's velocity layers, sharing full as renderTakes does
+func (r *renders) takes(d *SoundDef, p SoundShape, full []floatBuffer) drumTakes {
 	vels := d.Velocities
 	if len(vels) == 0 {
 		vels = []float64{1}
@@ -90,22 +117,44 @@ func renderTakes(d *SoundDef, p SoundShape, full []floatBuffer) drumTakes {
 		if v == 1 && full != nil {
 			t.layers[i] = full
 		} else {
-			t.layers[i] = renderSet(d, p, v)
+			t.layers[i] = r.set(d, p, v)
 		}
 	}
 	return t
 }
 
-// renderSet renders the variants at one velocity, variant i's noise drawn from
-// a stream of its own
-func renderSet(d *SoundDef, p SoundShape, vel float64) []floatBuffer {
-	seed := fnv64a(d.Name)
+// set plans the variants at one velocity
+func (r *renders) set(d *SoundDef, p SoundShape, vel float64) []floatBuffer {
 	vs := takeVariances(d, p, vel)
-	out := make([]floatBuffer, 0, len(vs))
+	out := make([]floatBuffer, len(vs))
 	for i, v := range vs {
-		out = append(out, renderSound(d, v, rand.New(rand.NewPCG(seed, uint64(i)+1))))
+		*r = append(*r, render{d: d, v: v, i: i, into: &out[i]})
 	}
 	return out
+}
+
+// run renders the takes over the machine's processors, the longest first, so no
+// long sound's takes are left to one processor at the end
+func (r renders) run() {
+	slices.SortStableFunc(r, func(a, b render) int { return cmp.Compare(b.cost(), a.cost()) })
+	var next atomic.Int64
+	work := func() {
+		for j := next.Add(1) - 1; j < int64(len(r)); j = next.Add(1) - 1 {
+			t := r[j]
+			*t.into = renderSound(t.d, t.v, rand.New(rand.NewPCG(fnv64a(t.d.Name), uint64(t.i)+1)))
+		}
+	}
+	var wg sync.WaitGroup
+	for range min(runtime.GOMAXPROCS(0), len(r)) - 1 {
+		wg.Go(work)
+	}
+	work()
+	wg.Wait()
+}
+
+// cost is what a take's render time follows: its samples times its stages
+func (t render) cost() float64 {
+	return t.d.totalSeconds() * t.v.length * float64(len(t.d.Layer)+len(t.d.Bus)+1)
 }
 
 // takeVariances is each variant's variance at one velocity. A variant's stroke

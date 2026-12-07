@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"math"
 	"slices"
-	"sync"
 )
 
 // kit binds the instruments to what they play: each drum to its rendered takes,
@@ -70,20 +69,20 @@ var drumSoundNames = [InstrumentCount]string{
 	InstrCymbal: "cymbal",
 }
 
-// buildKit renders the drums' velocity layers from the frozen registry, each
-// drum the sound names gives it, under the shapes the cache was rendered with, a
-// drum a goroutine
+// buildKit renders the frozen registry into c and the drums' velocity layers into
+// the kit, each drum the sound names gives it, all as one batch of takes
 func buildKit(c *soundCache, shapes map[string]SoundShape, names [DrumCount]string) *kit {
+	var r renders
+	c.preloadAll(&r, shapes)
 	k := &kit{voices: voiceTable()}
-	var wg sync.WaitGroup
 	for i := range DrumCount {
 		id := SoundIDByName(names[i])
 		k.ids[i] = id
 		if d := SoundDefByName(names[i]); d != nil {
-			wg.Go(func() { k.takes[i] = renderTakes(d, shapes[d.Name], c.variants(id)) })
+			k.takes[i] = r.takes(d, shapes[d.Name], c.variants(id))
 		}
 	}
-	wg.Wait()
+	r.run()
 	return k
 }
 

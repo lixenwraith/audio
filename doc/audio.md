@@ -171,11 +171,16 @@ At startup the engine:
    adding an instrument;
 3. freezes the name-to-ID registry of sounds;
 4. pre-renders the variant cache, under the embedder's sound shapes
-   (`SoundShapes`), and the kit: the drums' velocity layers and the tonal voices;
+   (`SoundShapes`), and the kit: the drums' velocity layers and the tonal voices,
+   all one batch of takes over the machine's processors, the longest first;
 5. resolves the embedder's sfx levels (`SfxLevels`) by stable sound name, a sound
    it gives none playing at `DefaultSfxLevel`;
 6. registers `melody_gen`, `BasePatterns` and the `PatternTOML` document (same
    name replaces), and builds the group arrangement before probing backends.
+
+vif's sfx and the instruments render in 0.70 s of one core, three quarters of it
+the cymbal's 18 takes: 0.26 s on four idle cores (median of seven), where the sfx
+in turn and then a drum a goroutine took 0.64 s.
 
 Each sound normally has three pre-rendered variants. The mixer rotates variants
 to reduce repetition, allows at most two concurrent sfx per sound and 12 in all,

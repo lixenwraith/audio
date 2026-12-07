@@ -59,9 +59,9 @@ that a document now states, and link the document instead.
   one that outlives the probe and exits, one that reads to its end. A failover
   that attached after `Stop` left that player running and `Stop` waiting on it.
 - A labelled corpus for the rip renders offline with no device: register a bank and
-  voices, `freezeSounds`, `newSoundCache().preloadAll(nil)`, `buildKit`,
-  `NewSequencer(bpm, kit)` with patterns placed in its slots, then `Generate` over
-  whole bars (`rip_test.go`'s `renderLoop`). The music fades in over
+  voices, `freezeSounds`, `buildKit(newSoundCache(), nil, names)`, which renders
+  the cache and the kit, `NewSequencer(bpm, kit)` with patterns placed in its
+  slots, then `Generate` over whole bars. The music fades in over
   `MusicStartFadeIn`, so the first bar is quiet and a recall test skips it.
 - `melody_gen` is no fixed pattern: every sequencer that plays it rewrites the
   registered lead in place from its second bar on, so an offline render's first
