@@ -142,9 +142,10 @@ const accBin = float64(RipRate) / RipN
 
 // accMeasure reads each note's harmonics off the recording, frame by frame
 // under a Hann window of the rip's length, each harmonic's magnitude
-// interpolated between the bins either side, and its memory through its start;
-// a note measured before keeps its activation, a new one starts low
-func accMeasure(x []float64, notes []*accNote) {
+// interpolated between the bins either side, and its memory through its start,
+// and moves each follow on; a note measured before keeps its activation, a new
+// one starts low
+func accMeasure(x []float64, notes []*accNote, follows []*accFollow) {
 	slices.SortFunc(notes, byFrame)
 	for _, n := range notes {
 		n.mag = make([]float32, n.frames()*n.nh)
@@ -160,7 +161,9 @@ func accMeasure(x []float64, notes []*accNote) {
 	scale := 4.0 / RipN
 	var m accMemory
 	var active []*accNote
-	next := 0
+	var following []*accFollow
+	slices.SortStableFunc(follows, func(a, b *accFollow) int { return a.from - b.from })
+	next, nextFollow := 0, 0
 	T := 0
 	for _, n := range notes {
 		T = max(T, n.t1)
@@ -171,10 +174,18 @@ func accMeasure(x []float64, notes []*accNote) {
 			active = append(active, notes[next])
 			next++
 		}
-		if len(active) == 0 {
+		following = slices.DeleteFunc(following, func(w *accFollow) bool { return w.done || w.last <= t })
+		for nextFollow < len(follows) && follows[nextFollow].from <= t {
+			following = append(following, follows[nextFollow])
+			nextFollow++
+		}
+		if len(active) == 0 && len(following) == 0 {
 			continue
 		}
 		mag := s.at(x, t*RipHop)
+		for _, w := range following {
+			w.step(t, &m, s, scale, active)
+		}
 		for _, n := range active {
 			if k := n.memFrame(t); k >= 0 {
 				m.remember(n, k, t, s, scale, active)
@@ -218,11 +229,15 @@ func (n *accNote) memFrame(t int) int {
 // the sinusoids within the window's lobe of it, its own and the other reported
 // pitches' partials, fitted together to the bins they span
 type accMemory struct {
-	fs []float64 // the sinusoids' frequencies, in bins, the note's own first
-	a  [][]float64
-	g  []float64 // each sinusoid's lobe at the bin being read
-	re []float64
-	im []float64
+	fs     []float64 // the sinusoids' frequencies, in bins, the note's own first
+	a      [][]float64
+	g      []float64 // each sinusoid's lobe at the bin being read
+	re     []float64
+	im     []float64
+	e      []float64 // the first column of the normal equations' inverse
+	b0, b1 int       // the bins the last fit read
+	lobes  []float64 // each sinusoid's lobe at each of them, read for the noise
+	na, nc [][]float64
 }
 
 // remember reads note n's partials at its memory frame k, frame t of the
@@ -232,28 +247,117 @@ type accMemory struct {
 func (m *accMemory) remember(n *accNote, k, t int, s *stft, scale float64, active []*accNote) {
 	P := n.partials()
 	for h := range P {
-		f := float64(h+1) * n.f0 / accBin
-		m.fs = append(m.fs[:0], f)
-		covered := false
-		for _, o := range active {
-			if o == n || o.cand || o.midi == n.midi || t < o.start-1 {
-				continue
-			}
-			k0 := int(math.Round(f * accBin / o.f0))
-			for q := max(k0-1, 1); q <= min(k0+1, o.nh); q++ {
-				switch d := math.Abs(float64(q)*o.f0/accBin - f); {
-				case d < accSame:
-					covered = true
-				case d < 2:
-					m.fs = append(m.fs, float64(q)*o.f0/accBin)
-				}
-			}
-		}
+		z, covered := m.partial(n, h, t, s, scale, active)
 		if covered && k >= accMemSpan {
 			n.memCov[h]++
 		}
-		n.mem[k*P+h] = complex64(m.solve(s, scale))
+		n.mem[k*P+h] = complex64(z)
 	}
+}
+
+// partial reads harmonic h of note n at frame t of the spectrum s, fitted
+// beside the other reported pitches' partials within its lobe, and whether one
+// of them sits on it
+func (m *accMemory) partial(n *accNote, h, t int, s *stft, scale float64, active []*accNote) (complex128, bool) {
+	f := float64(h+1) * n.f0 / accBin
+	m.fs = append(m.fs[:0], f)
+	covered := false
+	for _, o := range active {
+		if o == n || o.cand || o.midi == n.midi || t < o.start-1 {
+			continue
+		}
+		k0 := int(math.Round(f * accBin / o.f0))
+		for q := max(k0-1, 1); q <= min(k0+1, o.nh); q++ {
+			switch d := math.Abs(float64(q)*o.f0/accBin - f); {
+			case d < accSame:
+				covered = true
+			case d < 2:
+				m.fs = append(m.fs, float64(q)*o.f0/accBin)
+			}
+		}
+	}
+	return m.solve(s, scale), covered
+}
+
+// accNoiseLag is how a Hann window correlates a noise's bins, a bin and two
+// apart, as the window's square's spectrum: a reading of noise is read through it
+var accNoiseLag = [...]float64{1, 2.0 / 3, 1.0 / 6}
+
+// noise is the power a noise leaves in the last fit's first amplitude, the
+// residual of its bins past the sinusoids fitted read as such a noise, white
+// across them; infinite where the bins leave the fit no residual to read
+func (m *accMemory) noise(s *stft, scale float64) float64 {
+	u, nb := len(m.fs), m.b1-m.b0+1
+	if nb <= u || math.IsInf(m.e[0], 0) {
+		return math.Inf(1)
+	}
+	m.lobes = m.lobes[:0]
+	var rss float64
+	for b := m.b0; b <= m.b1; b++ {
+		xr, xi := s.re[b]*scale, s.im[b]*scale
+		if b%2 == 1 {
+			xr, xi = -xr, -xi
+		}
+		for i := range u {
+			g := accLobe(float64(b) - m.fs[i])
+			m.lobes = append(m.lobes, g)
+			xr, xi = xr-g*m.re[i], xi-g*m.im[i]
+		}
+		rss += xr*xr + xi*xi
+	}
+	// the normal equations again (a), and beside them the lobes through the
+	// noise's correlation (c): a noise in the bins leaves tr(a⁻¹c) of itself in
+	// the sinusoids, and eᵀce in the first, e the first column of a⁻¹
+	for len(m.na) < u {
+		m.na, m.nc = append(m.na, nil), append(m.nc, nil)
+	}
+	a, c := m.na[:u], m.nc[:u]
+	for i := range u {
+		a[i], c[i] = append(a[i][:0], make([]float64, 2*u)...), append(c[i][:0], make([]float64, u)...)
+		for j := range u {
+			for b := range nb {
+				a[i][j] += m.lobes[b*u+i] * m.lobes[b*u+j]
+				for d := max(b-2, 0); d <= min(b+2, nb-1); d++ {
+					c[i][j] += m.lobes[b*u+i] * accNoiseLag[max(b-d, d-b)] * m.lobes[d*u+j]
+				}
+			}
+			a[i][u+j] = c[i][j]
+		}
+		a[i][i] += 1e-6
+	}
+	for col := range u { // Gauss-Jordan: a's right half becomes a⁻¹c
+		p := col
+		for r := col + 1; r < u; r++ {
+			if math.Abs(a[r][col]) > math.Abs(a[p][col]) {
+				p = r
+			}
+		}
+		a[col], a[p] = a[p], a[col]
+		if math.Abs(a[col][col]) < 1e-12 {
+			return math.Inf(1)
+		}
+		for j := 2*u - 1; j >= col; j-- {
+			a[col][j] /= a[col][col]
+		}
+		for r := range u {
+			if r != col {
+				for j := 2*u - 1; j >= col; j-- {
+					a[r][j] -= a[r][col] * a[col][j]
+				}
+			}
+		}
+	}
+	var held, first float64
+	for i := range u {
+		held += a[i][u+i]
+		for j := range u {
+			first += m.e[i] * c[i][j] * m.e[j]
+		}
+	}
+	if float64(nb)-held <= 0 {
+		return math.Inf(1)
+	}
+	return rss / (float64(nb) - held) * first
 }
 
 // solve fits the sinusoids at m.fs to the bins within the lobe of any of them,
@@ -264,15 +368,17 @@ func (m *accMemory) solve(s *stft, scale float64) complex128 {
 		lo, hi = math.Min(lo, f), math.Max(hi, f)
 	}
 	b0, b1 := max(int(math.Floor(lo-2))+1, 1), min(int(math.Ceil(hi+2))-1, len(s.mag)-2)
+	m.b0, m.b1 = b0, b1
 	u := len(m.fs)
 	for len(m.a) < u {
 		m.a = append(m.a, make([]float64, 0))
 	}
-	m.re, m.im, m.g = m.re[:0], m.im[:0], m.g[:0]
+	m.re, m.im, m.g, m.e = m.re[:0], m.im[:0], m.g[:0], m.e[:0]
 	for i := range u {
 		m.a[i] = append(m.a[i][:0], make([]float64, u)...)
-		m.re, m.im, m.g = append(m.re, 0), append(m.im, 0), append(m.g, 0)
+		m.re, m.im, m.g, m.e = append(m.re, 0), append(m.im, 0), append(m.g, 0), append(m.e, 0)
 	}
+	m.e[0] = 1
 	for b := b0; b <= b1; b++ {
 		xr, xi := s.re[b]*scale, s.im[b]*scale
 		if b%2 == 1 { // the window's centre as the phase's reference
@@ -306,7 +412,9 @@ func (m *accMemory) solve(s *stft, scale float64) complex128 {
 		m.a[c], m.a[p] = m.a[p], m.a[c]
 		m.re[c], m.re[p] = m.re[p], m.re[c]
 		m.im[c], m.im[p] = m.im[p], m.im[c]
+		m.e[c], m.e[p] = m.e[p], m.e[c]
 		if math.Abs(m.a[c][c]) < 1e-12 {
+			m.e[0] = math.Inf(1)
 			return 0
 		}
 		for r := c + 1; r < u; r++ {
@@ -316,53 +424,88 @@ func (m *accMemory) solve(s *stft, scale float64) complex128 {
 			}
 			m.re[r] -= f * m.re[c]
 			m.im[r] -= f * m.im[c]
+			m.e[r] -= f * m.e[c]
 		}
 	}
 	for c := u - 1; c >= 0; c-- {
 		for j := c + 1; j < u; j++ {
 			m.re[c] -= m.a[c][j] * m.re[j]
 			m.im[c] -= m.a[c][j] * m.im[j]
+			m.e[c] -= m.a[c][j] * m.e[j]
 		}
 		m.re[c] /= m.a[c][c]
 		m.im[c] /= m.a[c][c]
+		m.e[c] /= m.a[c][c]
 	}
 	return complex(m.re[0], m.im[0])
 }
 
 // accLine fits a partial's sound over the frames from t0 as a line in its
-// log-amplitude, the slope held within lo and hi a frame, and a line in its
-// phase about the nominal advance a frame, each frame weighted by its
-// magnitude, and returns the sound the lines predict at frame 0
+// log-amplitude, the slope held within lo and hi a frame (accLevel), and a line
+// in its phase (accPhase), and returns the sound the lines predict at frame 0
 func accLine(z []complex64, t0 int, adv, lo, hi float64) complex128 {
+	level, _, ok := accLevel(z, t0, lo, hi)
+	if !ok {
+		return 0
+	}
+	phase, _ := accPhase(z, t0, adv)
+	return cmplx.Rect(math.Exp(level), phase)
+}
+
+// accLevel fits a partial's sound over the frames from t0 as a line in its
+// log-amplitude, each frame weighted by its magnitude, the slope held within lo
+// and hi a frame: the level it predicts at frame 0, and its slope
+func accLevel(z []complex64, t0 int, lo, hi float64) (level, slope float64, ok bool) {
 	var top float64
 	for _, v := range z {
 		top = math.Max(top, cmplx.Abs(complex128(v)))
 	}
 	if top <= 0 {
-		return 0
+		return 0, 0, false
 	}
-	var sw, st, stt, sy, sty, sp, stp, prev float64
+	var sw, st, stt, sy, sty float64
+	for i, v := range z {
+		mag := cmplx.Abs(complex128(v))
+		w, t, y := mag/top, float64(t0+i), math.Log(mag+1e-12)
+		sw, st, stt, sy, sty = sw+w, st+w*t, stt+w*t*t, sy+w*y, sty+w*t*y
+	}
+	det := sw*stt - st*st
+	if det <= 1e-9 {
+		return 0, 0, false
+	}
+	slope = min(max((sw*sty-st*sy)/det, lo), hi)
+	return (sy - slope*st) / sw, slope, true
+}
+
+// accPhase fits a line to a partial's phase over the frames from t0, about the
+// nominal advance adv a frame and unwrapped, each frame weighted by its
+// magnitude: the phase it predicts at frame 0, and its slope over the advance
+func accPhase(z []complex64, t0 int, adv float64) (phase, slope float64) {
+	var top float64
+	for _, v := range z {
+		top = math.Max(top, cmplx.Abs(complex128(v)))
+	}
+	if top <= 0 {
+		return 0, 0
+	}
+	var sw, st, stt, sp, stp, prev float64
 	for i, v := range z {
 		zi := complex128(v)
-		mag := cmplx.Abs(zi)
-		w, t := mag/top, float64(t0+i)
-		y := math.Log(mag + 1e-12)
+		w, t := cmplx.Abs(zi)/top, float64(t0+i)
 		p := cmplx.Phase(zi) - adv*t
 		if i > 0 {
 			d := p - prev
 			p = prev + math.Atan2(math.Sin(d), math.Cos(d))
 		}
 		prev = p
-		sw, st, stt = sw+w, st+w*t, stt+w*t*t
-		sy, sty, sp, stp = sy+w*y, sty+w*t*y, sp+w*p, stp+w*t*p
+		sw, st, stt, sp, stp = sw+w, st+w*t, stt+w*t*t, sp+w*p, stp+w*t*p
 	}
 	det := sw*stt - st*st
 	if det <= 1e-9 {
-		return 0
+		return 0, 0
 	}
-	slope := min(max((sw*sty-st*sy)/det, lo), hi)
-	d := (sw*stp - st*sp) / det
-	return cmplx.Rect(math.Exp((sy-slope*st)/sw), (sp-d*st)/sw)
+	slope = (sw*stp - st*sp) / det
+	return (sp - slope*st) / sw, slope
 }
 
 // memStep is what the memory of the sound before a note's start does not
@@ -396,6 +539,158 @@ func (n *accNote) memStep() float64 {
 		return accStepCap
 	}
 	return num / den
+}
+
+// accFollow reads a note's partials through the cover a hit opens over it:
+// from the memory's span before the gap before the hit, where a line through
+// each partial's level predicts its ring, frame by frame until a span in which
+// the hit's sound at them, the noise over theirs before it, is under the ring's.
+// It reads that span a memory's span past where the memory reads at most.
+type accFollow struct {
+	n           *accNote
+	cover, from int         // the hit's frame and the first frame read
+	last        int         // past the last frame it may read
+	z           []complex64 // the frames read × the note's partials
+	nu          []float64   // the noise each reading holds, infinite where another pitch's partial sits on it
+	level       []float64   // per partial, its ring's log level at the hit, NaN where it is not followed
+	slope, base []float64   // and its slope a frame, and its noise before the hit
+	phase, turn []float64   // and its ring's phase at the hit and its advance a frame
+	clear       int         // the frames in a row the hit's sound has been under the ring's
+	end         int         // the first frame of the span read past the cover; -1 where none was
+	same, found bool        // past the cover: the sound is the ring's or less; it is the note's own, over its noise
+	strike      bool        // n is a strike of a pitch sounding, else a note held into the cover
+	done        bool
+}
+
+func newAccFollow(n *accNote, cover int) *accFollow {
+	last := min(n.t1, cover+accMemGap+1+2*accMemSpan)
+	return &accFollow{n: n, cover: cover, from: cover - accMemGap - accMemSpan, last: last, end: -1}
+}
+
+// step reads frame t of the spectrum s and moves the follow on by it
+func (w *accFollow) step(t int, m *accMemory, s *stft, scale float64, active []*accNote) {
+	P := w.n.partials()
+	for h := range P {
+		z, covered := m.partial(w.n, h, t, s, scale, active)
+		nu := m.noise(s, scale)
+		if covered {
+			nu = math.Inf(1)
+		}
+		w.z, w.nu = append(w.z, complex64(z)), append(w.nu, nu)
+	}
+	if t < w.cover {
+		return
+	}
+	if w.level == nil && !w.lines() {
+		w.done = true
+		return
+	}
+	k := t - w.from
+	var hit, ring float64
+	for h := range P {
+		if !math.IsNaN(w.level[h]) {
+			hit += math.Max(w.nu[k*P+h]-w.base[h], 0)
+			ring += w.ring(h, t)
+		}
+	}
+	if hit < ring {
+		w.clear++
+	} else {
+		w.clear = 0
+	}
+	if w.clear == accMemSpan {
+		w.read(t)
+		w.done = true
+	}
+}
+
+// ring is the power partial h's ring has at frame t, as its line predicts
+func (w *accFollow) ring(h, t int) float64 {
+	return math.Exp(2 * (w.level[h] + w.slope[h]*float64(t-w.cover)))
+}
+
+// rung is the sound partial h's ring has at frame t, as its lines predict
+func (w *accFollow) rung(h, t int) complex128 {
+	u := float64(t - w.cover)
+	return cmplx.Rect(math.Exp(w.level[h]+w.slope[h]*u), w.phase[h]+w.turn[h]*u)
+}
+
+// lines fits each partial's ring over the memory's span before the gap before
+// the hit, a ring rising no faster than a held note swells; a partial another
+// pitch's sits on over half of it is not followed. False where none is, or the
+// partials followed hold no sound of their own over their noise there.
+func (w *accFollow) lines() bool {
+	P := w.n.partials()
+	w.level, w.slope, w.base = make([]float64, P), make([]float64, P), make([]float64, P)
+	w.phase, w.turn = make([]float64, P), make([]float64, P)
+	before := make([]complex64, accMemSpan)
+	var own, noise float64
+	followed := false
+	for h := range P {
+		w.level[h] = math.NaN()
+		var nu, pow float64
+		heard := 0
+		for k := range accMemSpan {
+			before[k] = w.z[k*P+h]
+			if v := w.nu[k*P+h]; !math.IsInf(v, 1) {
+				nu, pow, heard = nu+v, pow+accPower(before[k]), heard+1
+			}
+		}
+		if heard < accMemSpan/2 {
+			continue
+		}
+		level, slope, ok := accLevel(before, -accMemGap-accMemSpan, -0.5, math.Log(accSwell))
+		if !ok {
+			continue
+		}
+		adv := 2 * math.Pi * float64(h+1) * w.n.f0 * RipHop / RipRate
+		phase, turn := accPhase(before, -accMemGap-accMemSpan, adv)
+		w.level[h], w.slope[h], w.phase[h], w.turn[h] = level, slope, phase, adv+turn
+		w.base[h], followed = nu/float64(heard), true
+		own, noise = own+pow, noise+nu
+	}
+	return followed && own > 2*noise
+}
+
+// read reads the span past the cover that ends at frame t: whether the
+// partials followed hold a sound of their own over their noise, and whether
+// what they hold past the ring their lines predict, the noise taken out, is no
+// more than the ring: a ring on its lines, or damped, holds less; a sound
+// struck beside the ring or in its place, more
+func (w *accFollow) read(t int) {
+	P := w.n.partials()
+	w.end = t - accMemSpan + 1
+	var got, past, ring, noise float64
+	for u := w.end; u <= t; u++ {
+		k := u - w.from
+		for h := range P {
+			if math.IsNaN(w.level[h]) {
+				continue
+			}
+			z := complex128(w.z[k*P+h])
+			got, past = got+accPower(w.z[k*P+h]), past+cmplx.Abs(z-w.rung(h, u))*cmplx.Abs(z-w.rung(h, u))
+			ring, noise = ring+w.ring(h, u), noise+w.nu[k*P+h]
+		}
+	}
+	w.found = got > 2*noise
+	w.same = !w.found || past-noise <= ring
+}
+
+// accPower is a reading's power
+func accPower(z complex64) float64 {
+	r, i := float64(real(z)), float64(imag(z))
+	return r*r + i*i
+}
+
+// covered reports whether the hit's sound covered the note past frame t: the
+// span read past the cover starts after it
+func (w *accFollow) covered(t int) bool { return w.end > t }
+
+// rang reports whether a strike's follow read it as the ring of its pitch,
+// still sounding, past a cover that reached the memory's span after it: no
+// note, whoever rules the strikes
+func (w *accFollow) rang(sounding bool) bool {
+	return w != nil && sounding && w.covered(w.n.start+accMemGap) && w.same
 }
 
 // accTerms finds, for each note, the harmonics of every note it overlaps in time
@@ -869,7 +1164,9 @@ const accStrike, accJudgeBar = 0.5, 0.5
 // others account for goes; then every strike over the bar the decoder dropped is
 // judged against the notes kept, and comes back where its sound is its own. A
 // judge rules both in the scores' place, over every strike surer than accStrike.
-func (f *RipFrames) account(x []float64, p RipParams, ask accAsk, bass, melody []ripNote) ([]ripNote, []ripNote, []RipStrike) {
+// A drum's hit or a burst of no pitch covers the notes sounding under it, which
+// are read again past it (accFollow).
+func (f *RipFrames) account(x []float64, p RipParams, ask accAsk, hits [InstrClap][]ripHit, bass, melody []ripNote) ([]ripNote, []ripNote, []RipStrike) {
 	if f.Strike == nil {
 		return bass, melody, nil
 	}
@@ -894,7 +1191,14 @@ func (f *RipFrames) account(x []float64, p RipParams, ask accAsk, bass, melody [
 	} else if rows {
 		all = append(all, every...)
 	}
-	accMeasure(x, all)
+	follows := accFollowing(f.covers(hits, p), notes, all)
+	struck := map[*accNote]*accFollow{}
+	for _, w := range follows {
+		if w.strike {
+			struck[w.n] = w
+		}
+	}
+	accMeasure(x, all, follows)
 	accTerms(notes)
 	fit := newAccFit(notes, f.frames())
 	for range accSweeps {
@@ -950,6 +1254,9 @@ func (f *RipFrames) account(x []float64, p RipParams, ask accAsk, bass, melody [
 				st.Kept = st.Held || st.Odds >= accBar
 			}
 		}
+		if struck[n].rang(accRinging(n, notes)) {
+			st.Kept = false
+		}
 		if st.Kept {
 			kept = append(kept, n)
 		} else {
@@ -967,6 +1274,7 @@ func (f *RipFrames) account(x []float64, p RipParams, ask accAsk, bass, melody [
 		}
 	}
 	accRingOn(kept, dropped)
+	accLost(follows, kept, false)
 	reported, floor := kept, fit.b
 	if judge == nil && rows {
 		floor = slices.Clone(fit.b) // as it is before the candidates' fit moves it
@@ -990,9 +1298,10 @@ func (f *RipFrames) account(x []float64, p RipParams, ask accAsk, bass, melody [
 			case !n.cand:
 			case judge != nil:
 				// its pitch rings where a kept note of it sounds, never another candidate
-				st.Row = row(n, f.accInput(n, ev[i], reported, refs))
+				in := f.accInput(n, ev[i], reported, refs)
+				st.Row = row(n, in)
 				st.Odds = judge.odds(judgeDropped, st.Row)
-				if st.Kept = st.Odds >= accJudgeBar && f.accRuns(n, p, refs); st.Kept {
+				if st.Kept = st.Odds >= accJudgeBar && !struck[n].rang(in.ringing) && f.accRuns(n, p, refs); st.Kept {
 					kept = append(kept, n)
 				}
 				list(st)
@@ -1012,6 +1321,7 @@ func (f *RipFrames) account(x []float64, p RipParams, ask accAsk, bass, melody [
 			}
 		}
 	}
+	accLost(follows, reported, true)
 	if judge != nil {
 		// a strike that came back on a pitch still sounding ends the kept note before
 		// it, but for a followed sound, whose cells are not the accounting's to part
@@ -1127,6 +1437,107 @@ func (f *RipFrames) accRefs() [2]float64 {
 	return refs
 }
 
+// covers are the frames a hit or a burst of no pitch covers the notes sounding
+// at, in time: each drum's hits and the struck head's peaks over Struck, two
+// within accDup of each other one
+func (f *RipFrames) covers(hits [InstrClap][]ripHit, p RipParams) []int {
+	var at []int
+	for _, hs := range hits {
+		for _, h := range hs {
+			at = append(at, h.frame)
+		}
+	}
+	if f.Struck != nil {
+		for _, h := range pickHits(f.Struck, max(int(p.OnsetGap/f.Hop), 1), RipParams{OnsetMin: p.Struck}, f.Hop, 1) {
+			at = append(at, h.frame)
+		}
+	}
+	slices.Sort(at)
+	out := at[:0]
+	for _, t := range at {
+		if len(out) == 0 || t-out[len(out)-1] > accDup {
+			out = append(out, t)
+		}
+	}
+	return out
+}
+
+// accFollowing is what the covers ask to be read past them: each strike of a
+// pitch a reported note sounds at, through the latest cover opened within the
+// memory's reach before it to accDup after it; and each reported note held into
+// a cover a span past its memory, where no strike of its pitch is read there.
+// A sound followed across cells has no one pitch to read, and is not followed.
+func accFollowing(covers []int, notes, all []*accNote) []*accFollow {
+	var out []*accFollow
+	one := func(n *accNote) bool { return n.of == nil && n.whole == nil }
+	for _, n := range all {
+		if !one(n) || !accRinging(n, notes) {
+			continue
+		}
+		i := sort.SearchInts(covers, n.start+accDup+1) - 1
+		if i < 0 || covers[i] < n.start-accMemGap-accMemSpan || covers[i]-accMemGap-accMemSpan < 0 {
+			continue
+		}
+		w := newAccFollow(n, covers[i])
+		w.strike = true
+		out = append(out, w)
+	}
+	struck := slices.Clone(out)
+	for _, k := range notes {
+		if !one(k) {
+			continue
+		}
+		for _, c := range covers[sort.SearchInts(covers, k.start+accMemGap+accMemSpan):] {
+			if c >= k.end {
+				break
+			}
+			if !slices.ContainsFunc(struck, func(w *accFollow) bool { return w.n.midi == k.midi && w.cover == c }) {
+				out = append(out, newAccFollow(k, c))
+			}
+		}
+	}
+	return out
+}
+
+// accLost ends a kept note held into a cover where it is not found past the
+// cover, the strike of a pitch still sounding read there too, where the cover
+// began: the earliest frame it is not accounted for. It lengthens no note.
+// cands says whether the strikes followed are the candidates or the reported.
+func accLost(follows []*accFollow, kept []*accNote, cands bool) {
+	for _, w := range follows {
+		if w.end < 0 || !w.covered(w.cover) || w.found || w.strike && w.n.cand != cands || !w.strike && cands {
+			continue
+		}
+		for _, k := range kept {
+			if k.of != nil || k.whole != nil || k.midi != w.n.midi {
+				continue
+			}
+			if w.strike && k != w.n && k.start < w.n.start-accDup && k.end >= w.n.start-accDup || !w.strike && k == w.n {
+				k.end = min(k.end, max(w.cover, k.start+1))
+			}
+		}
+	}
+}
+
+// accRinging reports whether another note of n's pitch sounds where n starts,
+// or another's glide passes through its pitch's cell there
+func accRinging(n *accNote, notes []*accNote) bool {
+	for _, o := range notes {
+		if o == n {
+			continue
+		}
+		if o.midi == n.midi && o.start < n.start-accDup && o.end > n.start-accDup {
+			return true
+		}
+		for _, v := range o.cells {
+			if len(o.cells) > 1 && v.midi == n.midi && v.start-accDup <= n.start && n.start < v.end {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // accRingOn lets a kept note sound on through a dropped note of its pitch that
 // started where it ended: the decoder cuts a note at every strike of its pitch,
 // and a strike its ring explains is no new note but the same one still sounding
@@ -1192,20 +1603,7 @@ func (f *RipFrames) accInput(n *accNote, ev accEvidence, notes []*accNote, refs 
 			in.support = math.Max(in.support, at(f.Salience, t, n.midi)/ref)
 		}
 	}
-	for _, o := range notes {
-		if o == n {
-			continue
-		}
-		if o.midi == n.midi && o.start < n.start-accDup && o.end > n.start-accDup {
-			in.ringing = true
-		}
-		// a note's glide through the pitch's cell is that note sounding there
-		for _, v := range o.cells {
-			if len(o.cells) > 1 && v.midi == n.midi && v.start-accDup <= n.start && n.start < v.end {
-				in.ringing = true
-			}
-		}
-	}
+	in.ringing = accRinging(n, notes)
 	return in
 }
 

@@ -240,7 +240,7 @@ func TestANoteTheOthersAccountForGoes(t *testing.T) {
 	for t := 700; t < 760; t++ {
 		f.Salience[t*RipPitches+69-RipMinMIDI] = 0.75
 	}
-	bass, melody, _ := f.account(x, DefaultRipParams(), accAsk{}, nil, reported)
+	bass, melody, _ := f.account(x, DefaultRipParams(), accAsk{}, [InstrClap][]ripHit{}, nil, reported)
 	if got := accPitches(slices.Concat(bass, melody)); !slices.Equal(got, []int{57, 57, 57, 64}) {
 		t.Errorf("notes kept %v, want the three A3s and the E4 and not the A4 their sound accounts for", got)
 	}
@@ -260,12 +260,12 @@ func TestAStrikeWhoseSoundIsItsOwnComesBack(t *testing.T) {
 	for t := 150; t < 350; t++ { // the pitch head's doubt of a pitch that never sounds
 		f.Salience[t*RipPitches+71-RipMinMIDI] = 0.4
 	}
-	bass, melody, _ := f.account(x, DefaultRipParams(), accAsk{}, nil, reported)
+	bass, melody, _ := f.account(x, DefaultRipParams(), accAsk{}, [InstrClap][]ripHit{}, nil, reported)
 	if got := accPitches(slices.Concat(bass, melody)); !slices.Equal(got, []int{57, 62}) {
 		t.Errorf("notes kept %v, want the A3 reported and the D4 struck in the recording, not the B4 struck on silence", got)
 	}
 	reported[0].cells = []ripVisit{{midi: 57, start: 50, end: 150}, {midi: 62, start: 150, end: 350}}
-	bass, melody, _ = f.account(x, DefaultRipParams(), accAsk{}, nil, reported)
+	bass, melody, _ = f.account(x, DefaultRipParams(), accAsk{}, [InstrClap][]ripHit{}, nil, reported)
 	if got := accPitches(slices.Concat(bass, melody)); !slices.Equal(got, []int{57}) {
 		t.Errorf("notes kept %v, want the A3 alone when its sound passes through the D4's cell", got)
 	}
@@ -279,7 +279,7 @@ func TestTwoNotesOfOnePitchAtOneStartAreOne(t *testing.T) {
 	accTone(x, 40, 50, 350, 0.3, 8)
 	reported := []ripNote{{start: 50, end: 120, midi: 40, vel: 0.6}, {start: 51, end: 300, midi: 40, vel: 0.4}}
 	f := accFrames(frames, reported, nil)
-	bass, melody, _ := f.account(x, DefaultRipParams(), accAsk{}, reported, nil)
+	bass, melody, _ := f.account(x, DefaultRipParams(), accAsk{}, [InstrClap][]ripHit{}, reported, nil)
 	if len(bass) != 1 || len(melody) != 0 || bass[0].start != 50 || bass[0].end != 300 || bass[0].vel != 0.6 {
 		t.Errorf("bass %+v and %d melody notes, want one E2 from 50 to 300 at the strike's velocity", bass, len(melody))
 	}
@@ -315,7 +315,7 @@ func TestAHeldNoteTheFitCannotSeeStaysOnTheHeadsWord(t *testing.T) {
 			f.Salience[u*RipPitches+69-RipMinMIDI] = 0.6
 		}
 	}
-	bass, melody, _ := f.account(x, DefaultRipParams(), accAsk{}, nil, reported)
+	bass, melody, _ := f.account(x, DefaultRipParams(), accAsk{}, [InstrClap][]ripHit{}, nil, reported)
 	if got := accPitches(slices.Concat(bass, melody)); !slices.Equal(got, []int{57, 69}) || melody[1].end != 400 {
 		t.Errorf("notes kept %v, want the A3 and the held A4 alone, not the short A4", got)
 	}
@@ -336,7 +336,7 @@ func TestTheMemoryTellsARingFromAStrike(t *testing.T) {
 	reported := []ripNote{{start: 50, end: 300, midi: 57}, {start: 300, end: 550, midi: 57}}
 	step := func(x []float64, extra ...ripNote) float64 {
 		notes := accNotes(slices.Concat(reported, extra), false, 0, frames)
-		accMeasure(x, notes)
+		accMeasure(x, notes, nil)
 		for _, n := range notes {
 			if n.start == 300 && n.midi == 57 {
 				return n.step
@@ -352,6 +352,79 @@ func TestTheMemoryTellsARingFromAStrike(t *testing.T) {
 	}
 	if s := step(struck); s < 0.8 {
 		t.Errorf("a pitch struck again reads a step of %.2f, want over 0.8", s)
+	}
+}
+
+// accHit lays a drum's hit into x: a noise from frame at, falling by e every
+// decay seconds
+func accHit(x []float64, at int, level, decay float64) {
+	r := rand.New(rand.NewSource(int64(at)))
+	for i := at * RipHop; i < len(x); i++ {
+		x[i] += level * math.Exp(-float64(i-at*RipHop)/RipRate/decay) * (2*r.Float64() - 1)
+	}
+}
+
+// accUnderAHit lays a snare's hit at frame 300 into x, and gives the A3 the
+// decoder cut there, the frames that hear it struck at 50 and at 300, and the hit
+func accUnderAHit(x []float64) (*RipFrames, []ripNote, [InstrClap][]ripHit) {
+	accHit(x, 300, 1, 0.04)
+	reported := []ripNote{{start: 50, end: 300, midi: 57, vel: 0.5}, {start: 300, end: 550, midi: 57, vel: 0.5}}
+	return accFrames(len(x)/RipHop, reported, nil), reported, [InstrClap][]ripHit{InstrSnare: {{frame: 300, strength: 1}}}
+}
+
+// TestARingIsFollowedThroughAHit: a soft note held through a snare's hit, which
+// the decoder cut there, is one note sounding on to the cut's end, under the
+// installed scores and under a judge that keeps every strike, and so it is
+// through a burst the struck head hears: past its sound the pitch only rings on.
+func TestARingIsFollowedThroughAHit(t *testing.T) {
+	x := make([]float64, 600*RipHop)
+	accDrone(x, 57, 50, 600, 0.004, 8)
+	f, reported, hits := accUnderAHit(x)
+	burst := *f
+	burst.Struck = make([]float64, len(f.Flux))
+	burst.Struck[300] = 0.95
+	yes := accAsk{judge: judgeSaying([judgeStages]float64{0.9, 0.9})}
+	for _, c := range []struct {
+		name string
+		f    *RipFrames
+		ask  accAsk
+		hits [InstrClap][]ripHit
+	}{{"a snare, the installed scores", f, accAsk{}, hits}, {"a snare, a judge", f, yes, hits}, {"a burst, a judge", &burst, yes, [InstrClap][]ripHit{}}} {
+		bass, melody, _ := c.f.account(x, DefaultRipParams(), c.ask, c.hits, nil, slices.Clone(reported))
+		if len(bass) != 0 || len(melody) != 1 || melody[0].start != 50 || melody[0].end != 550 {
+			t.Errorf("%s: %v, want one A3 from 50 to 550", c.name, melody)
+		}
+	}
+}
+
+// TestAStrikeUnderAHitIsStillWritten: the same pitch struck again under the
+// hit, louder past its sound than the ring before it, is a note as its judge
+// rules.
+func TestAStrikeUnderAHitIsStillWritten(t *testing.T) {
+	x := make([]float64, 600*RipHop)
+	accDrone(x, 57, 50, 600, 0.004, 8)
+	accTone(x, 57, 300, 600, 0.02, 8)
+	f, reported, hits := accUnderAHit(x)
+	ask := accAsk{judge: judgeSaying([judgeStages]float64{0.9, 0.9})}
+	if _, melody, _ := f.account(x, DefaultRipParams(), ask, hits, nil, slices.Clone(reported)); len(melody) != 2 || melody[1].start != 300 {
+		t.Errorf("%v, want the A3 struck again at 300", melody)
+	}
+}
+
+// TestANoteLostUnderAHitEndsWhereTheHitBegan: a note that stops under the
+// hit, which the decoder held through the hit's sound, ends where the hit began;
+// one found sounding past the hit keeps the end the decoder gave it.
+func TestANoteLostUnderAHitEndsWhereTheHitBegan(t *testing.T) {
+	ask := accAsk{judge: judgeSaying([judgeStages]float64{0.9, 0.9})}
+	for _, c := range []struct{ sounds, want int }{{300, 300}, {600, 400}} {
+		x := make([]float64, 600*RipHop)
+		accDrone(x, 57, 50, c.sounds, 0.004, 8)
+		_, _, hits := accUnderAHit(x)
+		reported := []ripNote{{start: 50, end: 400, midi: 57, vel: 0.5}}
+		f := accFrames(600, reported, nil)
+		if _, melody, _ := f.account(x, DefaultRipParams(), ask, hits, nil, reported); len(melody) != 1 || melody[0].end != c.want {
+			t.Errorf("a note sounding to %d: %v, want it to end at %d", c.sounds, melody, c.want)
+		}
 	}
 }
 
@@ -385,12 +458,12 @@ func accScoop(frames, from, end int) (x []float64, f *RipFrames, followed ripNot
 func TestAFollowedSoundIsJudgedWhereItWasStruck(t *testing.T) {
 	const frames, from, end = 400, 50, 140
 	scoop, f, followed := accScoop(frames, from, end)
-	if _, melody, _ := f.account(scoop, DefaultRipParams(), accAsk{}, nil, []ripNote{followed}); len(melody) != 1 || melody[0].midi != 67 || melody[0].end != end || len(melody[0].cells) != 3 {
+	if _, melody, _ := f.account(scoop, DefaultRipParams(), accAsk{}, [InstrClap][]ripHit{}, nil, []ripNote{followed}); len(melody) != 1 || melody[0].midi != 67 || melody[0].end != end || len(melody[0].cells) != 3 {
 		t.Errorf("a scoop from F4 kept as %v, want the one note of G4 to its end with its cells", melody)
 	}
 	held := make([]float64, frames*RipHop)
 	accTone(held, 67, from+35, end, 0.3, 8)
-	if bass, melody, _ := f.account(held, DefaultRipParams(), accAsk{}, nil, []ripNote{followed}); len(bass)+len(melody) != 0 {
+	if bass, melody, _ := f.account(held, DefaultRipParams(), accAsk{}, [InstrClap][]ripHit{}, nil, []ripNote{followed}); len(bass)+len(melody) != 0 {
 		t.Errorf("a followed sound whose first cell the recording never plays kept as %v", melody)
 	}
 }
@@ -406,11 +479,11 @@ func TestAFollowedSoundAccountsForTheCellsItMovedOnTo(t *testing.T) {
 		f.Salience[t*RipPitches+over.midi-RipMinMIDI] = 0.9
 	}
 	f.Strike[over.start*RipPitches+over.midi-RipMinMIDI] = 0.95
-	if _, melody, _ := f.account(scoop, DefaultRipParams(), accAsk{}, nil, []ripNote{followed, over}); len(melody) != 1 || melody[0].midi != 67 {
+	if _, melody, _ := f.account(scoop, DefaultRipParams(), accAsk{}, [InstrClap][]ripHit{}, nil, []ripNote{followed, over}); len(melody) != 1 || melody[0].midi != 67 {
 		t.Errorf("a ghost an octave over a scoop's landing kept: %v", accPitches(melody))
 	}
 	accTone(scoop, over.midi, over.start, over.end, 0.3, 8)
-	if _, melody, _ := f.account(scoop, DefaultRipParams(), accAsk{}, nil, []ripNote{followed, over}); len(melody) != 2 {
+	if _, melody, _ := f.account(scoop, DefaultRipParams(), accAsk{}, [InstrClap][]ripHit{}, nil, []ripNote{followed, over}); len(melody) != 2 {
 		t.Errorf("a note played an octave over a scoop's landing read as %v", accPitches(melody))
 	}
 }
@@ -441,7 +514,7 @@ func TestAJudgeRulesEveryStrike(t *testing.T) {
 		}
 	}
 	yes := accAsk{judge: judgeSaying([judgeStages]float64{0.9, 0.9})}
-	bass, melody, _ := f.account(x, DefaultRipParams(), yes, nil, slices.Clone(reported))
+	bass, melody, _ := f.account(x, DefaultRipParams(), yes, [InstrClap][]ripHit{}, nil, slices.Clone(reported))
 	if got := accPitches(slices.Concat(bass, melody)); !slices.Equal(got, []int{40, 57, 57, 62, 69, 69}) {
 		t.Fatalf("a judge that says yes kept %v, want the three reported and the three strikes dropped", got)
 	}
@@ -449,7 +522,7 @@ func TestAJudgeRulesEveryStrike(t *testing.T) {
 		t.Errorf("the A3 ends at %d, want 300, where the strike that came back on it starts", melody[0].end)
 	}
 	no := accAsk{judge: judgeSaying([judgeStages]float64{0.1, 0.1})}
-	bass, melody, _ = f.account(x, DefaultRipParams(), no, nil, slices.Clone(reported))
+	bass, melody, _ = f.account(x, DefaultRipParams(), no, [InstrClap][]ripHit{}, nil, slices.Clone(reported))
 	if len(bass) != 0 || len(melody) != 1 || melody[0].midi != 69 || melody[0].end != 400 {
 		t.Errorf("a judge that says no kept %v and %v, want the held A4 alone", bass, melody)
 	}
@@ -472,7 +545,7 @@ func TestAStrikeAJudgeBringsBackRunsToItsRelease(t *testing.T) {
 	}
 	f.Release[250*RipPitches+62-RipMinMIDI] = 0.9
 	yes := accAsk{judge: judgeSaying([judgeStages]float64{0.9, 0.9}), strikes: true}
-	_, melody, strikes := f.account(x, DefaultRipParams(), yes, nil, reported)
+	_, melody, strikes := f.account(x, DefaultRipParams(), yes, [InstrClap][]ripHit{}, nil, reported)
 	if len(melody) != 2 || melody[1].midi != 62 || melody[1].start != 150 || melody[1].end != 250 {
 		t.Errorf("notes %v, want the A3 and the D4 from its strike at 150 to its release at 250", melody)
 	}
@@ -496,7 +569,7 @@ func TestTheStrikesAFollowedSoundTookInAreNoCandidates(t *testing.T) {
 		f.Salience[u*RipPitches+72-RipMinMIDI] = 0.9
 	}
 	yes := accAsk{judge: judgeSaying([judgeStages]float64{0.9, 0.9})}
-	_, melody, _ := f.account(scoop, DefaultRipParams(), yes, nil, []ripNote{followed})
+	_, melody, _ := f.account(scoop, DefaultRipParams(), yes, [InstrClap][]ripHit{}, nil, []ripNote{followed})
 	if len(melody) != 2 || melody[0].midi != 67 || len(melody[0].cells) != 3 || melody[1].midi != 72 {
 		t.Errorf("a scoop with strikes in its cells kept as %v, want its one note of G4 and the C5 struck beside it", melody)
 	}
@@ -526,13 +599,13 @@ func accStruck() (x []float64, f *RipFrames, reported []ripNote) {
 func TestTheStrikesReadChangesNoNote(t *testing.T) {
 	x, f, reported := accStruck()
 	for name, judge := range map[string]*RipJudge{"the installed scores": nil, "a judge": judgeSaying([judgeStages]float64{0.9, 0.9})} {
-		bass, melody, none := f.account(x, DefaultRipParams(), accAsk{judge: judge}, nil, slices.Clone(reported))
-		readBass, readMelody, strikes := f.account(x, DefaultRipParams(), accAsk{judge: judge, strikes: true, rows: true}, nil, slices.Clone(reported))
+		bass, melody, none := f.account(x, DefaultRipParams(), accAsk{judge: judge}, [InstrClap][]ripHit{}, nil, slices.Clone(reported))
+		readBass, readMelody, strikes := f.account(x, DefaultRipParams(), accAsk{judge: judge, strikes: true, rows: true}, [InstrClap][]ripHit{}, nil, slices.Clone(reported))
 		if !reflect.DeepEqual(bass, readBass) || !reflect.DeepEqual(melody, readMelody) || none != nil || len(strikes) != 5 {
 			t.Errorf("under %s the read gives %d strikes and the notes %v, unread %v", name, len(strikes), accPitches(readMelody), accPitches(melody))
 		}
 	}
-	_, _, strikes := f.account(x, DefaultRipParams(), accAsk{strikes: true}, nil, slices.Clone(reported))
+	_, _, strikes := f.account(x, DefaultRipParams(), accAsk{strikes: true}, [InstrClap][]ripHit{}, nil, slices.Clone(reported))
 	var got []string
 	for _, st := range strikes {
 		got = append(got, fmt.Sprint(st.Frame, st.MIDI, st.Reported, st.Kept, st.Odds >= accCandBar, st.Odds == 0, st.Row == nil))
@@ -563,7 +636,7 @@ func TestEveryNoteTheInstalledScoresKeepIsAStrikeRead(t *testing.T) {
 	f.Strike[150*RipPitches+62-RipMinMIDI] = 0.45
 	p := DefaultRipParams()
 	p.Strike = 0.4
-	bass, melody, strikes := f.account(x, p, accAsk{strikes: true, rows: true}, nil, slices.Clone(reported))
+	bass, melody, strikes := f.account(x, p, accAsk{strikes: true, rows: true}, [InstrClap][]ripHit{}, nil, slices.Clone(reported))
 	notes := slices.Concat(bass, melody)
 	if got := accPitches(notes); !slices.Equal(got, []int{57, 62}) {
 		t.Fatalf("notes kept %v, want the A3 and the D4", got)
@@ -584,12 +657,12 @@ func TestEveryNoteTheInstalledScoresKeepIsAStrikeRead(t *testing.T) {
 func TestAStrikesRowIsTheRowItsJudgeRead(t *testing.T) {
 	x, f, reported := accStruck()
 	ask := accAsk{strikes: true, rows: true}
-	_, _, written := f.account(x, DefaultRipParams(), ask, nil, slices.Clone(reported))
+	_, _, written := f.account(x, DefaultRipParams(), ask, [InstrClap][]ripHit{}, nil, slices.Clone(reported))
 	ask.judge = judgeSaying([judgeStages]float64{0.9, 0.5})
 	n := &ask.judge.stages[judgeDropped] // by the strike's term: over a logit of 1.3
 	n.w, n.b = [3][]float32{make([]float32, RipRowSize), {1}, {1}}, [3][]float32{{-1}, {0}, {-0.3}}
 	n.w[0][4] = 1
-	_, _, read := f.account(x, DefaultRipParams(), ask, nil, slices.Clone(reported))
+	_, _, read := f.account(x, DefaultRipParams(), ask, [InstrClap][]ripHit{}, nil, slices.Clone(reported))
 	if len(read) != len(written) || len(read) != 5 {
 		t.Fatalf("%d strikes read under the judge, %d with none, want 5", len(read), len(written))
 	}

@@ -571,8 +571,12 @@ hears the recording into frames (`RipFrames`): per frame the onset strengths,
 each pitch's salience and the chroma, and what else the models' heads say. The
 decoders read the frames alone into the grid, the hits and the notes; where the
 front end hears strikes, the accounting holds the notes to the recording under
-the installed scores or a judge (`Ripper.Judge`), and where the notes model says
-what plays each pitch, each note is told its voice. A stream (`RipStream`) does
+the installed scores or a judge (`Ripper.Judge`): a drum's hit or a burst of no
+pitch covers the notes sounding under it, a strike of a pitch still sounding
+there is read past the cover and is no note where it holds its ring's sound or
+less, and a note held into a cover and not found past it ends where the cover
+began. Where the notes model says what plays each pitch, each note is told its
+voice. A stream (`RipStream`) does
 the same as the recording plays. A caller compresses a rip into patterns and a
 song, fits voices to its transcript through the engine's renders and hears a
 render against the recording (`Fidelity`). The whole is drawn, with the searches

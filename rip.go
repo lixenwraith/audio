@@ -869,7 +869,7 @@ func (rp Ripper) events(f *RipFrames, x []float64, p RipParams, tr *ripTrace) ri
 	if f.Velocity != nil {
 		dynamics(x, f.Hop, ev.melody, ev.bass)
 	}
-	ev.bass, ev.melody, ev.strikes = f.account(x, p, accAsk{judge: rp.Judge, strikes: rp.Strikes, rows: rp.Rows}, ev.bass, ev.melody)
+	ev.bass, ev.melody, ev.strikes = f.account(x, p, accAsk{judge: rp.Judge, strikes: rp.Strikes, rows: rp.Rows}, ev.hits, ev.bass, ev.melody)
 	if tr != nil {
 		tr.between(StageAccounting, before, slices.Concat(ev.bass, ev.melody))
 	}

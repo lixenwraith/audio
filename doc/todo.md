@@ -122,8 +122,9 @@ learned from frames the partial shares; a difference tone under distortion has a
 fundamental of its own, which no additive fit can rule out; and the decoder's
 partial rule is judged again by the fit, so it may go once a run without it
 holds the graded sets (`ownPitch` stays: notes under E3 need it). The memory
-through a louder note reads a note's start; it does not yet follow a note past
-its end: a kept note can end while the pitch head still hears the pitch, but
+through a louder note reads a note's start, and through a hit's sound the note
+past it; it does not yet follow a note past its end: a kept note can end while
+the pitch head still hears the pitch, but
 under the pedal the right ones end at or after the score's (the hold is the
 pedal's ring), and where lines are held the sound after an end decays as the
 piano's does, so nothing yet tells a sustained line cut by the release head from

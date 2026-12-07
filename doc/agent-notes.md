@@ -818,6 +818,12 @@ that a document now states, and link the document instead.
 - `odds` stays as written beside `terms`, which scales the same inputs for a
   row: `s.rise*in.rise/10` is not `s.rise*(in.rise/10)` to the last bit, and
   the installed verdicts are held byte for byte.
+- **A Hann window's bins of a white noise are correlated**, 2/3 a bin apart and 1/6
+  two (its square's spectrum), as its lobe is, so a sinusoid fitted by least
+  squares takes most of a noise's power and the residual little: under a hit,
+  a reading of noise alone read three times the noise its residual gave as if
+  the bins were apart. `accMemory.noise` reads the residual through the
+  correlation (`accNoiseLag`), and a noise alone then reads its own estimate.
 - A candidate ends at the next strike peak of its pitch over its bar, a half for
   a judge's, which the strike head's own ripple a few frames on can be: a strike
   a judge brings back is then a note of the five-frame floor. The rows a judge
