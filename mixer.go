@@ -88,6 +88,9 @@ type Mixer struct {
 
 	period time.Duration // one mixer pass, set at construction
 
+	// pending is the start's sounds rendered behind it, taken in on the next pass
+	pending atomic.Pointer[startSounds]
+
 	// --- mix-goroutine confined ---
 	output    io.Writer
 	outBroken bool
@@ -95,6 +98,11 @@ type Mixer struct {
 	kit       *kit
 	sequencer *Sequencer
 	active    []activeSound
+
+	// awaiting holds the music a start asks for (musicWanted) until its sounds
+	// are in, so it fades in on its drums rather than without them
+	awaiting    bool
+	musicWanted bool
 
 	sfxVar   []uint32 // variant rotation counters, indexed by SoundID
 	lastPlay []time.Time
@@ -305,6 +313,9 @@ func (m *Mixer) loop() {
 			if m.stopped.Load() {
 				return
 			}
+			if p := m.pending.Swap(nil); p != nil {
+				m.install(p)
+			}
 			m.drainCmds()
 			m.renderTick()
 		}
@@ -347,15 +358,17 @@ func (m *Mixer) apply(c audioCmd) {
 	case cmdNote:
 		m.sequencer.TriggerNote(c.i1, c.f1, c.i2, c.instr)
 	case cmdMusicStart:
-		if !m.sequencer.IsRunning() {
-			m.bed.restart()
+		if m.awaiting {
+			m.musicWanted = true
+		} else {
+			m.startMusic()
 		}
-		m.sequencer.Start()
-		m.musicRunning.Store(true)
 	case cmdMusicStop:
+		m.musicWanted = false
 		m.sequencer.Stop()
 		m.musicRunning.Store(false)
 	case cmdMusicReset:
+		m.musicWanted = false
 		m.sequencer.Reset()
 		m.musicRunning.Store(false)
 	case cmdSwapOutput:
@@ -383,6 +396,27 @@ func (m *Mixer) apply(c audioCmd) {
 		m.kit.bind(c.drums)
 	case cmdBinaural:
 		m.bed.set(c.bed)
+	}
+}
+
+func (m *Mixer) startMusic() {
+	if !m.sequencer.IsRunning() {
+		m.bed.restart()
+	}
+	m.sequencer.Start()
+	m.musicRunning.Store(true)
+}
+
+// install takes in the sounds rendered behind the start, and the music asked
+// for meanwhile starts on them
+func (m *Mixer) install(p *startSounds) {
+	p.into(m.cache, m.kit)
+	m.awaiting = false
+	if m.musicWanted {
+		m.startMusic()
+	}
+	if p.in != nil {
+		p.in()
 	}
 }
 

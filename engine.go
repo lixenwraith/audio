@@ -102,6 +102,12 @@ type AudioEngine struct {
 	// unnoticed.
 	rejected [RejectCount]atomic.Uint64
 
+	// rendering is the start's render behind Start, nil for one Start ran itself;
+	// ready is closed once the start's sounds play (Ready)
+	rendering atomic.Pointer[Rendering]
+	ready     chan struct{}
+	readyOnce sync.Once
+
 	stopChan chan struct{}
 	stopOnce sync.Once
 	mu       sync.RWMutex // config
@@ -127,6 +133,7 @@ func NewAudioEngine(cfg ...*AudioConfig) (*AudioEngine, error) {
 		buffer:     buffer,
 		cache:      newSoundCache(),
 		stderrTail: &tailBuffer{},
+		ready:      make(chan struct{}),
 		stopChan:   make(chan struct{}),
 	}
 	ae.sfxMuted.Store(!config.Enabled)
@@ -142,18 +149,16 @@ func (ae *AudioEngine) Start() error {
 		return fmt.Errorf("audio engine already running")
 	}
 
-	// Registration then render, both before the mixer goroutine exists.
-	// A bad user spec degrades to the base bank rather than to silence.
+	// Registration, then the render, before the mixer goroutine exists or, behind
+	// Start, beside it. A bad user spec degrades to the base bank, not to silence.
 	for _, d := range ae.config.BaseSounds {
 		if _, err := RegisterSound(d); err != nil {
-			ae.running.Store(false)
-			return fmt.Errorf("base sounds: %w", err)
+			return ae.failStart(fmt.Errorf("base sounds: %w", err))
 		}
 	}
 	for _, d := range ae.config.BaseVoices {
 		if _, err := RegisterVoice(d); err != nil {
-			ae.running.Store(false)
-			return fmt.Errorf("base voices: %w", err)
+			return ae.failStart(fmt.Errorf("base voices: %w", err))
 		}
 	}
 	if ae.config.SoundFS != nil {
@@ -174,13 +179,11 @@ func (ae *AudioEngine) Start() error {
 	}
 	freezeSounds()
 
-	kit := buildKit(ae.cache, ae.config.SoundShapes, ae.drumNames())
 	ae.resolveLevels()
 	registerMelodyGen()
 	for _, p := range ae.config.BasePatterns {
 		if RegisterPattern(p) == PatternSilence {
-			ae.running.Store(false)
-			return fmt.Errorf("base patterns: %w", ValidatePattern(p))
+			return ae.failStart(fmt.Errorf("base patterns: %w", ValidatePattern(p)))
 		}
 	}
 	if len(ae.config.PatternTOML) > 0 {
@@ -192,12 +195,22 @@ func (ae *AudioEngine) Start() error {
 	}
 	arr := buildArrangement()
 
+	var kit *kit
+	var sounds *startSounds
+	behind := ae.config.RenderBehind
+	if behind {
+		sounds = planStart(ae.config.SoundShapes, ae.drumNames())
+		kit = sounds.empty(ae.cache)
+		ae.rendering.Store(sounds.r.behind(ae.config.Renders))
+	} else {
+		kit = buildKit(ae.cache, ae.config.SoundShapes, ae.drumNames(), ae.config.Renders)
+	}
+
 	cands := []*BackendConfig{{Type: BackendSink, Name: BackendNameHost}}
 	if ae.config.Sink == nil {
 		var err error
 		if cands, err = DetectBackends(ae.config.ForceBackend); err != nil {
-			ae.silentMode.Store(true)
-			return err
+			return ae.goSilent(err)
 		}
 	}
 
@@ -206,12 +219,12 @@ func (ae *AudioEngine) Start() error {
 	w, err := ae.nextBackendLocked()
 	ae.beMu.Unlock()
 	if err != nil {
-		ae.silentMode.Store(true)
-		return err
+		return ae.goSilent(err)
 	}
 
 	ae.mixer = NewMixer(w, ae.cache, kit, ae.buffer)
 	ae.mixer.sequencer.arr = arr // before the mix goroutine exists
+	ae.mixer.awaiting = behind
 	ae.mixer.SetMusicMuted(ae.musicMuted.Load())
 	ae.mixer.SetPaused(ae.paused.Load())
 	for _, c := range ae.preStart {
@@ -222,7 +235,60 @@ func (ae *AudioEngine) Start() error {
 
 	ae.wg.Add(1)
 	go ae.supervise()
+	if behind {
+		ae.wg.Add(1)
+		go ae.handOver(ae.rendering.Load(), sounds)
+	} else {
+		ae.readyOnce.Do(func() { close(ae.ready) })
+	}
 	return nil
+}
+
+// failStart ends a Start that registered what it cannot run
+func (ae *AudioEngine) failStart(err error) error {
+	ae.running.Store(false)
+	ae.readyOnce.Do(func() { close(ae.ready) })
+	return err
+}
+
+// goSilent latches silent mode: no mixer takes a sound in, so none renders on
+func (ae *AudioEngine) goSilent(err error) error {
+	ae.silentMode.Store(true)
+	if g := ae.rendering.Load(); g != nil {
+		g.halt()
+	}
+	ae.readyOnce.Do(func() { close(ae.ready) })
+	return err
+}
+
+// handOver gives the mixer the sounds rendered behind Start, for its next pass
+func (ae *AudioEngine) handOver(g *Rendering, sounds *startSounds) {
+	defer ae.wg.Done()
+	<-g.fin
+	if g.halted() {
+		return
+	}
+	sounds.in = func() { ae.readyOnce.Do(func() { close(ae.ready) }) }
+	ae.mixer.pending.Store(sounds)
+}
+
+// Ready is closed once the start's sounds play: as a Start that renders them
+// returns, or once the mixer has taken in those rendered behind one. A failed,
+// silent or stopped engine closes it too.
+func (ae *AudioEngine) Ready() <-chan struct{} { return ae.ready }
+
+// Rendered is the share of the start's sounds rendered, from 0 to 1: the whole
+// once a Start that rendered them itself returns
+func (ae *AudioEngine) Rendered() float64 {
+	if g := ae.rendering.Load(); g != nil {
+		return g.Rendered()
+	}
+	select {
+	case <-ae.ready:
+		return 1
+	default:
+		return 0
+	}
 }
 
 // nextBackendLocked advances through remaining candidates until one survives
@@ -366,6 +432,10 @@ func (ae *AudioEngine) Stop() {
 		return
 	}
 	ae.stopOnce.Do(func() { close(ae.stopChan) })
+	g := ae.rendering.Load()
+	if g != nil {
+		g.halt()
+	}
 
 	if ae.mixer != nil {
 		ae.mixer.Stop()
@@ -394,6 +464,10 @@ func (ae *AudioEngine) Stop() {
 		ae.mixer.Wait(mixerStopPeriods * ae.buffer)
 	}
 	ae.wg.Wait()
+	if g != nil {
+		<-g.fin
+	}
+	ae.readyOnce.Do(func() { close(ae.ready) })
 }
 
 // Stopped reports whether the mix goroutine has returned. False after Stop

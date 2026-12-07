@@ -71,19 +71,67 @@ var drumSoundNames = [InstrumentCount]string{
 
 // buildKit renders the frozen registry into c and the drums' velocity layers into
 // the kit, each drum the sound names gives it, all as one batch of takes
-func buildKit(c *soundCache, shapes map[string]SoundShape, names [DrumCount]string) *kit {
-	var r renders
-	c.preloadAll(&r, shapes)
-	k := &kit{voices: voiceTable()}
-	for i := range DrumCount {
-		id := SoundIDByName(names[i])
-		k.ids[i] = id
-		if d := SoundDefByName(names[i]); d != nil {
-			k.takes[i] = r.takes(d, shapes[d.Name], c.variants(id))
+func buildKit(c *soundCache, shapes map[string]SoundShape, names [DrumCount]string, keep *Renders) *kit {
+	p := planStart(shapes, names)
+	p.r.run(keep)
+	k := p.empty(c)
+	p.into(c, k)
+	return k
+}
+
+// startSounds is what a start renders: every sound's set at full velocity, the
+// cache's, and each drum's velocity layers, its full one that set
+type startSounds struct {
+	store [][]floatBuffer
+	ids   [DrumCount]SoundID
+	takes [DrumCount]drumTakes
+	r     renders
+	in    func() // called once a mixer has taken them in
+}
+
+// planStart plans the frozen registry's sounds and the drums names binds
+func planStart(shapes map[string]SoundShape, names [DrumCount]string) *startSounds {
+	return planSounds(registeredSounds(), SoundIDByName, shapes, names)
+}
+
+// planSounds plans defs, by SoundID, and the drums names binds, found by byName
+func planSounds(defs []*SoundDef, byName func(string) SoundID, shapes map[string]SoundShape, names [DrumCount]string) *startSounds {
+	p := &startSounds{store: make([][]floatBuffer, len(defs))}
+	for id := 1; id < len(defs); id++ {
+		p.store[id] = p.r.set(defs[id], shapes[defs[id].Name], 1)
+	}
+	for i, name := range names {
+		if id := byName(name); id != SoundNone && int(id) < len(defs) {
+			p.ids[i] = id
+			p.takes[i] = p.r.takes(defs[id], shapes[name], p.store[id])
 		}
 	}
-	r.run()
+	return p
+}
+
+// empty sizes c to the start's sounds and returns the kit its drums bind, neither
+// holding a take yet
+func (p *startSounds) empty(c *soundCache) *kit {
+	c.store = make([][]floatBuffer, len(p.store))
+	k := &kit{voices: voiceTable()}
+	copy(k.ids[:], p.ids[:])
 	return k
+}
+
+// into puts the rendered sounds where nothing newer stands: a set no reload
+// replaced, a drum still bound to its sound with no takes. It runs on the
+// goroutine that owns c and k.
+func (p *startSounds) into(c *soundCache, k *kit) {
+	for id, set := range p.store {
+		if id < len(c.store) && c.store[id] == nil {
+			c.store[id] = set
+		}
+	}
+	for i, id := range p.ids {
+		if k.ids[i] == id && len(k.takes[i].layers) == 0 {
+			k.takes[i] = p.takes[i]
+		}
+	}
 }
 
 // offlineDrum is a drum's takes kept from one offline render for the next, good

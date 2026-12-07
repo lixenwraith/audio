@@ -9,6 +9,7 @@ import (
 	"math/cmplx"
 	"os"
 	"path/filepath"
+	"reflect"
 	"runtime/debug"
 	"slices"
 	"strings"
@@ -506,17 +507,12 @@ func FuzzLoadPatternsTOML(f *testing.F) {
 const testStopWait = 10 * time.Second
 
 // startNullEngine brings up an engine on the discard backend with testBank
-// registered.
-func startNullEngine(t *testing.T) *AudioEngine {
+// registered, its config as set sets it
+func startNullEngine(t *testing.T, set ...func(*AudioConfig)) *AudioEngine {
 	t.Helper()
 	t.Cleanup(ResetRegistries)
 	ResetRegistries()
-	cfg := DefaultAudioConfig()
-	cfg.Enabled = true
-	cfg.BaseSounds = testBank()
-	cfg.BasePatterns = testPatterns()
-	cfg.ForceBackend = BackendNameNull
-	ae, err := NewAudioEngine(cfg)
+	ae, err := NewAudioEngine(nullConfig(set...))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -525,6 +521,130 @@ func startNullEngine(t *testing.T) *AudioEngine {
 	}
 	t.Cleanup(ae.Stop)
 	return ae
+}
+
+func nullConfig(set ...func(*AudioConfig)) *AudioConfig {
+	cfg := DefaultAudioConfig()
+	cfg.Enabled = true
+	cfg.BaseSounds = testBank()
+	cfg.BasePatterns = testPatterns()
+	cfg.ForceBackend = BackendNameNull
+	for _, f := range set {
+		f(cfg)
+	}
+	return cfg
+}
+
+// The sounds rendered behind Start are, sample for sample, those Start renders
+// itself, in the cache and in the kit
+func TestSoundsRenderedBehindStartAreThoseStartRenders(t *testing.T) {
+	played := func(behind bool) ([][]floatBuffer, [InstrumentCount]drumTakes) {
+		ae := startNullEngine(t, func(c *AudioConfig) { c.RenderBehind = behind })
+		<-ae.Ready()
+		ae.Stop()
+		if !ae.mixer.Wait(testStopWait) {
+			t.Fatal("mix goroutine still running; cache inspection would race")
+		}
+		return ae.mixer.cache.store, ae.mixer.kit.takes
+	}
+	store, takes := played(false)
+	behindStore, behindTakes := played(true)
+	if len(store) < 2 || !reflect.DeepEqual(store, behindStore) {
+		t.Error("the sets rendered behind Start differ from those Start renders")
+	}
+	if len(takes[InstrKick].layers) == 0 || !reflect.DeepEqual(takes, behindTakes) {
+		t.Error("the drums' takes rendered behind Start differ from those Start renders")
+	}
+}
+
+// A take renders once a keep: Prepare renders a config's sounds, an engine on
+// the keep renders only the one registered by other means, and the next none
+func TestAKeptTakeRendersOnce(t *testing.T) {
+	var keep Renders
+	kept := func() int {
+		keep.mu.Lock()
+		defer keep.mu.Unlock()
+		return len(keep.takes)
+	}
+	onKeep := func(c *AudioConfig) {
+		c.Renders, c.RenderBehind = &keep, true
+		c.BaseSounds[0].Velocities = []float64{0.5, 1} // the kick's layers are Prepare's too
+	}
+	<-keep.Prepare(nullConfig(onKeep)).Done()
+	prepared := kept()
+	start := func() [][]floatBuffer {
+		t.Cleanup(ResetRegistries)
+		ResetRegistries()
+		if _, err := RegisterSound(&SoundDef{Name: "own", Duration: 0.05,
+			Layer: []Layer{{Source: Source{Kind: "osc", Wave: "sine", Freq: 330}}}}); err != nil {
+			t.Fatal(err)
+		}
+		ae, err := NewAudioEngine(nullConfig(onKeep))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := ae.Start(); err != nil {
+			t.Fatalf("start: %v", err)
+		}
+		<-ae.Ready()
+		ae.Stop()
+		if !ae.mixer.Wait(testStopWait) {
+			t.Fatal("mix goroutine still running; cache inspection would race")
+		}
+		return ae.mixer.cache.store
+	}
+	first := start()
+	if n := kept(); n != prepared+SoundVariants {
+		t.Errorf("the first engine kept %d takes beside Prepare's %d, want its own sound's %d",
+			n-prepared, prepared, SoundVariants)
+	}
+	next := start()
+	for id, set := range first {
+		for v := range set {
+			if &set[v][0] != &next[id][v][0] {
+				t.Fatalf("the next engine rendered %s's take %d again", SoundName(SoundID(id)), v)
+			}
+		}
+	}
+}
+
+// Music asked for before the start's sounds are in starts with them, so it
+// fades in on its drums rather than without them
+func TestMusicAskedForBeforeTheSoundsStartsWithThem(t *testing.T) {
+	m := NewMixer(io.Discard, newSoundCache(), &kit{}, AudioBufferDuration)
+	m.awaiting = true
+	m.apply(audioCmd{op: cmdMusicStart})
+	if m.sequencer.IsRunning() {
+		t.Fatal("music started before the sounds were in")
+	}
+	m.install(&startSounds{})
+	if !m.sequencer.IsRunning() {
+		t.Error("music asked for did not start with the sounds")
+	}
+}
+
+// A sound reloaded while the start's render runs keeps its reload, in the
+// cache and in the kit, when the render is taken in
+func TestASoundReloadedDuringTheRenderKeepsItsReload(t *testing.T) {
+	c := &soundCache{store: make([][]floatBuffer, 2)}
+	k := &kit{}
+	k.ids[InstrKick] = 1
+	m := NewMixer(io.Discard, c, k, AudioBufferDuration)
+	m.awaiting = true
+	reload := []floatBuffer{{1}}
+	m.apply(audioCmd{op: cmdReloadSound, sound: 1, bufs: reload,
+		takes: drumTakes{vel: []float64{1}, layers: [][]floatBuffer{reload}}})
+	rendered := []floatBuffer{{2}}
+	start := &startSounds{store: [][]floatBuffer{nil, rendered}}
+	start.ids[InstrKick] = 1
+	start.takes[InstrKick] = drumTakes{vel: []float64{1}, layers: [][]floatBuffer{rendered}}
+	m.install(start)
+	if c.store[1][0][0] != 1 {
+		t.Error("the render took the reloaded set's place")
+	}
+	if k.takes[InstrKick].layers[0][0][0] != 1 {
+		t.Error("the render took the reloaded drum's place")
+	}
 }
 
 func TestDefineSoundReplacesInPlace(t *testing.T) {

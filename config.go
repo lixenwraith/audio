@@ -38,6 +38,12 @@ type AudioConfig struct {
 	PatternTOML []byte // raw music.toml
 	// Buffer is the mixer period; zero is AudioBufferDuration.
 	Buffer time.Duration
+	// Renders is the keep Start takes the sounds' takes from and leaves them in,
+	// so a process's later engine starts on an earlier one's; nil renders each.
+	Renders *Renders
+	// RenderBehind returns Start before the sounds render: they play once in
+	// (Ready), a sound played sooner is silent and music started sooner waits.
+	RenderBehind bool
 }
 
 // bufferFrames is how many frames one mixer period of d renders.
