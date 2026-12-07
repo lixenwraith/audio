@@ -1306,7 +1306,9 @@ of its highest share, sure or not, and each player heard a line, as many as ther
 are; a note told nothing goes to the line of the told note that starts nearest
 it. A bass's line is the bass, empty where none is heard; every other is a line
 over it (`Rip.Lines`, named by its family), the one the lead rule names first, the
-melody, and the rest by how long each is heard. So a guitar's chords and its low
+melody (by default the singer's, else the one of the most notes, as two stray
+notes of a misnamed family are busy and no melody), and the rest by how long each
+is heard. So a guitar's chords and its low
 strings are one line, and a singer beside it another. A line's voice
 (`RipLine.Voice`, `Rip.BassVoice`) is then its own notes' mean voice by length, on
 the wave of the highest mean share. A live rip's lines are its reads' by name, a

@@ -554,7 +554,8 @@ func TestATieInThePartingGoesToTheEarlierOtherLine(t *testing.T) {
 // TestALineHoldsOnePlayer: where the front end says who plays, each player is a
 // line: a guitar's chord and its low strings one, a singer's notes another, the
 // melody unless the word names the lower, a piano's note a third, a bass's the
-// bass line, and a note told nothing on the line of the told note nearest it
+// bass line, a note told nothing on the line of the told note nearest it; with no
+// singer the melody is the line of the most notes, not two stray short ones
 func TestALineHoldsOnePlayer(t *testing.T) {
 	said := func(shares map[string]float64) []float64 {
 		s := make([]float64, RipVoiceSize)
@@ -577,6 +578,16 @@ func TestALineHoldsOnePlayer(t *testing.T) {
 	}
 	melody = append(melody, note(410, 430, 71, said(map[string]float64{"piano": 0.7, "voice": 0.3})), note(452, 470, 70, nil))
 	bass = append(bass, note(450, 490, 26, bassist))
+	unsung := slices.DeleteFunc(slices.Clone(melody), func(n ripNote) bool { return slices.Contains([]int{64, 66, 67}, n.midi) })
+	unsung = append(unsung, note(150, 152, 76, said(map[string]float64{"piano": 0.9})), note(250, 252, 77, said(map[string]float64{"piano": 0.9})))
+	for _, c := range []struct {
+		lead LeadRule
+		top  string
+	}{{LeadSung, "guitar"}, {LeadBusy, "piano"}} {
+		if _, _, lines := players(slices.Clone(bass), slices.Clone(unsung), RipFrameSec, c.lead); len(lines) == 0 || lines[0] != c.top {
+			t.Errorf("no singer, lead %s: lines %v, want the %s's first", c.lead, lines, c.top)
+		}
+	}
 	for _, c := range []struct {
 		lead  LeadRule
 		lines []string

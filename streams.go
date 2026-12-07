@@ -6,15 +6,15 @@ import (
 	"slices"
 )
 
-// LeadRule names which of two lines a rip calls the melody: by default the
-// singer's where the front end hears one, else the busier, the most notes for its
-// sounding time, since the ear follows the line that moves over held notes; or the
-// busier, higher, lower, louder, softer, longer or shorter in its notes, when the
-// listener knows the piece.
+// LeadRule names which line a rip calls the melody: by default the singer's where
+// the front end hears one, else of its players' the one of the most notes, and of a
+// register's two lines the busier, the most notes for its sounding time, since the
+// ear follows the line that moves over held notes; or the busier, higher, lower,
+// louder, softer, longer or shorter in its notes, when the listener knows the piece.
 type LeadRule int
 
 const (
-	LeadSung LeadRule = iota // the line a singer plays, else the busier
+	LeadSung LeadRule = iota // the line a singer plays, else the one of the most notes, a register's the busier
 	LeadBusy                 // the line with more notes a second of its sounding, the one that moves
 	LeadHigh                 // the line whose notes sit higher on average
 	LeadLow
@@ -252,7 +252,9 @@ func players(bass, melody []ripNote, hop float64, lead LeadRule) (b, m []ripNote
 					played = append(played, n)
 				}
 			}
-			score[k] = leadScore(played, hop, lead)
+			if score[k] = leadScore(played, hop, lead); lead == LeadSung { // a stray line's few notes are no melody
+				score[k] = float64(len(played))
+			}
 		}
 		top := upper[0]
 		for _, k := range upper[1:] {

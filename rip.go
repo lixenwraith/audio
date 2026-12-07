@@ -680,8 +680,8 @@ type Ripper struct {
 	Grid     *RipGrid
 	Params   RipParams
 	FrontEnd RipFrontEnd
-	// Lead is which of the two lines over the bass is the melody: the singer's
-	// where one is heard, else the busier, by default
+	// Lead is which line over the bass is the melody: by default the singer's
+	// where one is heard, else the one of the most notes, of a register's two the busier
 	Lead LeadRule
 	// Meter pins the bars' meter, the bar line still decoded; nil decodes it,
 	// or reads 4/4 under a Grid pinned with its downbeat
