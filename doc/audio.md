@@ -192,10 +192,12 @@ goroutine waits, the render sleeps a moment every `renderSlice`.
 
 A keep (`Renders`, named by `AudioConfig.Renders`) holds every take rendered
 through it, found by its definition's encoding, its variance and its variant: an
-engine takes a kept take rather than rendering it, and waits for one another
-render has begun. `Prepare` renders a config's sounds into it before any engine
-exists, as vif does at launch while it fetches a linked scenario, and a process
-that keeps one starts each later engine on the takes the first rendered.
+engine takes a kept take rather than rendering it. Its renders run one at a time,
+each once the one begun before it is done, so an engine started behind a
+`Prepare` takes what that kept rather than racing it for the processors.
+`Prepare` renders a config's sounds into it before any engine exists, as vif does
+at launch while it fetches a linked scenario, and a process that keeps one starts
+each later engine on the takes the first rendered.
 
 vif's sfx and the instruments render in 0.70 s of one core, three quarters of it
 the cymbal's 18 takes: 0.26 s on four idle cores (median of seven), where the sfx

@@ -255,7 +255,7 @@ func (ae *AudioEngine) failStart(err error) error {
 func (ae *AudioEngine) goSilent(err error) error {
 	ae.silentMode.Store(true)
 	if g := ae.rendering.Load(); g != nil {
-		g.stopped.Store(true)
+		g.halt()
 	}
 	ae.readyOnce.Do(func() { close(ae.ready) })
 	return err
@@ -265,7 +265,7 @@ func (ae *AudioEngine) goSilent(err error) error {
 func (ae *AudioEngine) handOver(g *Rendering, sounds *startSounds) {
 	defer ae.wg.Done()
 	<-g.fin
-	if g.stopped.Load() {
+	if g.halted() {
 		return
 	}
 	sounds.in = func() { ae.readyOnce.Do(func() { close(ae.ready) }) }
@@ -434,7 +434,7 @@ func (ae *AudioEngine) Stop() {
 	ae.stopOnce.Do(func() { close(ae.stopChan) })
 	g := ae.rendering.Load()
 	if g != nil {
-		g.stopped.Store(true)
+		g.halt()
 	}
 
 	if ae.mixer != nil {

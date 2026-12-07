@@ -155,7 +155,8 @@ type Rendering struct {
 	weights []uint64 // each take's share of the work, its cost
 	total   uint64
 	done    atomic.Uint64
-	stopped atomic.Bool
+	halts   chan struct{} // closed to leave the takes not begun
+	haltOne sync.Once
 	fin     chan struct{}
 }
 
@@ -163,7 +164,7 @@ type Rendering struct {
 // to one processor at the end
 func newRendering(r renders, keep *Renders) *Rendering {
 	slices.SortStableFunc(r, func(a, b render) int { return cmp.Compare(b.cost(), a.cost()) })
-	g := &Rendering{takes: r, keep: keep, weights: make([]uint64, len(r)), fin: make(chan struct{})}
+	g := &Rendering{takes: r, keep: keep, weights: make([]uint64, len(r)), halts: make(chan struct{}), fin: make(chan struct{})}
 	for j, t := range r {
 		g.weights[j] = uint64(t.cost()*1e6) + 1
 		g.total += g.weights[j]
@@ -183,16 +184,37 @@ func (g *Rendering) Rendered() float64 {
 // Done is closed once every take holds its samples, or the render was stopped
 func (g *Rendering) Done() <-chan struct{} { return g.fin }
 
-// work renders the takes over n goroutines, the caller's among them. A slice
-// ends with a sleep, which leaves js's thread to the host's event loop: a fetch's
-// reply or a key reaches Go only while every goroutine waits.
+// halt leaves the takes not begun; those begun finish
+func (g *Rendering) halt() { g.haltOne.Do(func() { close(g.halts) }) }
+
+func (g *Rendering) halted() bool {
+	select {
+	case <-g.halts:
+		return true
+	default:
+		return false
+	}
+}
+
+// work renders the takes over n goroutines, the caller's among them, once the
+// render before it on its keep is done: one at a time, a later one takes what an
+// earlier one kept rather than racing it for processors. A slice ends with a sleep,
+// which leaves js's thread to the host's event loop: a fetch's reply or a key
+// reaches Go only while every goroutine waits.
 func (g *Rendering) work(n int, sliced bool) {
 	defer close(g.fin)
+	if prev := g.keep.queue(g); prev != nil {
+		select {
+		case <-prev.fin:
+		case <-g.halts:
+			return
+		}
+	}
 	keys := g.digests()
 	var next atomic.Int64
 	work := func() {
 		slice := time.Now()
-		for j := next.Add(1) - 1; j < int64(len(g.takes)) && !g.stopped.Load(); j = next.Add(1) - 1 {
+		for j := next.Add(1) - 1; j < int64(len(g.takes)) && !g.halted(); j = next.Add(1) - 1 {
 			t := g.takes[j]
 			*t.into = g.take(t, keys)
 			g.done.Add(g.weights[j])
