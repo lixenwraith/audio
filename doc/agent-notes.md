@@ -990,6 +990,11 @@ that a document now states, and link the document instead.
   thresholds searched for pitch and start than under the built-in ones
   (stapes' agent notes hold the figures). A change to any of them is read by
   the ends' reading, not by the notes'.
+- **The bars read the registers, not the lines.** The meter's bass-accent cue
+  reads the bass register's notes (`ripEvents.bass`), so `players` tells each
+  note its line (`ripNote.line`) and moves none between the registers' lists:
+  moved, a guitar's low strings left the cue and generated loops' bars read 0.008
+  lower. A change to the lines is read by the bars too, which must not move.
 - **A line by player is as good as the say in a mix.** On mixes of recorded
   takes a notes model taught single instruments names a sung note's family right
   about half the time over a guitar, a guitar's 0.7 to 0.9, though within a

@@ -812,14 +812,17 @@ func (rp Ripper) Samples(x []float64, rate int) (*Rip, error) {
 	// the pitch paths start late against the onsets the beats were set by: the
 	// notes' median lag comes out before they are quantized
 	r := g.lay(f, x, ev, bpm, g.shift(slices.Concat(ev.melody, ev.bass)), [InstrClap]float64{}, p)
+	on := func(l int) []ripNote { // a line's notes of either register, the bass's at -1
+		return slices.DeleteFunc(slices.Concat(ev.melody, ev.bass), func(n ripNote) bool { return n.line != l })
+	}
 	for l := range r.Lines {
 		notes := ev.melody
 		if f.Voices != nil { // each line's own notes say what plays it
-			notes = slices.DeleteFunc(slices.Clone(notes), func(n ripNote) bool { return n.line != l })
+			notes = on(l)
 		}
 		r.Lines[l].Voice = voiceOf(notes)
 	}
-	r.BassVoice = voiceOf(ev.bass)
+	r.BassVoice = voiceOf(on(-1))
 	r.Tone = drumTones(x, raw, rate, hitStarts(x, ev.seconds(f.Hop)))
 	r.Strikes, r.Stages, r.Struck, r.Path = ev.strikes, tr.list(), f.struck(ev.hits, from, p), track.path
 	return r, nil
@@ -833,7 +836,7 @@ type ripEvents struct {
 	root         int
 	scale        ScaleID
 	bass, melody []ripNote
-	lines        []string // the lines over the bass by name, melody's notes on them by ripNote.line
+	lines        []string // the lines over the bass by name, each note's on them by ripNote.line, -1 the bass
 	strikes      []RipStrike
 	pieces       ripPieces
 	trace        *ripTrace // what the stages did, nil where no rip asked
@@ -1226,11 +1229,12 @@ func (g ripGrid) lay(f *RipFrames, x []float64, ev ripEvents, bpm float64, shift
 		n.start, n.end = n.start-shift, n.end-shift
 		return n
 	}
-	for _, n := range ev.melody {
-		g.place(r, early(n), func(b *RipBar) *[]Step { return &b.Lines[n.line] })
-	}
-	for _, n := range ev.bass {
-		g.place(r, early(n), func(b *RipBar) *[]Step { return &b.Bass })
+	for _, n := range slices.Concat(ev.melody, ev.bass) {
+		part := func(b *RipBar) *[]Step { return &b.Bass }
+		if n.line >= 0 {
+			part = func(b *RipBar) *[]Step { return &b.Lines[n.line] }
+		}
+		g.place(r, early(n), part)
 	}
 	f.bright(x, ev.melody, ev.bass)
 	for i, ns := range [2][]ripNote{ev.melody, ev.bass} {
@@ -1238,7 +1242,7 @@ func (g ripGrid) lay(f *RipFrames, x []float64, ev ripEvents, bpm float64, shift
 			if i == 1 {
 				n.bright = RipUnmeasured
 			}
-			r.Notes = append(r.Notes, RipNote{Start: float64(n.start) * f.Hop, End: float64(n.end) * f.Hop, MIDI: n.midi, Vel: n.vel, Bass: i == 1, Second: n.second, Line: n.line, Bright: n.bright, Bend: n.bend, BendAt: n.bendAt, Program: -1, Voice: f.voice(n.said)})
+			r.Notes = append(r.Notes, RipNote{Start: float64(n.start) * f.Hop, End: float64(n.end) * f.Hop, MIDI: n.midi, Vel: n.vel, Bass: n.line < 0, Second: n.line > 0, Line: max(n.line, 0), Bright: n.bright, Bend: n.bend, BendAt: n.bendAt, Program: -1, Voice: f.voice(n.said)})
 		}
 	}
 	slices.SortFunc(r.Notes, func(a, b RipNote) int { return cmp.Compare(a.Start, b.Start) })
@@ -3510,7 +3514,7 @@ type ripNote struct {
 	vel              float64
 	strength         float64 // mean salience over the note, against the register's reference loudness
 	second           bool    // heard under another note of the register, then on a line over the bass other than the melody
-	line             int     // its line over the bass (RipNote.Line)
+	line             int     // its line over the bass (RipNote.Line), -1 the bass line
 	bright           float64 // RipNote.Bright
 	bend, bendAt     float64 // RipNote.Bend and BendAt
 	voice, said      []float64

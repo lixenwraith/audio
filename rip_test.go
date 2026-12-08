@@ -552,10 +552,10 @@ func TestATieInThePartingGoesToTheEarlierOtherLine(t *testing.T) {
 }
 
 // TestALineHoldsOnePlayer: where the front end says who plays, each player is a
-// line: a guitar's chord and its low strings one, a singer's notes another, the
-// melody unless the word names the lower, a piano's note a third, a bass's the
-// bass line, a note told nothing on the line of the told note nearest it; with no
-// singer the melody is the line of the most notes, not two stray short ones
+// line, the registers' lists left as they are: a guitar's chord and low strings
+// one, a singer's notes another, the melody unless the word names the lower, a
+// piano's a third, a bass's the bass, a note told nothing the nearest told note's;
+// with no singer the melody is the line of the most notes, not two stray short ones
 func TestALineHoldsOnePlayer(t *testing.T) {
 	said := func(shares map[string]float64) []float64 {
 		s := make([]float64, RipVoiceSize)
@@ -593,15 +593,19 @@ func TestALineHoldsOnePlayer(t *testing.T) {
 		lines []string
 	}{{LeadSung, []string{"voice", "guitar", "piano"}}, {LeadLow, []string{"guitar", "voice", "piano"}}} {
 		b, m, lines := players(slices.Clone(bass), slices.Clone(melody), RipFrameSec, c.lead)
-		line := map[int][]string{}
-		for _, n := range b {
-			line[n.midi] = append(line[n.midi], "bass")
+		if len(b) != len(bass) || len(m) != len(melody) {
+			t.Errorf("lead %s: the registers' lists moved: %d and %d notes of %d and %d", c.lead, len(b), len(m), len(bass), len(melody))
 		}
-		for _, n := range m {
+		line := map[int][]string{}
+		for _, n := range slices.Concat(b, m) {
+			name := "bass"
+			if n.line >= 0 {
+				name = lines[n.line]
+			}
 			if n.second != (n.line > 0) {
 				t.Errorf("lead %s: MIDI %d on line %d, second %v", c.lead, n.midi, n.line, n.second)
 			}
-			line[n.midi] = append(line[n.midi], lines[n.line])
+			line[n.midi] = append(line[n.midi], name)
 		}
 		if !slices.Equal(lines, c.lines) {
 			t.Errorf("lead %s: lines %v, want %v", c.lead, lines, c.lines)

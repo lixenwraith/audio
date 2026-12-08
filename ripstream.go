@@ -73,7 +73,7 @@ type RipStream struct {
 	rip          *Rip
 	phases       []float64          // the frozen notes' phases against the grid, sorted
 	hitLoud      [InstrClap]float64 // each drum's strongest hit frozen
-	melody, bass []ripNote          // the frozen notes, for the voices
+	melody, bass []ripNote          // the frozen notes, for the voices: those of the lines over the bass, and the bass line's
 	// the frozen notes and hits near the line, which a later read may hear a
 	// frame or two off
 	tail     []ripNote
@@ -570,13 +570,15 @@ func (s *RipStream) freeze(f *RipFrames, x []float64, g ripGrid, ev ripEvents, f
 			bright := nt.bright
 			if i == 1 {
 				bright = RipUnmeasured
+			}
+			if nt.line < 0 {
 				s.bass = append(s.bass, nt)
 			} else {
 				nt.line = at[nt.line]
 				s.melody = append(s.melody, nt)
 			}
 			if s.p.writes(nt.midi) {
-				notes = append(notes, RipNote{Start: float64(nt.start) * f.Hop, End: float64(nt.end) * f.Hop, MIDI: nt.midi, Vel: nt.vel, Bass: i == 1, Second: nt.second, Line: nt.line, Bright: bright, Bend: nt.bend, BendAt: nt.bendAt, Program: -1})
+				notes = append(notes, RipNote{Start: float64(nt.start) * f.Hop, End: float64(nt.end) * f.Hop, MIDI: nt.midi, Vel: nt.vel, Bass: nt.line < 0, Second: nt.line > 0, Line: max(nt.line, 0), Bright: bright, Bend: nt.bend, BendAt: nt.bendAt, Program: -1})
 			}
 			if nt.start >= line-near {
 				tail = append(tail, nt)

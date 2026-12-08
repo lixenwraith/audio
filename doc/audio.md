@@ -1301,10 +1301,10 @@ notes of a family the trainer was told no name of reach at their surest, its
 row of weights zero and its bias the measure, so a file whose head says another
 number as what it hears changes is refused at load), and none otherwise; a file
 that carries no measure names no note. The notes of both registers are then
-dealt to the lines by who plays them (`players`): a note's player is the family
-of its highest share, sure or not, and each player heard a line, as many as there
-are; a note told nothing goes to the line of the told note that starts nearest
-it. A bass's line is the bass, empty where none is heard; every other is a line
+dealt to the lines by who plays them (`players`), the registers, which the bars'
+cues read, left as they are: a note's player is the family of its highest share,
+sure or not, and each player heard a line, as many as there are; a note told
+nothing goes to the line of the told note that starts nearest it. A bass's line is the bass, empty where none is heard; every other is a line
 over it (`Rip.Lines`, named by its family), the one the lead rule names first, the
 melody (by default the singer's, else the one of the most notes, as two stray
 notes of a misnamed family are busy and no melody), and the rest by how long each

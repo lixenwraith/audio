@@ -192,19 +192,19 @@ func streams(notes []ripNote, hop float64, lead LeadRule) []ripNote {
 	return notes
 }
 
-// players deals a rip's notes, both registers', to its lines by who plays them,
-// as the front end says (ripNote.said): a note's player is the family it names
-// highest, and each player a line, a note told nothing the line of the told note
-// that starts nearest it. A bass's line is the bass, every other over it, the one
-// lead names the melody and the rest by how long each is heard. Where the front
-// end tells no note, the bass register is the bass and streams parts the rest.
+// players tells each of a rip's notes, both registers', its line by who plays
+// it (ripNote.line, -1 the bass), as the front end says (ripNote.said): a note's
+// player is the family it names highest, and each player a line, a note told
+// nothing the line of the told note that starts nearest it. A bass's line is the
+// bass, every other over it, the one lead names the melody, the rest by how long
+// each is heard; the registers' lists stay as the decoders read them. Where the
+// front end tells no note, the bass register is the bass and streams parts the rest.
 func players(bass, melody []ripNote, hop float64, lead LeadRule) (b, m []ripNote, lines []string) {
 	names := len(RipFamilies) - 1
-	notes := slices.Concat(bass, melody)
-	slices.SortStableFunc(notes, func(x, y ripNote) int { return x.start - y.start })
-	family := make([]int, len(notes))
+	all := slices.Concat(bass, melody) // a copy, the bass's first
+	family := make([]int, len(all))
 	heard := make([]float64, names)
-	for i, n := range notes {
+	for i, n := range all {
 		family[i] = -1
 		if n.said != nil && slices.Max(n.said[:names]) > 0 {
 			family[i] = slices.Index(n.said[:names], slices.Max(n.said[:names]))
@@ -219,15 +219,18 @@ func players(bass, melody []ripNote, hop float64, lead LeadRule) (b, m []ripNote
 				melody[i].line = 1
 			}
 		}
+		for i := range bass {
+			bass[i].line = -1
+		}
 		return bass, melody, []string{"melody", "under"}
 	}
 	told := slices.Clone(family)
-	for i, n := range notes {
+	for i, n := range all {
 		if told[i] >= 0 {
 			continue
 		}
 		best := math.MaxInt
-		for j, o := range notes {
+		for j, o := range all {
 			if d := max(o.start-n.start, n.start-o.start); told[j] >= 0 && d < best {
 				best, family[i] = d, told[j]
 			}
@@ -247,7 +250,7 @@ func players(bass, melody []ripNote, hop float64, lead LeadRule) (b, m []ripNote
 		score := make(map[int]float64, len(upper))
 		for _, k := range upper {
 			var played []ripNote
-			for i, n := range notes {
+			for i, n := range all {
 				if family[i] == k {
 					played = append(played, n)
 				}
@@ -267,16 +270,15 @@ func players(bass, melody []ripNote, hop float64, lead LeadRule) (b, m []ripNote
 	for _, k := range upper {
 		lines = append(lines, RipFamilies[k])
 	}
-	for i, n := range notes {
-		n.second, n.line = false, 0
-		if family[i] == low {
-			b = append(b, n)
-			continue
+	for i, k := range family {
+		var n *ripNote
+		if i < len(bass) {
+			n = &bass[i]
+		} else {
+			n = &melody[i-len(bass)]
 		}
-		n.line = slices.Index(upper, family[i])
+		n.line = slices.Index(upper, k) // -1 for the bass's
 		n.second = n.line > 0
-		m = append(m, n)
 	}
-	slices.SortStableFunc(b, func(x, y ripNote) int { return cmp.Or(x.start-y.start, x.midi-y.midi) })
-	return b, m, lines
+	return bass, melody, lines
 }
