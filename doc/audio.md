@@ -328,6 +328,12 @@ resume. `FadeOut`
 fades the same way and waits it out before a `Stop`, so a run that ends does not
 cut its sound off mid-note.
 
+`PlayBuffer` auditions a buffer the caller rendered on the sfx bus, under the
+sfx volume, mute and pause, two auditions at once. `StopBuffers` ends them all,
+each faded over the declick floor (`MinCrossfadeSamples`), and leaves the music,
+the drones and the sounds played by name playing: a caller that plays takes by
+turns stops one before it plays the next.
+
 A sequencer slot mutes alone (`SetSlotMuted`): its pattern plays on in time,
 silent, so it comes back on the step it has reached, and the mute outlasts a
 change of pattern. A track mask (`SetTrackMask`, a bit a track, which the reveal
