@@ -155,6 +155,9 @@ that a document now states, and link the document instead.
 - Two tones of one level read one envelope, yet a limiter following one ear
   alone lets the other through once music plays under them, as the ears' peaks
   then fall on different samples: test the limiter's two ears over music.
+- A drone repeats its take whole, so a test's tone holds whole cycles in the
+  take (`droneTone`: a multiple of 4 Hz in a quarter second): 330 Hz read 2 Hz
+  flat at two thirds its level, each repeat a half-cycle seam of the test's own.
 - On js Go hands its one thread to the page's event loop only while every
   goroutine waits: `runtime.Gosched` passes it among goroutines, never to the
   page, so a goroutine that renders without sleeping holds back a fetch's reply

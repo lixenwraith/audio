@@ -67,6 +67,16 @@ const (
 
 	MaxPlacedAttenuation = 120.0 // dB a Placement's Gain takes off at most, past audible
 
+	// A drone is a sound held sounding in one of DroneSlots; its level, pan,
+	// pitch and cutoff move to what is asked with the time constant DroneGlide,
+	// and one under DroneFloor on its way to silence is silent
+	DroneSlots = 8
+	DroneGlide = 60 * time.Millisecond
+	DroneFloor = 1e-4
+
+	// LoopSeam is how much of a looped sound's tail is folded into its head
+	LoopSeam = 50 * time.Millisecond
+
 	// renderSlice is how long a render behind its caller holds js's one thread
 	// before the host's event loop has it for a moment
 	renderSlice = 50 * time.Millisecond
