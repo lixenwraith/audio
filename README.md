@@ -118,10 +118,10 @@ saved again is the same bytes, so a save moves only what was edited.
 `DefineSound`, `DefineVoice` and `DefinePattern` register and hot-swap while the
 mixer runs: a sounding note or hit finishes on what it began with, the next
 trigger takes the new definition. `RenderPreview` renders one take of a sound off
-the registry, `PlayBuffer` auditions it, `RenderVariants` renders the set,
-`WriteWAV` exports a buffer, `RecordMusic` taps the music bus to a file, and
-`Transport`, `MusicMeter`, `SlotPattern`, `MusicGroup`, `Stats` and `Rejections`
-report what plays. `ResetRegistries` clears everything between a Stop and the
+the registry, `PlayBuffer` auditions it and `StopBuffers` ends the auditions,
+`RenderVariants` renders the set, `WriteWAV` exports a buffer, `RecordMusic` taps
+the music bus to a file, and `Transport`, `MusicMeter`, `SlotPattern`,
+`MusicGroup`, `Stats` and `Rejections` report what plays. `ResetRegistries` clears everything between a Stop and the
 next Start.
 
 `PlayAt`, `SetDrone` and `SetBinaural` are what the two channels differ by. A

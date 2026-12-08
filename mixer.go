@@ -473,6 +473,8 @@ func (m *Mixer) apply(c audioCmd) {
 		m.kit.setVoice(c.instr, c.voice)
 	case cmdPlayBuffer:
 		m.startBuffer(c.buf, c.f1)
+	case cmdStopBuffers:
+		m.stopBuffers()
 	case cmdAutoFill:
 		m.sequencer.autoFill = c.b
 	case cmdMusicTap:
@@ -759,4 +761,21 @@ func (m *Mixer) startBuffer(buf floatBuffer, vol float64) {
 		return
 	}
 	m.admit(activeSound{st: SoundNone, buffer: buf, volume: vol, placing: Placement{}.placing()})
+}
+
+// stopBuffers ends every buffer startBuffer began: its next samples, read once
+// as it would have played them and faded over the declick floor, play in its
+// place. The caller's slice is left as it was; sounds played by name play on.
+func (m *Mixer) stopBuffers() {
+	for i := range m.active {
+		s := &m.active[i]
+		if s.st != SoundNone {
+			continue
+		}
+		tail := make(floatBuffer, 0, MinCrossfadeSamples)
+		for n := 0; n < MinCrossfadeSamples && s.pos < len(s.buffer); n++ {
+			tail = append(tail, s.read()*float64(MinCrossfadeSamples-n)/MinCrossfadeSamples)
+		}
+		s.buffer, s.pos, s.placing = tail, 0, placing{ears: s.ears, step: 1}
+	}
 }

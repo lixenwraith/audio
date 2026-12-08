@@ -29,6 +29,7 @@ const (
 	cmdReloadPattern // re-resolve slots pointing at a replaced pattern
 	cmdReloadVoice   // install a voice; grows the kit's table for a new instrument
 	cmdPlayBuffer    // audition a caller-rendered buffer, unregistered
+	cmdStopBuffers   // end every buffer cmdPlayBuffer started
 	cmdAutoFill
 	cmdMusicTap // w receives the music bus alone, as it plays; nil detaches
 	cmdKit      // bind each drum to a sound and its takes

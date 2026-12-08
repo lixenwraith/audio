@@ -230,7 +230,7 @@ func (m Meter) Doc() string {
 
 // --- Transitions / generative ---
 const (
-	MinCrossfadeSamples = 256 // ~6ms declick floor for pattern swaps
+	MinCrossfadeSamples = 256 // ~6ms declick floor for pattern swaps and stopped buffers
 	MusicStartFadeIn    = 1200 * time.Millisecond
 
 	HumanizeVelJitter       = 0.12
