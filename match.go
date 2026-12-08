@@ -894,44 +894,109 @@ func (r LevelReading) plus(db []float64) LevelReading {
 	return r
 }
 
-// PartReading is how a's lines part the notes matched by pitch and onset whose
-// b names a part, as BCubed scores a clustering against classes: each note's
-// share of its line's notes that are of its part (InPart) and of its part's
-// notes that are on its line (OnLine), summed over the notes, so neither what a
-// line or a part is called nor how many either side has counts
+// PartReading is how a's lines part the notes matched by pitch and onset whose b
+// names a part: as BCubed scores a clustering, each note's share of its line's
+// notes of its part (InPart) and of its part's notes on its line (OnLine), summed
+// over the notes; each part's notes on a line of its own (Parts); and of two notes
+// in a row on a line, those another part's (Changed of Pairs)
 type PartReading struct {
 	Given          int
 	InPart, OnLine float64
+	Parts          []PartLine
+	Pairs, Changed int
 }
 
-// Parts reads how an agreement's lines (melody, under, bass) part its notes
-// matched by pitch and onset against the parts b names (RipNote.Part)
+// PartLine is a part's notes matched and those on its own line, the parts dealt
+// a line each so that the most notes sit on their part's
+type PartLine struct {
+	Part       string
+	Found, Own int
+}
+
+// Parts reads how an agreement's lines, a's each over the bass (RipNote.Line)
+// and its bass, part its notes matched by pitch and onset against the parts b
+// names (RipNote.Part)
 func (ag Agreement) Parts() PartReading {
 	var r PartReading
 	var names []string
-	var cells [][3]int // a part's notes on each line, the parts in the order first named
-	for _, p := range ag.All.Pairs {
+	var ids []int     // a's lines in the order first met, the bass -1
+	var cells [][]int // a part's notes on each line, the parts in the order first named
+	var on [][]int    // each line's notes matched, by their part, in a's time order
+	pairs := slices.Clone(ag.All.Pairs)
+	slices.SortStableFunc(pairs, func(x, y [2]RipNote) int { return cmpFloat(x[0].Start, y[0].Start) })
+	for _, p := range pairs {
 		if p[1].Part == "" {
 			continue
 		}
+		id := p[0].Line
+		if p[0].Bass {
+			id = -1
+		}
+		l := slices.Index(ids, id)
+		if l < 0 {
+			l, ids, on = len(ids), append(ids, id), append(on, nil)
+			for k := range cells {
+				cells[k] = append(cells[k], 0)
+			}
+		}
 		k := slices.Index(names, p[1].Part)
 		if k < 0 {
-			k, names, cells = len(names), append(names, p[1].Part), append(cells, [3]int{})
+			k, names, cells = len(names), append(names, p[1].Part), append(cells, make([]int, len(ids)))
 		}
-		cells[k][lineOf(p[0])]++
+		cells[k][l]++
+		on[l] = append(on[l], k)
 		r.Given++
 	}
-	var lines [3]int
-	for _, c := range cells {
+	lines := make([]int, len(ids))
+	found := make([]int, len(names))
+	for k, c := range cells {
 		for l, n := range c {
 			lines[l] += n
+			found[k] += n
 		}
 	}
-	for _, c := range cells {
+	for k, c := range cells {
 		for l, n := range c {
 			if n > 0 {
 				r.InPart += float64(n*n) / float64(lines[l])
-				r.OnLine += float64(n*n) / float64(c[0]+c[1]+c[2])
+				r.OnLine += float64(n*n) / float64(found[k])
+			}
+		}
+	}
+	best, deal := -1, make([]int, len(names))
+	used := make([]bool, len(ids))
+	so := make([]int, len(names))
+	var walk func(k, kept int)
+	walk = func(k, kept int) { // each part a line no other has, or none (-1)
+		if k == len(names) {
+			if kept > best {
+				best = kept
+				copy(deal, so)
+			}
+			return
+		}
+		so[k] = -1
+		walk(k+1, kept)
+		for l := range ids {
+			if !used[l] {
+				used[l], so[k] = true, l
+				walk(k+1, kept+cells[k][l])
+				used[l] = false
+			}
+		}
+	}
+	walk(0, 0)
+	for k, name := range names {
+		pl := PartLine{Part: name, Found: found[k]}
+		if deal[k] >= 0 {
+			pl.Own = cells[k][deal[k]]
+		}
+		r.Parts = append(r.Parts, pl)
+	}
+	for _, ks := range on {
+		for i := 1; i < len(ks); i++ {
+			if r.Pairs++; ks[i] != ks[i-1] {
+				r.Changed++
 			}
 		}
 	}

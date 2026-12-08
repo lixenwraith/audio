@@ -351,10 +351,10 @@ func TestNoteRenderAndDistances(t *testing.T) {
 	if MelDistance(a, a) != 0 || MelDistance(a, b) <= 0 {
 		t.Errorf("distances %g and %g", MelDistance(a, a), MelDistance(a, b))
 	}
-	x := RipBar{Melody: []Step{{Pos: 0, Deg: 0, Oct: 2}, {Pos: 4, Deg: 2, Oct: 2}}}
+	x := RipBar{Lines: [][]Step{{{Pos: 0, Deg: 0, Oct: 2}, {Pos: 4, Deg: 2, Oct: 2}}}}
 	x.Drums[InstrKick] = []Step{{Pos: 0}, {Pos: 8}}
 	y := x
-	y.Melody = []Step{{Pos: 0, Deg: 0, Oct: 2}, {Pos: 4, Deg: 3, Oct: 2}}
+	y.Lines = [][]Step{{{Pos: 0, Deg: 0, Oct: 2}, {Pos: 4, Deg: 3, Oct: 2}}}
 	if d := BarDistance(&x, &x); d != 0 {
 		t.Errorf("a bar is %g from itself", d)
 	}
@@ -402,7 +402,7 @@ func TestRipHearsASecondVoice(t *testing.T) {
 	padNotes := func(r *Rip) int {
 		n := 0
 		for _, bar := range r.Bars {
-			for _, st := range append(slices.Clone(bar.Melody), bar.Under...) {
+			for _, st := range append(slices.Clone(bar.Lines[0]), bar.Lines[1]...) {
 				midi := StepPitch(r.Root, r.Scale, st.Deg, st.Oct, st.Acc)
 				if st.Pos == 0 && midi == DefaultRootNote+15 || st.Pos == 8 && midi == DefaultRootNote+19 {
 					n++
@@ -419,14 +419,14 @@ func TestRipHearsASecondVoice(t *testing.T) {
 	// the second line is a track of its own, through the lead until a voice is fitted
 	under := 0
 	for _, bar := range both.Bars {
-		under += len(bar.Under)
+		under += len(bar.Lines[1])
 	}
 	pats := both.Patterns("x", 8)
 	i := slices.IndexFunc(pats, func(p *PatternDef) bool { return p.Name == "x_melody_1" })
 	if under == 0 || i < 0 || len(pats[i].Track) != 2 || pats[i].Track[1].Instr != "lead" {
 		t.Fatalf("%d under notes; melody pattern tracks %v", under, pats)
 	}
-	both.UnderVoice = &VoiceDef{Name: "u", Wave: "sine"}
+	both.Lines[1].Voice = &VoiceDef{Name: "u", Wave: "sine"}
 	if vs := both.Voices("x"); len(vs) != 1 || vs[0].Name != "x_under_voice" || both.Patterns("x", 8)[i].Track[1].Instr != "x_under_voice" {
 		t.Errorf("the under voice names %v", vs)
 	}
@@ -472,7 +472,7 @@ func twoLines(t *testing.T, leadEvs, counterEvs []Step, lead LeadRule) (*Rip, ma
 // and in the under line of a rip
 func linesHeard(r *Rip, leadSet, counterSet map[int]bool) (leadIn, counterIn [2]int) {
 	for _, bar := range r.Bars {
-		for i, line := range [2][]Step{bar.Melody, bar.Under} {
+		for i, line := range [2][]Step{bar.Lines[0], bar.Lines[1]} {
 			for _, st := range line {
 				switch m := StepPitch(r.Root, r.Scale, st.Deg, st.Oct, st.Acc); {
 				case leadSet[m]:
@@ -551,6 +551,73 @@ func TestATieInThePartingGoesToTheEarlierOtherLine(t *testing.T) {
 	}
 }
 
+// TestALineHoldsOnePlayer: where the front end says who plays, each player is a
+// line, the registers' lists left as they are: a guitar's chord and low strings
+// one, a singer's notes another, the melody unless the word names the lower, a
+// piano's a third, a bass's the bass, a note told nothing the nearest told note's;
+// with no singer the melody is the line of the most notes, not two stray short ones
+func TestALineHoldsOnePlayer(t *testing.T) {
+	said := func(shares map[string]float64) []float64 {
+		s := make([]float64, RipVoiceSize)
+		for name, v := range shares {
+			s[slices.Index(RipFamilies[:], name)] = v
+		}
+		return s
+	}
+	guitar, low := said(map[string]float64{"guitar": 0.9, "bass": 0.1}), said(map[string]float64{"guitar": 0.6, "bass": 0.4})
+	voice, bassist := said(map[string]float64{"voice": 0.5, "guitar": 0.4}), said(map[string]float64{"bass": 0.8, "guitar": 0.2})
+	note := func(start, end, midi int, s []float64) ripNote {
+		return ripNote{start: start, end: end, midi: midi, strength: 0.5, said: s}
+	}
+	var bass, melody []ripNote
+	for bar := range 4 {
+		at := 100 * bar
+		bass = append(bass, note(at, at+90, 40, low), note(at, at+90, 47, guitar), note(at, at+90, 33, bassist), note(at+50, at+90, 28, bassist))
+		melody = append(melody, note(at, at+90, 52, guitar), note(at, at+90, 56, guitar), note(at, at+90, 59, guitar))
+		melody = append(melody, note(at+10, at+40, 64, voice), note(at+40, at+70, 66, voice), note(at+70, at+95, 67, voice))
+	}
+	melody = append(melody, note(410, 430, 71, said(map[string]float64{"piano": 0.7, "voice": 0.3})), note(452, 470, 70, nil))
+	bass = append(bass, note(450, 490, 26, bassist))
+	unsung := slices.DeleteFunc(slices.Clone(melody), func(n ripNote) bool { return slices.Contains([]int{64, 66, 67}, n.midi) })
+	unsung = append(unsung, note(150, 152, 76, said(map[string]float64{"piano": 0.9})), note(250, 252, 77, said(map[string]float64{"piano": 0.9})))
+	for _, c := range []struct {
+		lead LeadRule
+		top  string
+	}{{LeadSung, "guitar"}, {LeadBusy, "piano"}} {
+		if _, _, lines := players(slices.Clone(bass), slices.Clone(unsung), RipFrameSec, c.lead); len(lines) == 0 || lines[0] != c.top {
+			t.Errorf("no singer, lead %s: lines %v, want the %s's first", c.lead, lines, c.top)
+		}
+	}
+	for _, c := range []struct {
+		lead  LeadRule
+		lines []string
+	}{{LeadSung, []string{"voice", "guitar", "piano"}}, {LeadLow, []string{"guitar", "voice", "piano"}}} {
+		b, m, lines := players(slices.Clone(bass), slices.Clone(melody), RipFrameSec, c.lead)
+		if len(b) != len(bass) || len(m) != len(melody) {
+			t.Errorf("lead %s: the registers' lists moved: %d and %d notes of %d and %d", c.lead, len(b), len(m), len(bass), len(melody))
+		}
+		line := map[int][]string{}
+		for _, n := range slices.Concat(b, m) {
+			name := "bass"
+			if n.line >= 0 {
+				name = lines[n.line]
+			}
+			if n.second != (n.line > 0) {
+				t.Errorf("lead %s: MIDI %d on line %d, second %v", c.lead, n.midi, n.line, n.second)
+			}
+			line[n.midi] = append(line[n.midi], name)
+		}
+		if !slices.Equal(lines, c.lines) {
+			t.Errorf("lead %s: lines %v, want %v", c.lead, lines, c.lines)
+		}
+		for midi, want := range map[int]string{40: "guitar", 47: "guitar", 52: "guitar", 59: "guitar", 64: "voice", 67: "voice", 71: "piano", 33: "bass", 28: "bass", 70: "bass"} {
+			if got := line[midi]; len(got) == 0 || slices.ContainsFunc(got, func(l string) bool { return l != want }) {
+				t.Errorf("lead %s: MIDI %d on %v, want each on %s", c.lead, midi, got, want)
+			}
+		}
+	}
+}
+
 // TestRipKeepsABassLineThatClimbs: a bass line on F3 and G3, above the E3 the
 // bass register's rows end at, stays the bass line, heard by the bass decoder
 // where it reaches over the melody's rows; and a melody that dips to G3 over a
@@ -565,7 +632,7 @@ func TestRipKeepsABassLineThatClimbs(t *testing.T) {
 					inBass++
 				}
 			}
-			for _, st := range append(slices.Clone(bar.Melody), bar.Under...) {
+			for _, st := range append(slices.Clone(bar.Lines[0]), bar.Lines[1]...) {
 				if m := StepPitch(r.Root, r.Scale, st.Deg, st.Oct, st.Acc); m == f3 || m == g3 {
 					inMelody++
 				}
@@ -1657,22 +1724,29 @@ func TestALevelIsReadWithItsGroupsLevelOut(t *testing.T) {
 }
 
 // TestPartsAreReadWhateverTheyAreCalledAndHowManyThereAre: the rip's lines are
-// read against the parts given note by note, as BCubed reads a clustering: lines
-// that hold the parts read whole under any names, a part cut across two lines
-// reads its notes' share on their line, two parts on one line their share of
-// the line, and a note given in no part is not read
+// read against the parts given note by note, as BCubed reads a clustering, and
+// each part on a line of its own: lines that hold the parts read whole under any
+// names, a part cut across two lines its larger share, two parts on one line one
+// of them, each next note on it a change; a note given in no part is not read
 func TestPartsAreReadWhateverTheyAreCalledAndHowManyThereAre(t *testing.T) {
-	read := func(line func(i int) (bass, second bool), part func(i int) string) (int, float64, float64) {
+	read := func(line func(i int) (bass, second bool), part func(i int) string) (int, float64, float64, [3]int) {
 		var a, b []RipNote
 		for i := range 9 {
 			start := 0.3 * float64(i)
 			n := RipNote{Start: start, End: start + 0.2, MIDI: 64 + i}
 			b = append(b, RipNote{Start: start, End: start + 0.2, MIDI: 64 + i, Part: part(i)})
 			n.Bass, n.Second = line(i)
+			if n.Second {
+				n.Line = 1
+			}
 			a = append(a, n)
 		}
 		p := MatchNotes(a, b, true).Parts()
-		return p.Given, p.InPart / float64(p.Given), p.OnLine / float64(p.Given)
+		own := 0
+		for _, l := range p.Parts {
+			own += l.Own
+		}
+		return p.Given, p.InPart / float64(p.Given), p.OnLine / float64(p.Given), [3]int{own, p.Pairs, p.Changed}
 	}
 	two := func(x, y string) func(int) string {
 		return func(i int) string {
@@ -1692,16 +1766,18 @@ func TestPartsAreReadWhateverTheyAreCalledAndHowManyThereAre(t *testing.T) {
 		line           func(int) (bool, bool)
 		part           func(int) string
 		inPart, onLine float64
+		own            [3]int // the notes on their part's own line, and of the pairs in a row on a line those changing part
 	}{
-		{apart, two("melody", "bass"), 1, 1},
-		{apart, two("bass", "melody"), 1, 1},
-		{apart, two("left", "chords"), 1, 1},
-		{cut, two("melody", "bass"), 1, 0.75},
-		{one, two("melody", "bass"), 0.5, 1},
+		{apart, two("melody", "bass"), 1, 1, [3]int{8, 6, 0}},
+		{apart, two("bass", "melody"), 1, 1, [3]int{8, 6, 0}},
+		{apart, two("left", "chords"), 1, 1, [3]int{8, 6, 0}},
+		{cut, two("melody", "bass"), 1, 0.75, [3]int{6, 5, 0}},
+		{one, two("melody", "bass"), 0.5, 1, [3]int{4, 7, 7}},
 	} {
-		given, inPart, onLine := read(c.line, c.part)
-		if given != 8 || math.Abs(inPart-c.inPart) > 1e-9 || math.Abs(onLine-c.onLine) > 1e-9 {
-			t.Errorf("parts %s and %s: %d given, %.3f in their part and %.3f on their line, want 8, %.3f and %.3f", c.part(0), c.part(1), given, inPart, onLine, c.inPart, c.onLine)
+		given, inPart, onLine, own := read(c.line, c.part)
+		if given != 8 || math.Abs(inPart-c.inPart) > 1e-9 || math.Abs(onLine-c.onLine) > 1e-9 || own != c.own {
+			t.Errorf("parts %s and %s: %d given, %.3f in their part and %.3f on their line, own and changes %v, want 8, %.3f, %.3f and %v",
+				c.part(0), c.part(1), given, inPart, onLine, own, c.inPart, c.onLine, c.own)
 		}
 	}
 }
@@ -1984,7 +2060,7 @@ func TestMIDIRoundTrip(t *testing.T) {
 	}
 	hits := []RipHit{{Start: 0, Drum: InstrKick, Vel: 1}, {Start: 0.22, Drum: InstrHihat, Vel: 0.5, Key: 44}, {Start: 0.44, Drum: InstrSnare, Vel: 0.8}}
 	var file bytes.Buffer
-	if err := WriteMIDI(&file, in, hits, 137, Meter{}); err != nil {
+	if err := WriteMIDI(&file, in, nil, hits, 137, Meter{}); err != nil {
 		t.Fatal(err)
 	}
 	m, err := ReadMIDI(&file)
@@ -2006,6 +2082,21 @@ func TestMIDIRoundTrip(t *testing.T) {
 	for i, h := range outHits {
 		if w := hits[i]; h.Drum != w.Drum || h.Key != cmp.Or(w.Key, int(midiInstruments[w.Drum].keys[0])) || math.Abs(h.Start-w.Start) > half || math.Abs(h.Vel-w.Vel) > 0.5/127 {
 			t.Errorf("hit %d: read %+v, wrote %+v", i, h, w)
+		}
+	}
+	// a rip's lines by player, a track each by its name, the melody's first, read
+	// back as the melody, the under and a further part, the bass named apart
+	in[2].Line, in[3].Line, in[4].Line, in[4].Second = 0, 1, 2, true
+	file.Reset()
+	if err := WriteMIDI(&file, in, []RipLine{{Name: "voice"}, {Name: "guitar"}, {Name: "piano"}}, nil, 137, Meter{}); err != nil {
+		t.Fatal(err)
+	}
+	if m, err = ReadMIDI(&file); err != nil || len(m.Notes) != len(in) {
+		t.Fatalf("lines by player: %v, %d note(s) of %d", err, len(m.Notes), len(in))
+	}
+	for i, n := range m.Notes {
+		if w := in[i]; n.MIDI != w.MIDI || n.Bass != w.Bass || n.Second != (w.Line > 0) || n.Further != (w.Line == 2) {
+			t.Errorf("lines by player, note %d: read %+v, wrote %+v", i, n, w)
 		}
 	}
 }
@@ -2088,7 +2179,7 @@ func TestMIDIScoreRipsAsTheLoop(t *testing.T) {
 		notes = append(notes, RipNote{Start: at, End: at + float64(e.Dur)*step, MIDI: e.MIDI, Vel: e.Vel, Bass: e.MIDI < RipBassTop})
 	}
 	var file bytes.Buffer
-	if err := WriteMIDI(&file, notes, hits, bpm, Meter{}); err != nil {
+	if err := WriteMIDI(&file, notes, nil, hits, bpm, Meter{}); err != nil {
 		t.Fatal(err)
 	}
 	m, err := ReadMIDI(&file)
@@ -2145,7 +2236,7 @@ func TestMIDIScoreKeepsItsFirstTempo(t *testing.T) {
 		}
 	}
 	// a crotchet is a beat, four steps, before the change and after it
-	if mel := r.Bars[0].Melody; len(mel) != 2 || mel[0].Dur != 4 || mel[1].Pos != 12 || mel[1].Dur != 4 {
+	if mel := r.Bars[0].Lines[0]; len(mel) != 2 || mel[0].Dur != 4 || mel[1].Pos != 12 || mel[1].Dur != 4 {
 		t.Errorf("melody %+v", mel)
 	}
 }
@@ -2162,7 +2253,7 @@ func TestALineKeepsEveryPitchStruckAtAStep(t *testing.T) {
 	}
 	r, _ := m.Rip()
 	var at0 []Step
-	for _, s := range r.Bars[0].Melody {
+	for _, s := range r.Bars[0].Lines[0] {
 		if s.Pos == 0 {
 			at0 = append(at0, s)
 		}
@@ -2188,8 +2279,8 @@ func TestMIDIScoreBarsFromItsTimeSignature(t *testing.T) {
 		t.Fatal(err)
 	}
 	r, _ := plain.Rip()
-	if plain.Meter != (Meter{}) || r.Downbeat != 0 || len(r.Bars) != 2 || r.Bars[0].Melody[1].Pos != 4 {
-		t.Errorf("no signature: %v, first bar from %.2fs, %d bar(s), melody %+v", plain.Meter, r.Downbeat, len(r.Bars), r.Bars[0].Melody)
+	if plain.Meter != (Meter{}) || r.Downbeat != 0 || len(r.Bars) != 2 || r.Bars[0].Lines[0][1].Pos != 4 {
+		t.Errorf("no signature: %v, first bar from %.2fs, %d bar(s), melody %+v", plain.Meter, r.Downbeat, len(r.Bars), r.Bars[0].Lines[0])
 	}
 	meters := []byte{
 		0x00, 0xFF, 0x58, 4, 1, 2, 24, 8, // 1/4 at 0
@@ -2203,8 +2294,8 @@ func TestMIDIScoreBarsFromItsTimeSignature(t *testing.T) {
 	if picked.Meter != (Meter{3, 4}) || r.Meter != picked.Meter || math.Abs(r.Downbeat+1) > 1e-6 || len(r.Bars) != 3 {
 		t.Fatalf("a pickup: %v ripped in %v, first bar from %.2fs, %d bar(s)", picked.Meter, r.Meter, r.Downbeat, len(r.Bars))
 	}
-	if mel := r.Bars[0].Melody; len(mel) != 1 || mel[0].Pos != 8 || len(r.Bars[1].Melody) != 1 || r.Bars[1].Melody[0].Pos != 0 {
-		t.Errorf("pickup bar %+v, first full bar %+v", mel, r.Bars[1].Melody)
+	if mel := r.Bars[0].Lines[0]; len(mel) != 1 || mel[0].Pos != 8 || len(r.Bars[1].Lines[0]) != 1 || r.Bars[1].Lines[0][0].Pos != 0 {
+		t.Errorf("pickup bar %+v, first full bar %+v", mel, r.Bars[1].Lines[0])
 	}
 }
 
@@ -2214,8 +2305,8 @@ func TestMIDIScoreDropsNotesOutOfRange(t *testing.T) {
 	m := &MIDIScore{BPM: 120, division: 480, end: 1920, clock: []midiTempo{{perTick: 0.5 / 480}}, Notes: []RipNote{
 		{Start: 0, End: 0.5, MIDI: RipMinMIDI - 1}, {Start: 0.5, End: 1, MIDI: 60, Vel: 1}, {Start: 1, End: 1.5, MIDI: RipMaxMIDI}}}
 	r, dropped := m.Rip()
-	if dropped != 2 || len(r.Notes) != 1 || r.Notes[0].MIDI != 60 || len(r.Bars[0].Melody) != 1 {
-		t.Errorf("%d dropped, transcript %+v, melody %+v", dropped, r.Notes, r.Bars[0].Melody)
+	if dropped != 2 || len(r.Notes) != 1 || r.Notes[0].MIDI != 60 || len(r.Bars[0].Lines[0]) != 1 {
+		t.Errorf("%d dropped, transcript %+v, melody %+v", dropped, r.Notes, r.Bars[0].Lines[0])
 	}
 }
 
@@ -2351,7 +2442,7 @@ func TestANoteOverTheHighestKeyIsNotWritten(t *testing.T) {
 		for b := range want.Bars {
 			step := func(s Step) bool { return over(StepPitch(all.Root, all.Scale, s.Deg, s.Oct, s.Acc)) }
 			bar := &want.Bars[b]
-			bar.Melody, bar.Under, bar.Bass = slices.DeleteFunc(slices.Clone(bar.Melody), step), slices.DeleteFunc(slices.Clone(bar.Under), step), slices.DeleteFunc(slices.Clone(bar.Bass), step)
+			bar.Lines[0], bar.Lines[1], bar.Bass = slices.DeleteFunc(slices.Clone(bar.Lines[0]), step), slices.DeleteFunc(slices.Clone(bar.Lines[1]), step), slices.DeleteFunc(slices.Clone(bar.Bass), step)
 		}
 		var highest []RipChange
 		want.Stages = slices.DeleteFunc(slices.Clone(kept.Stages), func(c RipChange) bool {
@@ -2388,10 +2479,10 @@ func TestANoteOverTheHighestKeyIsNotWritten(t *testing.T) {
 // TestRipPatternsWindowTheBars is the rule Patterns writes by: a pattern per part
 // per window of up to four bars, the last window as long as what is left.
 func TestRipPatternsWindowTheBars(t *testing.T) {
-	r := &Rip{Root: 40, Scale: ScalePhrygian, Bars: make([]RipBar, 6)}
+	r := &Rip{Root: 40, Scale: ScalePhrygian, Bars: make([]RipBar, 6), Lines: []RipLine{{Name: "melody"}}}
 	for b := range r.Bars {
 		r.Bars[b].Drums[InstrKick] = []Step{{Pos: 0, Vel: 1}}
-		r.Bars[b].Melody = []Step{{Pos: 8, Vel: 0.5, Deg: b % 7, Oct: 2, Dur: 2}}
+		r.Bars[b].Lines = [][]Step{{{Pos: 8, Vel: 0.5, Deg: b % 7, Oct: 2, Dur: 2}}}
 	}
 	pats := r.Patterns("x", 4)
 	if len(pats) != 4 {
@@ -2415,14 +2506,14 @@ func TestRipPatternsWindowTheBars(t *testing.T) {
 // the rip's order at its tempo and key, and the document carries it with the
 // patterns, validated, resolvable to a timeline and back to the same song.
 func TestRipSongIsADictionaryAndATimeline(t *testing.T) {
-	r := &Rip{BPM: 120, Root: 40, Scale: ScaleMinor, Progression: []int{0, 5}, Bars: make([]RipBar, 6)}
+	r := &Rip{BPM: 120, Root: 40, Scale: ScaleMinor, Progression: []int{0, 5}, Bars: make([]RipBar, 6), Lines: []RipLine{{Name: "melody"}}}
 	for b := range r.Bars {
 		r.Bars[b].Drums[InstrKick] = []Step{{Pos: 0, Vel: 1}, {Pos: 8, Vel: 1}}
 		if b%3 == 2 { // every third bar a snare joins: one hit in three differs
 			r.Bars[b].Drums[InstrSnare] = []Step{{Pos: 4, Vel: 0.9}}
 		}
 		if b < 4 {
-			r.Bars[b].Melody = []Step{{Pos: 0, Vel: 0.8, Deg: b % 2, Oct: 2, Dur: 4}}
+			r.Bars[b].Lines = [][]Step{{{Pos: 0, Vel: 0.8, Deg: b % 2, Oct: 2, Dur: 4}}}
 		}
 	}
 	// four items a tenth apart: the pairs join at 0.1 and the pairs at 0.2 by
@@ -2540,8 +2631,8 @@ func TestStepAccidentalKeepsAPitchOffTheKey(t *testing.T) {
 	if err != nil || len(pats) != 1 || len(pats[0].Tracks) != 1 || pats[0].Tracks[0].Events[0].Acc != 1 {
 		t.Fatalf("a document's acc: %v %+v", err, pats)
 	}
-	plain := &RipBar{Melody: []Step{{Pos: 0, Vel: 0.9, Deg: 1, Oct: 1}}}
-	sharp := &RipBar{Melody: []Step{{Pos: 0, Vel: 0.9, Deg: 1, Oct: 1, Acc: 1}}}
+	plain := &RipBar{Lines: [][]Step{{{Pos: 0, Vel: 0.9, Deg: 1, Oct: 1}}}}
+	sharp := &RipBar{Lines: [][]Step{{{Pos: 0, Vel: 0.9, Deg: 1, Oct: 1, Acc: 1}}}}
 	a := &Rip{BPM: 120, Root: 40, Scale: ScalePhrygian, Bars: []RipBar{*plain}}
 	b := &Rip{BPM: 120, Root: 40, Scale: ScalePhrygian, Bars: []RipBar{*sharp}}
 	if d := BarDistance(plain, sharp); d <= 0 || CompareRips(a, b).Melody >= 1 || CompareRips(b, b).Melody != 1 {
@@ -2693,11 +2784,11 @@ func TestRipOpensAPickupBar(t *testing.T) {
 		t.Fatal(err)
 	}
 	score := CompareRips(r, want)
-	t.Logf("downbeat %.2fs bars %d score %+v, pickup melody %v", r.Downbeat, len(r.Bars), score, r.Bars[0].Melody)
-	if r.Downbeat >= 0 || len(r.Bars) != bars || len(r.Bars[0].Melody) < 2 {
-		t.Fatalf("downbeat %.2fs, %d bars, pickup melody %v", r.Downbeat, len(r.Bars), r.Bars[0].Melody)
+	t.Logf("downbeat %.2fs bars %d score %+v, pickup melody %v", r.Downbeat, len(r.Bars), score, r.Bars[0].Lines[0])
+	if r.Downbeat >= 0 || len(r.Bars) != bars || len(r.Bars[0].Lines[0]) < 2 {
+		t.Fatalf("downbeat %.2fs, %d bars, pickup melody %v", r.Downbeat, len(r.Bars), r.Bars[0].Lines[0])
 	}
-	for _, st := range r.Bars[0].Melody {
+	for _, st := range r.Bars[0].Lines[0] {
 		if st.Pos < 8 {
 			t.Errorf("a note at step %d of the pickup bar, before the recording starts", st.Pos)
 		}
@@ -2796,7 +2887,7 @@ func TestWhatIsHeardAtTheStartKeepsItsNearestStep(t *testing.T) {
 				for part, c := range []struct {
 					of    func(*RipBar) []Step
 					heard []float64
-				}{{func(b *RipBar) []Step { return b.Drums[InstrKick] }, kicks}, {func(b *RipBar) []Step { return append(slices.Clone(b.Melody), b.Under...) }, starts}} {
+				}{{func(b *RipBar) []Step { return b.Drums[InstrKick] }, kicks}, {func(b *RipBar) []Step { return append(slices.Clone(b.Lines[0]), b.Lines[1]...) }, starts}} {
 					heard := slices.DeleteFunc(slices.Clone(c.heard), func(at float64) bool { return at >= r.Beats[len(r.Beats)-1]-half })
 					var stated []float64
 					first, fb, fs := math.Inf(1), -1, Step{}
@@ -2828,7 +2919,7 @@ func TestWhatIsHeardAtTheStartKeepsItsNearestStep(t *testing.T) {
 				}
 				var file bytes.Buffer
 				hits := r.Hits()
-				if err := WriteMIDI(&file, r.Notes, hits, r.BPM, r.Meter); err != nil {
+				if err := WriteMIDI(&file, r.Notes, r.Lines, hits, r.BPM, r.Meter); err != nil {
 					t.Errorf("%s: %v", name, err)
 					continue
 				}
