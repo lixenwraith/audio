@@ -33,6 +33,7 @@ const (
 	cmdMusicTap // w receives the music bus alone, as it plays; nil detaches
 	cmdKit      // bind each drum to a sound and its takes
 	cmdBinaural // the bed's carrier, beat and level, each glided to
+	cmdDrone    // a slot's sound, level and placement; no sound lets it go
 )
 
 // audioCmd is the unified control/play message consumed by the mixer goroutine
@@ -43,9 +44,9 @@ type audioCmd struct {
 	pattern PatternID
 	instr   InstrumentType
 	tier    Intensity // arrangement tier
-	slot    int8      // sequencer slot
-	f1      float64   // play volume | swing | music volume | note velocity
-	place   placing   // cmdPlay: where the sound sounds
+	slot    int8      // sequencer slot | drone slot
+	f1      float64   // play volume | swing | music volume | note velocity | drone level
+	place   placing   // cmdPlay, cmdDrone: where the sound sounds
 	i1      int       // bpm | crossfade | midi note | harmony root | meter's beats
 	i2      int       // duration samples | scale | mask value | meter's note
 	ints    []int     // harmony progression

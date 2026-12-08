@@ -39,6 +39,9 @@ func ValidateSound(d *SoundDef) error {
 			return e("velocities %v: want ascending in (0,1]", d.Velocities)
 		}
 	}
+	if d.Loop && len(d.Velocities) > 0 {
+		return e("velocities set together with loop")
+	}
 	if d.Raw && d.Norm != 0 {
 		return e("norm set together with raw")
 	}

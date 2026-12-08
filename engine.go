@@ -226,6 +226,8 @@ func (ae *AudioEngine) Start() error {
 	ae.mixer.sequencer.arr = arr // before the mix goroutine exists
 	ae.mixer.awaiting = behind
 	ae.mixer.SetMusicMuted(ae.musicMuted.Load())
+	ae.mixer.SetSfxMuted(ae.sfxMuted.Load())
+	ae.mixer.SetSfxVolume(ae.SfxVolume())
 	ae.mixer.SetPaused(ae.paused.Load())
 	for _, c := range ae.preStart {
 		ae.mixer.Send(c)
@@ -589,6 +591,38 @@ func (ae *AudioEngine) PlayAt(id SoundID, at Placement) bool {
 	return true
 }
 
+// Drone is a sound held sounding in a slot until let go: Sound repeats from its
+// start as it ends, at Level of its sfx level under the sfx volume, placed as At.
+// One that sets loop repeats without a seam. No sound or no level is no drone.
+type Drone struct {
+	Sound SoundID
+	Level float64
+	At    Placement
+}
+
+// SetDrone holds d in one of the DroneSlots, moving the level and placement of
+// the one it holds to d's as it sounds; another sound fades that one out before
+// it begins. Drones duck no music, are silent under the sfx mute and hold through
+// a pause. It reports whether a running engine took it.
+func (ae *AudioEngine) SetDrone(slot int, d Drone) bool {
+	if slot < 0 || slot >= DroneSlots || !ae.running.Load() || ae.silentMode.Load() || ae.mixer == nil {
+		return false
+	}
+	vol := 0.0
+	ae.mu.RLock()
+	if d.Sound > 0 && int(d.Sound) < len(ae.levels) && d.Level > 0 {
+		vol = min(d.Level, 1) * ae.levels[d.Sound]
+	}
+	ae.mu.RUnlock()
+	if g := bounded(d.At.Gain, MaxPlacedAttenuation); g < 0 {
+		vol *= math.Pow(10, g/20)
+	}
+	if vol == 0 {
+		d.Sound = SoundNone
+	}
+	return ae.mixer.Send(audioCmd{op: cmdDrone, slot: int8(slot), sound: d.Sound, f1: vol, place: d.At.placing()})
+}
+
 // Rejections returns Play rejection counts, index-aligned with RejectNames.
 func (ae *AudioEngine) Rejections() [RejectCount]uint64 {
 	var out [RejectCount]uint64
@@ -624,7 +658,14 @@ func (ae *AudioEngine) IsEnabled() bool {
 
 func (ae *AudioEngine) IsRunning() bool { return ae.running.Load() }
 
-func (ae *AudioEngine) SetSfxMuted(muted bool) { ae.sfxMuted.Store(muted) }
+// SetSfxMuted refuses each sound effect played while muted and silences the
+// drones, which sound again as it lifts
+func (ae *AudioEngine) SetSfxMuted(muted bool) {
+	ae.sfxMuted.Store(muted)
+	if ae.mixer != nil {
+		ae.mixer.SetSfxMuted(muted)
+	}
+}
 
 func (ae *AudioEngine) SetMusicMuted(muted bool) {
 	ae.musicMuted.Store(muted)
@@ -776,6 +817,9 @@ func (ae *AudioEngine) SetSfxVolume(vol float64) {
 	ae.mu.Lock()
 	ae.config.SfxVolume = vol
 	ae.mu.Unlock()
+	if ae.mixer != nil {
+		ae.mixer.SetSfxVolume(vol)
+	}
 }
 
 // SetConfig replaces config
@@ -788,6 +832,9 @@ func (ae *AudioEngine) SetConfig(cfg *AudioConfig) {
 	ae.config = cfg
 	ae.mu.Unlock()
 	ae.resolveLevels()
+	if ae.mixer != nil {
+		ae.mixer.SetSfxVolume(cfg.SfxVolume)
+	}
 }
 
 // SetIntensity draws a tier's rhythm and melody from its configured pools;

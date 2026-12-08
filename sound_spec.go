@@ -31,6 +31,10 @@ type SoundDef struct {
 	// FixedLength pins every time value against SoundShape.Length and the
 	// length variant walk. Pitch still varies.
 	FixedLength bool `toml:"fixed_length,omitempty"`
+	// Loop renders one take at the spec's own pitch and length that repeats
+	// without a seam, its tail folded into its head over LoopSeam: what a drone
+	// holds. A rate that fits the duration a whole number of times comes round whole.
+	Loop bool `toml:"loop,omitempty"`
 
 	// Variants is the pre-rendered take count; 0 = SoundVariants.
 	Variants int `toml:"variants,omitempty"`

@@ -81,6 +81,8 @@ type Mixer struct {
 	paused       atomic.Bool
 	musicMuted   atomic.Bool
 	musicRunning atomic.Bool // query mirror for IsMusicPlaying
+	sfxMuted     atomic.Bool
+	sfxVolume    atomic.Uint64 // float64 bits of the engine's sfx volume, which the drones follow
 
 	played  atomic.Uint64
 	dropped atomic.Uint64
@@ -118,6 +120,7 @@ type Mixer struct {
 	sfxBuf     [2][]float64 // the sfx bus's two ears over one period
 	bed        bed
 	bedBuf     [2][]float64 // the bed's two ears over one period
+	drones     [DroneSlots]drone
 	mixBuf     [2][]float64 // the limited mix's two ears; the tap's while it is written
 	outBytes   []byte
 	musicTap   io.Writer
@@ -178,6 +181,83 @@ func (b *bed) render(left, right []float64) bool {
 	return true
 }
 
+// drone is a sound held sounding in a slot: the take it plays and where its read,
+// level and placement have come to on their way to what SetDrone asked. A slot
+// given another take fades the one it plays out before it begins the new one.
+type drone struct {
+	want  SoundID
+	vol   float64 // the level asked, over the sfx volume
+	to    placing // the placement asked
+	buf   floatBuffer
+	pos   int
+	level float64
+	placing
+}
+
+// set takes what SetDrone asked; no sound, or no level, lets the drone go
+func (d *drone) set(st SoundID, vol float64, at placing) {
+	if st == SoundNone || !(vol > 0) {
+		d.want, d.vol = SoundNone, 0
+		return
+	}
+	if at.coef == 0 {
+		at.coef = 1 // no low-pass is one that passes all, so a cutoff glides in and out
+	}
+	d.want, d.vol, d.to = st, vol, at
+}
+
+// render adds one period of the drone to the ears: take is the take its sound
+// plays now, gain the sfx volume, zero while muted. From silence it begins on
+// take's first sample, placed as asked.
+func (d *drone) render(ears [2][]float64, take floatBuffer, gain float64) {
+	same := len(take) > 0 && len(d.buf) == len(take) && &d.buf[0] == &take[0]
+	silent := d.vol*gain == 0 || len(take) == 0
+	if d.level == 0 && silent {
+		d.buf = nil
+		return
+	}
+	for i := range ears[0] {
+		target := d.vol * gain
+		if !same {
+			target = 0
+		}
+		d.level += (target - d.level) * droneGlide
+		if d.level < DroneFloor && target == 0 {
+			d.level = 0
+			if same || silent {
+				d.buf = nil
+				return
+			}
+			d.buf, d.pos, d.placing, same = take, 0, d.to, true
+			continue
+		}
+		d.ears[0] += (d.to.ears[0] - d.ears[0]) * droneGlide
+		d.ears[1] += (d.to.ears[1] - d.ears[1]) * droneGlide
+		d.step += (d.to.step - d.step) * droneGlide
+		d.coef += (d.to.coef - d.coef) * droneGlide
+		v := d.read() * d.level
+		ears[0][i] += v * d.ears[0]
+		ears[1][i] += v * d.ears[1]
+	}
+}
+
+// read takes the drone's next sample as a placed sound's is read, the take's
+// first sample following its last
+func (d *drone) read() float64 {
+	n := len(d.buf)
+	v := d.buf[d.pos]
+	if d.frac > 0 {
+		v += (d.buf[(d.pos+1)%n] - v) * d.frac
+	}
+	d.poles[0] += (v - d.poles[0]) * d.coef
+	d.poles[1] += (d.poles[0] - d.poles[1]) * d.coef
+	d.frac += d.step
+	whole := math.Floor(d.frac)
+	d.pos = (d.pos + int(whole)) % n
+	d.frac -= whole
+	return d.poles[1]
+}
+
 // NewMixer creates a mixer writing to out
 func NewMixer(out io.Writer, cache *soundCache, k *kit, period time.Duration) *Mixer {
 	m := &Mixer{
@@ -194,6 +274,7 @@ func NewMixer(out io.Writer, cache *soundCache, k *kit, period time.Duration) *M
 		pauseGain: 1.0,
 		duckGain:  1.0,
 	}
+	m.SetSfxVolume(1)
 	n := cache.count()
 	m.sfxVar = make([]uint32, n)
 	m.lastPlay = make([]time.Time, n)
@@ -237,6 +318,8 @@ func (m *Mixer) SwapOutput(w io.Writer) { m.Send(audioCmd{op: cmdSwapOutput, w: 
 
 func (m *Mixer) SetPaused(p bool)        { m.paused.Store(p) }
 func (m *Mixer) SetMusicMuted(mute bool) { m.musicMuted.Store(mute) }
+func (m *Mixer) SetSfxMuted(mute bool)   { m.sfxMuted.Store(mute) }
+func (m *Mixer) SetSfxVolume(v float64)  { m.sfxVolume.Store(math.Float64bits(v)) }
 func (m *Mixer) IsMusicMuted() bool      { return m.musicMuted.Load() }
 func (m *Mixer) Errors() <-chan error    { return m.errChan }
 
@@ -288,14 +371,16 @@ func onePoleCoef(tau time.Duration) float64 {
 	return 1.0 - math.Exp(-1.0/(tau.Seconds()*float64(AudioSampleRate)))
 }
 
-// The mix's ramps a sample: the pause fade's step, the duck's and the bed's
-// glide's one-pole coefficients and the limiter's release
+// The mix's ramps a sample: the pause fade's step, the duck's, the bed's glide's
+// and the drones' one-pole coefficients and the limiter's release
 var (
 	pauseStep = 1.0 / (AudioPauseFade.Seconds() * float64(AudioSampleRate))
 	duckAtk   = onePoleCoef(MusicDuckAttack)
 	duckRel   = onePoleCoef(MusicDuckRelease)
 	limRel    = math.Exp(-1.0 / (LimiterRelease.Seconds() * float64(AudioSampleRate)))
 	bedGlide  = onePoleCoef(BinauralGlide)
+
+	droneGlide = onePoleCoef(DroneGlide)
 )
 
 // loop: drain commands, render, write — one pass per buffer tick
@@ -396,6 +481,8 @@ func (m *Mixer) apply(c audioCmd) {
 		m.kit.bind(c.drums)
 	case cmdBinaural:
 		m.bed.set(c.bed)
+	case cmdDrone:
+		m.drones[c.slot].set(c.sound, c.f1, c.place)
 	}
 }
 
@@ -459,7 +546,7 @@ func (m *Mixer) startSound(st SoundID, vol float64, at placing) {
 	m.admit(activeSound{st: st, buffer: buf, volume: vol * m.rapidVol[st], placing: at})
 }
 
-// renderTick renders one buffer: music bus and bed, sfx bus, duck, pause, limit, write
+// renderTick renders one buffer: music bus and bed, sfx bus and drones, duck, pause, limit, write
 func (m *Mixer) renderTick() {
 	left, right := m.mixBuf[0], m.mixBuf[1]
 	isPaused := m.paused.Load()
@@ -491,6 +578,21 @@ func (m *Mixer) renderTick() {
 	sfxLive := len(m.active) > 0
 	if sfxLive {
 		m.active = m.mixActive(m.sfxBuf)
+	}
+	// The drones join the sfx bus and duck nothing; each holds where the pause left it
+	if !isPaused || m.pauseGain > 0 {
+		gain := math.Float64frombits(m.sfxVolume.Load())
+		if m.sfxMuted.Load() {
+			gain = 0
+		}
+		for i := range m.drones {
+			d := &m.drones[i]
+			var take floatBuffer
+			if vars := m.cache.variants(d.want); len(vars) > 0 {
+				take = vars[0]
+			}
+			d.render(m.sfxBuf, take, gain)
+		}
 	}
 
 	// sidechain duck — music dips under sounding sfx
