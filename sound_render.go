@@ -297,6 +297,10 @@ func takeVariances(d *SoundDef, p SoundShape, vel float64) []variance {
 	if d.FixedLength {
 		bl, lw = 1.0, 0
 	}
+	if d.Loop {
+		// one take at its own pitch and length: a walk would move its rates off the seam
+		n, bl, pw, lw = 1, 1.0, 0, 0
+	}
 	sr := rand.New(rand.NewPCG(fnv64a(d.Name), 0))
 	at := sr.Perm(n)
 	out := make([]variance, n)
@@ -322,7 +326,7 @@ func RenderPreview(d *SoundDef, p SoundShape) ([]float64, error) {
 		return nil, err
 	}
 	bp, bl := norm(p.Pitch), norm(p.Length)
-	if d.FixedLength {
+	if d.FixedLength || d.Loop {
 		bl = 1.0
 	}
 	v := variance{
@@ -338,6 +342,12 @@ func RenderPreview(d *SoundDef, p SoundShape) ([]float64, error) {
 func renderSound(d *SoundDef, v variance, rng *rand.Rand) floatBuffer {
 	ts := v.length
 	total := samplesOf(d.totalSeconds() * ts)
+	// A loop renders on past its end by the seam, which foldSeam lays over its head
+	seam := 0
+	if d.Loop {
+		seam = min(samplesOf(LoopSeam.Seconds()), total/2)
+		total += seam
+	}
 	master := make(floatBuffer, total)
 
 	buses := make(map[string]floatBuffer, len(d.Bus))
@@ -373,10 +383,22 @@ func renderSound(d *SoundDef, v variance, rng *rand.Rand) floatBuffer {
 
 	applyChain(master, d.Chain, v, ts)
 	sanitize(master)
+	master = foldSeam(master, seam)
 	if !d.Raw {
 		normalizePeak(master, normOf(d.Norm))
 	}
 	return master
+}
+
+// foldSeam cuts the seam off b's end and crosses it into b's head, so the sample
+// after the last is the first: what followed the end fades into what began
+func foldSeam(b floatBuffer, seam int) floatBuffer {
+	total := len(b) - seam
+	for i := range seam {
+		w := float64(i) / float64(seam)
+		b[i] = b[total+i]*(1-w) + b[i]*w
+	}
+	return b[:total:total]
 }
 
 func busOf(master floatBuffer, buses map[string]floatBuffer, name string) floatBuffer {

@@ -54,8 +54,8 @@ beside them, as vif does with the bank in its assets.
   another, 441 frames per 10 ms (2,205 at 50).
 
 Every mixer pass drains pending commands, renders music and sfx into separate
-floating-point buses, sidechain-ducks music under sfx, adds the bed's tone to
-each ear, applies the pause gain ramp, holds the two ears under one peak limiter
+floating-point buses, the drones (§5) into the sfx's, sidechain-ducks music
+under sfx, adds the bed's tone to each ear, applies the pause gain ramp, holds the two ears under one peak limiter
 (it follows the louder ear, sees each peak 64 samples ahead and ramps its gain
 over that time, releasing over 80 ms, so stacked kicks duck without a click),
 converts samples, and writes one PCM buffer. The release starts as a peak
@@ -220,6 +220,33 @@ way, the variant read that much faster or slower between its samples; `Cutoff`,
 two one-pole low-passes at that frequency, nothing at 0; and `Gain` in dB, which
 only attenuates. The zero `Placement` is `Play`, to the bit.
 
+A drone is a sound held sounding until it is let go, for what lasts while
+something is so: a hum, an engine, an alarm, a charge building. `SetDrone` holds
+one in each of `DroneSlots` (8), a `Drone` of a sound, a level and a
+`Placement`, and is called again whenever any of them moves:
+
+- the sound repeats from its start as it ends, its first variant, read as a
+  placed sfx is read, the take's first sample following its last;
+- its level is the drone's `Level`, at most 1, of the sound's sfx level
+  (`SfxLevels`) under the sfx volume as that stands, less the placement's gain;
+- a new level, pan, pitch or cutoff is glided to with a time constant of 60 ms
+  (`DroneGlide`), so a caller may move them every tick of its own without a
+  step, and a drone let go, by no sound or no level, fades the same way and is
+  silent once under `DroneFloor`;
+- another sound given to a slot waits for the one sounding to fade, then begins
+  from its start: two sounds that should cross take two slots and their levels;
+- a sound defined again fades out and comes back as defined;
+- drones join the sfx bus and duck no music. The sfx mute silences them and
+  they begin again as it lifts; a pause holds each where it stood.
+
+A sound that sets `loop` is rendered for that: one take at the spec's own pitch
+and length, whatever its variants, walks and shape, rendered on past its end by
+`LoopSeam` (50 ms, at most half the sound), that tail crossed into its head, so
+the sample after its last is its first. An oscillator, a vibrato or an `am`
+whose rate fits the duration a whole number of times comes round exactly; one
+that does not, and noise, cross over the seam. A drone of a sound without it
+plays that sound again and again, its envelope with it, as an alarm repeats.
+
 Sound IDs are process-local registration values: configuration and persistent
 documents name sounds, and `SoundID` resolves a name once `Start` has frozen the
 registry. A name an embedder resolves only as it plays skips the resolution of
@@ -296,7 +323,8 @@ all the genes, with those held and from the bank's own preview:
 
 Sfx and music have independent mute bits (`SetSfxMuted`, `SetMusicMuted`). Pause
 (`SetPaused`) is an output state: it ramps the master gain over 250 ms, and music
-plays out the ramp, then freezes with its position kept for resume. `FadeOut`
+and the drones (§5) play out the ramp, then freeze with their position kept for
+resume. `FadeOut`
 fades the same way and waits it out before a `Stop`, so a run that ends does not
 cut its sound off mid-note.
 
@@ -316,8 +344,8 @@ where an engine starts, is no bed, and both ears are then the one mix to the
 bit while no sfx is placed off the middle (§5). It joins the mix after the
 duck:
 
-    left  = music·duck + bed left  + sfx left
-    right = music·duck + bed right + sfx right      each × pause, then the limiter
+    left  = music·duck + bed left  + sfx left  + drones left
+    right = music·duck + bed right + sfx right + drones right      each × pause, then the limiter
 
 - It sounds while the music does: under the music's mute, its stop and its
   pause, with no mute of its own, and a sounding sfx does not duck it. A mute
@@ -1489,6 +1517,10 @@ For a new sound:
 4. verify rapid-fire, polyphony, mute, pause, silent-backend, and 256-command
    saturation behavior.
 
+For a sound to hold as a drone, set `loop`, give it no envelope and choose its
+duration so that every rate in it (oscillators, vibrato, `am`) fits a whole
+number of times; an embedder gives it a slot of its own among `DroneSlots`.
+
 For a new instrument, author a `[[voice]]` in `bank/voices.toml` or in an
 embedder's sound document and name it in a pattern's track. Keep the sequencer
 unaware of what drives it: tempo, tier and harmony arrive as commands.
@@ -1496,7 +1528,8 @@ unaware of what drives it: tempo, tier and harmony arrive as commands.
 ## 11. Source map
 
 - Engine and backend lifecycle: `engine.go`, `detector.go`, `wav.go`
-- Mixer and sfx admission: `mixer.go`, `cache.go`, `kit.go`, `sound_render.go`
+- Mixer, sfx admission and drones: `mixer.go`, `cache.go`, `kit.go`,
+  `sound_render.go`
 - Sound and voice schema, loading and registries: `sound_spec.go`,
   `sound_valid.go`, `sound_load.go`, `sound_registry.go`, `voice_spec.go`; a
   struck sound from genes, a hit alone and its frames: `struck.go`

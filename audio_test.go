@@ -1561,6 +1561,161 @@ func TestAPlacementsCutoffTakesOffTheHighs(t *testing.T) {
 	}
 }
 
+// TestALoopedSoundRepeatsWithoutASeam: a sound that sets loop renders one take at
+// its own pitch and length whose first sample follows its last as any sample
+// follows the one before, where the same sound without loop steps at its end.
+func TestALoopedSoundRepeatsWithoutASeam(t *testing.T) {
+	const hz, seconds = 100.3, 0.5
+	def := &SoundDef{Name: "hum", Duration: seconds, Raw: true, Loop: true,
+		Layer: []Layer{{Source: Source{Kind: "osc", Wave: "sine", Freq: hz}}}}
+	if err := ValidateSound(def); err != nil {
+		t.Fatal(err)
+	}
+	takes := RenderVariants(def, SoundShape{Pitch: 1, Length: 2})
+	if len(takes) != 1 || len(takes[0]) != samplesOf(seconds) {
+		t.Fatalf("a loop of %g s rendered %d takes, the first of %d samples: want one of %d", seconds, len(takes), len(takes[0]), samplesOf(seconds))
+	}
+	x, steepest := takes[0], 2*math.Pi*hz/AudioSampleRate
+	if seam := math.Abs(x[0] - x[len(x)-1]); seam > 1.01*steepest {
+		t.Errorf("the loop steps %.4f from its last sample to its first, a %g Hz tone's steepest being %.4f", seam, hz, steepest)
+	}
+	if _, off := toneAt(x[len(x)/2:], hz); math.Abs(off) > 0.05 {
+		t.Errorf("the loop plays %.3f Hz off the %g it was written at", off, hz)
+	}
+	plain := *def
+	plain.Loop, plain.Variants = false, 1
+	if y := RenderVariants(&plain, SoundShape{})[0]; math.Abs(y[0]-y[len(y)-1]) < 10*steepest {
+		t.Errorf("the same sound without loop steps only %.4f at its end: the test's tone proves no seam", math.Abs(y[0]-y[len(y)-1]))
+	}
+	def.Velocities = []float64{0.5, 1}
+	if ValidateSound(def) == nil {
+		t.Error("a loop with velocity layers validates")
+	}
+}
+
+// droneTone is a take a drone repeats whole: a quarter second of a sine at half
+// scale, which a multiple of 4 Hz fills with whole cycles
+func droneTone(hz float64) floatBuffer {
+	tone := make(floatBuffer, AudioSampleRate/4)
+	for i := range tone {
+		tone[i] = 0.5 * math.Sin(2*math.Pi*hz*float64(i)/AudioSampleRate)
+	}
+	return tone
+}
+
+// droneMixer is a mixer no goroutine runs, its music silent, holding each take
+// as a sound of its own from SoundID 1
+func droneMixer(t *testing.T, out io.Writer, takes ...floatBuffer) *Mixer {
+	t.Helper()
+	m, _ := handMixer(t, out)
+	m.sequencer.SetPattern(slotBass, PatternSilence, 0, false)
+	for i, take := range takes {
+		m.cache.replace(SoundID(i+1), []floatBuffer{take})
+	}
+	return m
+}
+
+func setDrone(m *Mixer, slot int, st SoundID, vol float64, at Placement) {
+	m.apply(audioCmd{op: cmdDrone, slot: int8(slot), sound: st, f1: vol, place: at.placing()})
+}
+
+// TestADroneRepeatsItsSoundAtTheLevelAsked: a drone plays its take over and over
+// as one tone at its level under the sfx volume, silent under the sfx mute and
+// back as it lifts, and ducks no music while it sounds.
+func TestADroneRepeatsItsSoundAtTheLevelAsked(t *testing.T) {
+	const hz, vol, sfx = 220.0, 0.8, 0.5
+	var stream bytes.Buffer
+	m := droneMixer(t, &stream, droneTone(hz))
+	m.SetSfxVolume(sfx)
+	setDrone(m, 0, 1, vol, Placement{})
+	second := int(time.Second / AudioBufferDuration)
+	sounding := func(what string, want float64) {
+		t.Helper()
+		stream.Reset()
+		for range 2 * second {
+			m.renderTick()
+		}
+		left, right := ears(stream.Bytes())
+		amp, off := toneAt(left[len(left)/2:], hz)
+		if !slices.Equal(left, right) || math.Abs(amp-want) > 0.01*vol || want > 0 && math.Abs(off) > 0.01 {
+			t.Errorf("%s: the drone plays %.4f, %.3f Hz off %g, want %.4f in both ears alike", what, amp, off, hz, want)
+		}
+	}
+	sounding("held", 0.5*vol*sfx)
+	if m.duckGain != 1 {
+		t.Errorf("a sounding drone ducks the music to %.2f", m.duckGain)
+	}
+	m.SetSfxMuted(true)
+	sounding("muted", 0)
+	m.SetSfxMuted(false)
+	sounding("unmuted", 0.5*vol*sfx)
+}
+
+// TestADroneMovesToWhatIsAskedWithoutAStep: a new level, pan, pitch or cutoff is
+// glided to and another sound waits for the one sounding to fade, so no sample
+// steps further than the tone does; let go, the slot falls silent.
+func TestADroneMovesToWhatIsAskedWithoutAStep(t *testing.T) {
+	const low, high, vol = 220.0, 440.0, 0.8
+	var stream bytes.Buffer
+	m := droneMixer(t, &stream, droneTone(low), droneTone(high))
+	moves := []func(){
+		func() { setDrone(m, 3, 1, vol, Placement{}) },
+		func() { setDrone(m, 3, 1, vol/4, Placement{Pan: -1}) },
+		func() { setDrone(m, 3, 1, vol, Placement{Pan: 0.5, Pitch: 12, Cutoff: 900}) },
+		func() { setDrone(m, 3, 2, vol, Placement{}) },
+		func() { setDrone(m, 3, SoundNone, 0, Placement{}) },
+	}
+	for _, move := range moves {
+		move()
+		for range int(time.Second / AudioBufferDuration) {
+			m.renderTick()
+		}
+	}
+	left, right := ears(stream.Bytes())
+	// an ear's gain is at most the square root of two, the pitch an octave up
+	steepest := 0.5*vol*math.Sqrt2*2*math.Pi*2*high/AudioSampleRate + 2.0/32767
+	for ear, x := range [][]float64{left, right} {
+		for i := 1; i < len(x); i++ {
+			if d := math.Abs(x[i] - x[i-1]); d > steepest {
+				t.Fatalf("ear %d steps %.4f at %.2f s, a tone's steepest being %.4f", ear, d, float64(i)/AudioSampleRate, steepest)
+			}
+		}
+	}
+	at := func(move int) []float64 { return left[(4*move+3)*AudioSampleRate/4 : (move+1)*AudioSampleRate] }
+	if amp, _ := toneAt(at(1), low); math.Abs(amp-0.5*vol/4*math.Sqrt2) > 0.01*vol {
+		t.Errorf("panned hard left at a quarter the level, the left ear plays %.4f, want %.4f", amp, 0.5*vol/4*math.Sqrt2)
+	}
+	if amp, off := toneAt(at(3), high); math.Abs(amp-0.5*vol) > 0.01*vol || math.Abs(off) > 0.01 {
+		t.Errorf("given another sound, the slot plays %.4f, %.3f Hz off %g, want %.4f", amp, off, high, 0.5*vol)
+	}
+	if peak := checkBuffer(t, "let go", at(4)); peak != 0 || m.drones[3].buf != nil {
+		t.Errorf("let go, the slot still sounds at %.5f", peak)
+	}
+}
+
+// TestSetDroneHoldsASoundAtItsSfxLevel: the engine sends a drone at its level of
+// the sound's own sfx level, and refuses a slot it has none of.
+func TestSetDroneHoldsASoundAtItsSfxLevel(t *testing.T) {
+	ae := startNullEngine(t, func(c *AudioConfig) { c.SfxLevels = map[string]float64{"bell": 0.6} })
+	if ae.SetDrone(DroneSlots, Drone{Sound: ae.SoundID("bell"), Level: 1}) {
+		t.Error("a slot past the last was taken")
+	}
+	if !ae.SetDrone(1, Drone{Sound: ae.SoundID("bell"), Level: 0.5, At: Placement{Gain: -20}}) || !ae.SetDrone(2, Drone{Sound: ae.SoundID("bell")}) {
+		t.Fatal("a drone was refused")
+	}
+	time.Sleep(3 * AudioBufferDuration)
+	ae.Stop()
+	if !ae.mixer.Wait(testStopWait) {
+		t.Fatal("mix goroutine still running; reading its drones would race")
+	}
+	if d := ae.mixer.drones[1]; d.want != ae.SoundID("bell") || math.Abs(d.vol-0.5*0.6*0.1) > 1e-9 {
+		t.Errorf("the drone is sound %d at %.4f, want %d at %.4f", d.want, d.vol, ae.SoundID("bell"), 0.5*0.6*0.1)
+	}
+	if d := ae.mixer.drones[2]; d.want != SoundNone || d.vol != 0 {
+		t.Errorf("a drone of no level holds sound %d at %.4f", d.want, d.vol)
+	}
+}
+
 // oneNote registers a one-note pattern for a role at the given tiers
 func oneNote(name string, r Role, tiers uint8) PatternID {
 	return RegisterPattern(&Pattern{Name: name, Steps: 16, Role: r, Groups: []string{"g"}, Tiers: tiers,
