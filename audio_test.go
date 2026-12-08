@@ -869,6 +869,38 @@ func TestPlayBufferAuditions(t *testing.T) {
 	}
 }
 
+// TestAStopFadesOutTheBuffersAlone: a stop ends what PlayBuffer started over the
+// declick floor, never at a step, and a sound played by name plays on.
+func TestAStopFadesOutTheBuffersAlone(t *testing.T) {
+	var out bytes.Buffer
+	m := NewMixer(&out, newSoundCache(), nil, AudioBufferDuration)
+	m.admit(activeSound{st: 1, buffer: make(floatBuffer, AudioSampleRate), volume: 1, placing: Placement{}.placing()})
+	level := make(floatBuffer, AudioSampleRate)
+	for i := range level {
+		level[i] = 0.3
+	}
+	m.apply(audioCmd{op: cmdPlayBuffer, buf: level, f1: 1})
+	m.renderTick()
+	m.apply(audioCmd{op: cmdStopBuffers})
+	m.renderTick()
+	var playing []SoundID
+	for _, s := range m.active {
+		playing = append(playing, s.st)
+	}
+	moved := slices.IndexFunc(level, func(v float64) bool { return v != 0.3 })
+	if len(playing) != 1 || playing[0] != 1 || moved >= 0 {
+		t.Fatalf("after the stop the sounds playing are %v, and the buffer's sample %d moved; want sound 1 alone, the buffer as handed", playing, moved)
+	}
+	left, _ := ears(out.Bytes())
+	worst := 0.0
+	for i := LimiterLookahead + 1; i < len(left); i++ {
+		worst = max(worst, math.Abs(left[i]-left[i-1]))
+	}
+	if last := left[len(left)-1]; worst > 0.01 || last != 0 {
+		t.Errorf("the stop steps the stream by %.4f and leaves it at %.4f, want a fade under 0.01 to silence", worst, last)
+	}
+}
+
 // TestHeldTierVariesDrawnSlots is the rule that a tier held for a phrase moves on to
 // another member of a pool, while a slot placed explicitly stays where it was put.
 func TestHeldTierVariesDrawnSlots(t *testing.T) {

@@ -1073,6 +1073,15 @@ func (ae *AudioEngine) PlayBuffer(buf []float64, volume float64) bool {
 	return ae.mixer.Send(audioCmd{op: cmdPlayBuffer, buf: buf, f1: vol})
 }
 
+// StopBuffers ends every buffer PlayBuffer started, each faded out over a few
+// milliseconds; the music, the drones and sounds played by name play on.
+func (ae *AudioEngine) StopBuffers() bool {
+	if !ae.running.Load() || ae.mixer == nil {
+		return false
+	}
+	return ae.mixer.Send(audioCmd{op: cmdStopBuffers})
+}
+
 // SetSoundShape updates render shaping for one sound and re-renders it. This
 // is the slider-drag path: shaping is a render-time input, so it cannot be
 // applied at playback.
