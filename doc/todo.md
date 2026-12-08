@@ -328,14 +328,14 @@ move on recordings through a notes model whose cents head writes such notes.
 A notes model with the heads says what plays each pitch, and a note carries its
 voice ([Audio §9](audio.md#9-ripping-a-recording)). What is left:
 
-- The lines are still filed by register, so a line two instruments share takes
-  the mean of their genes, a voice neither plays. Lines by voice is the next
-  step ([Stapes' rip design
+- The lines are dealt by player (`players`), a player being a family and a line
+  each: two players of one family (a lead and a chord guitar) share a line and
+  its voice, and a family that names a few false notes is a line of their own. A
+  player told by more than its family (its wave and genes) is the next step
+  ([Stapes' rip design
   §7](https://github.com/lixenwraith/stapes/blob/main/doc/rip-design.md#7-plan)).
-- A live rip's notes carry no voice and its melody and under lines share their
-  register's mean: `freeze` lays its notes out without it. The smallest close:
-  the frozen notes keep `ripNote.said` and `Final` parts the register as
-  `Samples` does.
+- A live rip's notes carry no voice: `freeze` lays them out without it. The
+  smallest close: each frozen note's `RipNote.Voice` from its `ripNote.said`.
 - The measure is one number for every family, written in the weight file as a
   frame head of no weights, and a measure a family fits the same head at eight
   values. A file states constants by name since `transformer`'s version 6, as

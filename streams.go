@@ -1,18 +1,21 @@
 package audio
 
 import (
+	"cmp"
 	"math"
 	"slices"
 )
 
-// LeadRule names which of the melody register's two lines a rip calls the
-// melody: the busier by default, the most notes for its sounding time, since the
-// ear follows the line that moves over held notes; or the higher, lower, louder,
-// softer, longer or shorter in its notes, when the listener knows the piece.
+// LeadRule names which line a rip calls the melody: by default the singer's where
+// the front end hears one, else of its players' the one of the most notes, and of a
+// register's two lines the busier, the most notes for its sounding time, since the
+// ear follows the line that moves over held notes; or the busier, higher, lower,
+// louder, softer, longer or shorter in its notes, when the listener knows the piece.
 type LeadRule int
 
 const (
-	LeadBusy LeadRule = iota // the line with more notes a second of its sounding, the one that moves
+	LeadSung LeadRule = iota // the line a singer plays, else the one of the most notes, a register's the busier
+	LeadBusy                 // the line with more notes a second of its sounding, the one that moves
 	LeadHigh                 // the line whose notes sit higher on average
 	LeadLow
 	LeadLoud // the line whose notes are stronger on average
@@ -21,11 +24,11 @@ const (
 	LeadShort
 )
 
-var leadWords = [...]string{"busy", "high", "low", "loud", "soft", "long", "short"}
+var leadWords = [...]string{"sung", "busy", "high", "low", "loud", "soft", "long", "short"}
 
 func (l LeadRule) String() string {
 	if l < 0 || int(l) >= len(leadWords) {
-		return "busy"
+		return "sung"
 	}
 	return leadWords[l]
 }
@@ -34,6 +37,33 @@ func (l LeadRule) String() string {
 func ParseLeadRule(s string) (LeadRule, bool) {
 	i := slices.Index(leadWords[:], s)
 	return LeadRule(max(i, 0)), i >= 0
+}
+
+// leadScore is how far a line's notes are what lead calls the melody, the
+// busier's where it names no singer
+func leadScore(notes []ripNote, hop float64, lead LeadRule) float64 {
+	var count, strength, pitch, sounding float64
+	for _, n := range notes {
+		count++
+		strength += n.strength
+		pitch += float64(n.midi)
+		sounding += float64(n.end-n.start) * hop
+	}
+	switch lead {
+	case LeadHigh:
+		return pitch / count
+	case LeadLow:
+		return -pitch / count
+	case LeadLoud:
+		return strength / count
+	case LeadSoft:
+		return -strength / count
+	case LeadLong:
+		return sounding / count
+	case LeadShort:
+		return -sounding / count
+	}
+	return count / math.Max(sounding, hop)
 }
 
 // The costs a stream pays, each about one for a clear difference: an octave
@@ -145,39 +175,110 @@ func streams(notes []ripNote, hop float64, lead LeadRule) []ripNote {
 		}
 	}
 	// which stream is the lead
-	var count, strength, pitch, sounding [2]float64
-	for k, s := range stream {
-		count[s]++
-		strength[s] += notes[k].strength
-		pitch[s] += float64(notes[k].midi)
-		sounding[s] += sec(notes[k].end - notes[k].start)
+	var parted [2][]ripNote
+	for k, st := range stream {
+		parted[st] = append(parted[st], notes[k])
 	}
-	if count[1] == 0 {
+	if len(parted[1]) == 0 {
 		return notes
 	}
-	score := func(s int) float64 {
-		switch lead {
-		case LeadHigh:
-			return pitch[s] / count[s]
-		case LeadLow:
-			return -pitch[s] / count[s]
-		case LeadLoud:
-			return strength[s] / count[s]
-		case LeadSoft:
-			return -strength[s] / count[s]
-		case LeadLong:
-			return sounding[s] / count[s]
-		case LeadShort:
-			return -sounding[s] / count[s]
-		}
-		return count[s] / math.Max(sounding[s], hop)
-	}
 	leadStream := 0
-	if score(1) > score(0) {
+	if leadScore(parted[1], hop, lead) > leadScore(parted[0], hop, lead) {
 		leadStream = 1
 	}
 	for k := range notes {
 		notes[k].second = stream[k] != leadStream
 	}
 	return notes
+}
+
+// players tells each of a rip's notes, both registers', its line by who plays
+// it (ripNote.line, -1 the bass), as the front end says (ripNote.said): a note's
+// player is the family it names highest, and each player a line, a note told
+// nothing the line of the told note that starts nearest it. A bass's line is the
+// bass, every other over it, the one lead names the melody, the rest by how long
+// each is heard; the registers' lists stay as the decoders read them. Where the
+// front end tells no note, the bass register is the bass and streams parts the rest.
+func players(bass, melody []ripNote, hop float64, lead LeadRule) (b, m []ripNote, lines []string) {
+	names := len(RipFamilies) - 1
+	all := slices.Concat(bass, melody) // a copy, the bass's first
+	family := make([]int, len(all))
+	heard := make([]float64, names)
+	for i, n := range all {
+		family[i] = -1
+		if n.said != nil && slices.Max(n.said[:names]) > 0 {
+			family[i] = slices.Index(n.said[:names], slices.Max(n.said[:names]))
+			heard[family[i]] += float64(n.end - n.start)
+		}
+	}
+	if slices.Max(heard) == 0 {
+		melody = streams(melody, hop, lead)
+		for i := range melody {
+			melody[i].line = 0
+			if melody[i].second {
+				melody[i].line = 1
+			}
+		}
+		for i := range bass {
+			bass[i].line = -1
+		}
+		return bass, melody, []string{"melody", "under"}
+	}
+	told := slices.Clone(family)
+	for i, n := range all {
+		if told[i] >= 0 {
+			continue
+		}
+		best := math.MaxInt
+		for j, o := range all {
+			if d := max(o.start-n.start, n.start-o.start); told[j] >= 0 && d < best {
+				best, family[i] = d, told[j]
+			}
+		}
+	}
+	low := slices.Index(RipFamilies[:], "bass")
+	var upper []int // the players over the bass, the melody first, then by how long each is heard
+	for k := range names {
+		if k != low && heard[k] > 0 {
+			upper = append(upper, k)
+		}
+	}
+	slices.SortStableFunc(upper, func(x, y int) int { return cmp.Compare(heard[y], heard[x]) })
+	if sung := slices.Index(RipFamilies[:], "voice"); lead == LeadSung && slices.Contains(upper, sung) {
+		upper = append([]int{sung}, slices.DeleteFunc(upper, func(k int) bool { return k == sung })...)
+	} else if len(upper) > 1 {
+		score := make(map[int]float64, len(upper))
+		for _, k := range upper {
+			var played []ripNote
+			for i, n := range all {
+				if family[i] == k {
+					played = append(played, n)
+				}
+			}
+			if score[k] = leadScore(played, hop, lead); lead == LeadSung { // a stray line's few notes are no melody
+				score[k] = float64(len(played))
+			}
+		}
+		top := upper[0]
+		for _, k := range upper[1:] {
+			if score[k] > score[top] {
+				top = k
+			}
+		}
+		upper = append([]int{top}, slices.DeleteFunc(upper, func(k int) bool { return k == top })...)
+	}
+	for _, k := range upper {
+		lines = append(lines, RipFamilies[k])
+	}
+	for i, k := range family {
+		var n *ripNote
+		if i < len(bass) {
+			n = &bass[i]
+		} else {
+			n = &melody[i-len(bass)]
+		}
+		n.line = slices.Index(upper, k) // -1 for the bass's
+		n.second = n.line > 0
+	}
+	return bass, melody, lines
 }

@@ -565,7 +565,7 @@ func TestMIDIWritesAnAddedVoiceOnItsNearest(t *testing.T) {
 func TestAKitsPiecesAreWrittenOnTheirKeys(t *testing.T) {
 	hits := []RipHit{{Start: 0.5, Drum: InstrKick, Vel: 1}, {Start: 1, Drum: InstrTom, Vel: 0.7}, {Start: 1.5, Drum: InstrCymbal, Vel: 0.8}, {Start: 2, Drum: InstrHihat, Vel: 0.5}}
 	var b bytes.Buffer
-	if err := WriteMIDI(&b, nil, hits, 120, Meter{}); err != nil {
+	if err := WriteMIDI(&b, nil, nil, hits, 120, Meter{}); err != nil {
 		t.Fatal(err)
 	}
 	m, err := ReadMIDI(bytes.NewReader(b.Bytes()))
