@@ -2260,7 +2260,7 @@ func TestSaveWritesTheSessionsInclude(t *testing.T) {
 		want    string
 	}{
 		"kept":    {authoredSounds, []string{"more.toml"}, line},
-		"changed": {authoredSounds, []string{"a.toml", "b.toml"}, "include = [\"a.toml\", \"b.toml\"] # beside this file\n"},
+		"changed": {authoredSounds, []string{"a.toml", "b.toml"}, "include = [ \"a.toml\", \"b.toml\" ] # beside this file\n"},
 		"removed": {authoredSounds, nil, ""},
 		"added":   {bare, []string{"new.toml"}, "include = [\"new.toml\"]\n"},
 	} {

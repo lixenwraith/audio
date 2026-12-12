@@ -1,4 +1,4 @@
-github.com/lixenwraith/toml v0.9.1 h1:hA9RgxJOEgHJFbPKdkd8P/T+hz1fGz/1XvnfflEVVe0=
-github.com/lixenwraith/toml v0.9.1/go.mod h1:itcT/Vt5mwmX9KVGCMsWZr6vbU/JgZ24wV/I0J5cMt0=
-github.com/lixenwraith/transformer v0.9.0 h1:HNSOVWN5ISRCdy/PcH1yWaGpHK/4XchbPHBIeuT5wJc=
-github.com/lixenwraith/transformer v0.9.0/go.mod h1:gcbU3y2ofjrR1uPFqOoFWXeySzMtZJ8HisH3rPb68wk=
+github.com/lixenwraith/toml v0.10.1 h1:mSkGhi3sf0T7Cyh5DhdL44igX8zs+17tLTEQtaBM71g=
+github.com/lixenwraith/toml v0.10.1/go.mod h1:itcT/Vt5mwmX9KVGCMsWZr6vbU/JgZ24wV/I0J5cMt0=
+github.com/lixenwraith/transformer v0.9.2 h1:F+O2BhYa6zWqyzOp27dWQYSXosPZ2ABSoHTzLBHJ8pg=
+github.com/lixenwraith/transformer v0.9.2/go.mod h1:gcbU3y2ofjrR1uPFqOoFWXeySzMtZJ8HisH3rPb68wk=
