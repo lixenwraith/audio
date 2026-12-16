@@ -153,8 +153,9 @@ func noiseLevel(hz, q float64) float64 {
 }
 
 // RenderHit plays take n of a sound struck at velocity vel offline, as a drum
-// voice sounds it: the take of the velocity layer nearest vel, at vel's level.
-func RenderHit(d *SoundDef, p SoundShape, vel float64, n int) ([]float64, error) {
+// voice sounds it: the take of the velocity layer nearest vel, at vel's level,
+// cut to length seconds as a step's Length is, 0 for its whole sound.
+func RenderHit(d *SoundDef, p SoundShape, vel, length float64, n int) ([]float64, error) {
 	if err := ValidateSound(d); err != nil {
 		return nil, err
 	}
@@ -165,8 +166,9 @@ func RenderHit(d *SoundDef, p SoundShape, vel float64, n int) ([]float64, error)
 	vs := takeVariances(d, p, vels[nearestLayer(vels, vel)])
 	i := n % len(vs)
 	out := renderSound(d, vs[i], rand.New(rand.NewPCG(fnv64a(d.Name), uint64(i)+1)))
+	cut := newHitCut(hitSamples(length), len(out))
 	for j := range out {
-		out[j] *= vel
+		out[j] = cut.at(j, out[j]*vel)
 	}
 	return out, nil
 }

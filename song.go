@@ -414,7 +414,7 @@ func (r *Rip) Pattern(name, group string, part RipPart, lo, hi int) *PatternDef 
 			var evs []StepDef
 			for b := lo; b < hi; b++ {
 				for _, s := range r.Bars[b].Drums[d] {
-					evs = append(evs, StepDef{Pos: s.Pos + (b-lo)*bar, Vel: s.Vel})
+					evs = append(evs, StepDef{Pos: s.Pos + (b-lo)*bar, Vel: s.Vel, Length: s.Length})
 				}
 			}
 			if len(evs) > 0 {

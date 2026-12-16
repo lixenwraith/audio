@@ -8,7 +8,7 @@ import (
 
 // TestStruckSoundPlaysAsADrum: a sound from struck genes registers, a kit binds a
 // drum to it, and a hit of it rendered alone is what the drum's voice plays at
-// the hit's velocity, take by take in each velocity layer
+// the hit's velocity, whole and cut to a length, take by take in each layer
 func TestStruckSoundPlaysAsADrum(t *testing.T) {
 	ae := startNullEngine(t)
 	d := StruckFromGenes(slices.Repeat([]float64{0.5}, StruckGeneCount))
@@ -22,19 +22,21 @@ func TestStruckSoundPlaysAsADrum(t *testing.T) {
 	var k kit
 	k.bind(ae.drumSet(ae.config.SoundShapes))
 	for _, vel := range []float64{0.4, 0.7, 1} {
-		v := NewDrumVoice(&k, InstrSnare)
-		for n := range 7 {
-			v.Trigger(VoiceParams{Velocity: vel})
-			var played []float64
-			for s := v.Sample(); v.Active(); s = v.Sample() {
-				played = append(played, s)
-			}
-			hit, err := RenderHit(d, SoundShape{}, vel, n)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if !slices.Equal(hit, played) {
-				t.Fatalf("velocity %v take %d: the hit alone is not what the drum played", vel, n)
+		for _, length := range []float64{0, 0.1} {
+			v := NewDrumVoice(&k, InstrSnare)
+			for n := range 7 {
+				v.Trigger(VoiceParams{Velocity: vel, Duration: hitSamples(length)})
+				var played []float64
+				for s := v.Sample(); v.Active(); s = v.Sample() {
+					played = append(played, s)
+				}
+				hit, err := RenderHit(d, SoundShape{}, vel, length, n)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if !slices.Equal(hit, played) {
+					t.Fatalf("velocity %v length %v take %d: the hit alone is not what the drum played", vel, length, n)
+				}
 			}
 		}
 	}

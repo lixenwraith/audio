@@ -4211,3 +4211,271 @@ func TestFramesWithoutTheHeadsDecodeByTheOnsetsAndTheCues(t *testing.T) {
 		}
 	}
 }
+
+// cymbalFrames are n frames of four beats a bar, forty frames a beat, the kick
+// and the snare on alternate beats, the hihat's line on each of hats, the
+// cymbal's head surer than the hat's on those named, and the struck head on
+// each of those and of own, the cymbal's peaks off the line
+func cymbalFrames(n int, hats, named, own []int) *RipFrames {
+	const beat = 40
+	f := headFrames(n, beat, beat, 0, 4, 0)
+	f.Salience = make([]float32, n*RipPitches)
+	mark := func(v []float64, at int, to float64) {
+		for k := max(at-1, 0); k <= at+1 && k < n; k++ {
+			v[k] = to
+		}
+	}
+	for d := range f.Onset {
+		f.Onset[d] = slices.Repeat([]float64{0.01}, n)
+	}
+	for at := 0; at < n; at += beat {
+		mark(f.Onset[[2]InstrumentType{InstrKick, InstrSnare}[at/beat%2]], at, 0.98)
+	}
+	f.Struck, f.StruckVel = slices.Repeat([]float64{0.01}, n), slices.Repeat([]float64{0.7}, n)
+	for k := range f.Pieces {
+		f.Pieces[k] = slices.Repeat([]float64{0.01}, n)
+	}
+	hat, cym := f.Pieces[1], f.Pieces[2]
+	for _, at := range hats {
+		mark(f.Onset[InstrHihat], at, 0.98)
+		mark(hat, at, 0.9)
+	}
+	for _, at := range slices.Concat(named, own) {
+		mark(cym, at, 0.97)
+		mark(f.Struck, at, 0.99)
+	}
+	return f
+}
+
+// cymbalTake is x, a quiet sine as long as n frames, with a cymbal's wash struck
+// at each frame of rings, a white noise falling by a third of a second
+func cymbalTake(n int, rings ...int) []float64 {
+	x := make([]float64, n*RipHop)
+	for i := range x {
+		x[i] = 0.1 * math.Sin(float64(i)*2*math.Pi*220/RipRate)
+	}
+	rng := rand.New(rand.NewSource(1))
+	for _, at := range rings {
+		for i := at * RipHop; i < len(x); i++ {
+			x[i] += 0.2 * rng.NormFloat64() * math.Exp(-float64(i-at*RipHop)/RipRate/0.3)
+		}
+	}
+	return x
+}
+
+// framesBy is every step-th frame from a up to b
+func framesBy(a, b, step int) []int {
+	var out []int
+	for at := a; at < b; at += step {
+		out = append(out, at)
+	}
+	return out
+}
+
+// TestARepeatedCymbalIsTheHihatsUnlessARideOrItRings: over a hihat's line in
+// eighths, hits whose names alternate are all the hihat's, a run of ten nine of
+// them named is a ride and all the cymbal's, a lone crash stays, and two
+// crashes half a second apart stay where both ring and go where neither does;
+// every hit keeps its time
+func TestARepeatedCymbalIsTheHihatsUnlessARideOrItRings(t *testing.T) {
+	const n = 1200
+	ride := framesBy(440, 640, 20)
+	for _, c := range []struct {
+		what                        string
+		hats, named, rings, cymbals []int
+	}{
+		{"names alternating", framesBy(0, n, 20), framesBy(400, 740, 40), nil, nil},
+		{"a ride", slices.Concat(framesBy(0, 340, 20), ride, framesBy(740, n, 20)), slices.Delete(slices.Clone(ride), 5, 6), nil, ride},
+		{"a lone crash", framesBy(0, n, 20), []int{600}, nil, []int{600}},
+		{"two crashes that ring", framesBy(0, n, 20), []int{600, 640}, []int{600, 640}, []int{600, 640}},
+		{"two crashes that do not", framesBy(0, n, 20), []int{600, 640}, nil, nil},
+	} {
+		r, err := framesRip(Ripper{}, cymbalFrames(n, c.hats, c.named, nil), cymbalTake(n, c.rings...), false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var cymbals []int
+		hats := 0
+		for _, h := range r.Hits() {
+			switch at := int(math.Round(h.Start / RipFrameSec)); h.Drum {
+			case InstrCymbal:
+				cymbals = append(cymbals, at)
+			case InstrHihat:
+				hats++
+			}
+		}
+		near := slices.EqualFunc(cymbals, c.cymbals, func(a, b int) bool { return a-b >= -1 && a-b <= 1 })
+		if !near || hats+len(cymbals) != len(c.hats) {
+			t.Errorf("%s: cymbals on frames %v and %d hats, want %v and the rest of the line's %d", c.what, cymbals, hats, c.cymbals, len(c.hats))
+		}
+	}
+}
+
+// TestANoteHeldThroughAHitDoesNotMakeItRing: a note whose harmonics reach
+// through the treble, held through a hit and swelling at it, stands 14 dB over
+// the treble before the hit; with its harmonics left out the treble's ring
+// keeps no repeated cymbal
+func TestANoteHeldThroughAHitDoesNotMakeItRing(t *testing.T) {
+	const at = 2.0
+	x := make([]float64, 4*RipRate)
+	rng := rand.New(rand.NewSource(1))
+	for i := range x {
+		sec := float64(i) / RipRate
+		v := 0.005 * rng.NormFloat64()
+		swell := 1 + 4*min(max((sec-at+0.01)/0.04, 0), 1)
+		for h := 1.0; h*440 < 11000; h++ {
+			v += swell * 0.2 / h * math.Sin(2*math.Pi*440*h*sec)
+		}
+		x[i] = v
+	}
+	from, to := (at-1)/RipFrameSec, (at+1)/RipFrameSec
+	held := ripNote{start: int(from), end: int(to), midi: 69}
+	if r := newRingReader(x, nil, 0, RipFrameSec).read(at); !r.keeps() {
+		t.Fatalf("the note's treble read alone stands %.1f dB over the sound before, want it to keep a cymbal", r.db())
+	}
+	if r := newRingReader(x, []ripNote{held}, 0, RipFrameSec).read(at); r.keeps() || r.all {
+		t.Errorf("with the note held, the treble's ring stands %.1f dB over %d free bins (all %v): it keeps a cymbal", r.db(), len(r.bins), r.all)
+	}
+}
+
+// TestAShortAndARingingCymbalArePlayedApart: in one bar a lone crash that rings
+// and one that falls under the wash before it are read whole and cut to
+// shortHit, keep those lengths through the song's document, part the bar from
+// one where both ring, and play apart: the cut one is 40 dB quieter past 0.3 s
+func TestAShortAndARingingCymbalArePlayedApart(t *testing.T) {
+	const n = 1200
+	ResetRegistries()
+	r, err := framesRip(Ripper{}, cymbalFrames(n, framesBy(0, n, 20), []int{340, 420}, nil), cymbalTake(n, 340), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var lengths []float64
+	for _, h := range r.Hits() {
+		if h.Drum == InstrCymbal {
+			lengths = append(lengths, h.Length)
+		}
+	}
+	if !slices.Equal(lengths, []float64{0, shortHit}) {
+		t.Fatalf("the crashes' lengths %v, want the ringing one whole and the other %g s", lengths, shortHit)
+	}
+	pats, song := r.Song("c", [RipParts][]int{r.Cluster(RipBeat, 0)})
+	data, err := MarshalPatternFile(&PatternSpecFile{Pattern: pats, Song: []*SongDef{song}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc, err := LoadPatternFile(data)
+	if err != nil || !reflect.DeepEqual(doc.Pattern, pats) {
+		t.Fatalf("the song's patterns came back as %v (%v)", doc.Pattern, err)
+	}
+	bar := slices.IndexFunc(r.Bars, func(b RipBar) bool { return len(b.Drums[InstrCymbal]) == 2 })
+	whole := r.Bars[bar]
+	whole.Drums[InstrCymbal] = []Step{{Pos: whole.Drums[InstrCymbal][0].Pos, Vel: 1}, {Pos: whole.Drums[InstrCymbal][1].Pos, Vel: 1}}
+	if BarDistance(&r.Bars[bar], &whole) == 0 {
+		t.Error("a bar whose crash is cut is the same as one whose crashes both ring")
+	}
+	ae := startNullEngine(t, func(c *AudioConfig) {
+		c.BaseSounds = append(c.BaseSounds, &SoundDef{Name: "cymbal", Duration: 1, Norm: 0.8, Layer: []Layer{
+			{Source: Source{Kind: "noise"}, Chain: []Proc{{Kind: "hp", Freq: 3000}, {Kind: "decay", Tau: 0.3}}}}})
+	})
+	for _, d := range doc.Pattern {
+		p, err := d.Pattern()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := ae.DefinePattern(p); err != nil {
+			t.Fatal(err)
+		}
+	}
+	back := doc.Song[0]
+	tl, err := back.Timeline(PatternIDByName)
+	if err != nil {
+		t.Fatal(err)
+	}
+	heads := back.Heads()
+	out, err := ae.RenderBars(tl, heads, back.Root, back.ScaleID(), back.Chords, 1, []InstrumentType{InstrCymbal})
+	if err != nil {
+		t.Fatal(err)
+	}
+	beats := BeatStarts(heads)
+	var tail []float64
+	for _, s := range r.Bars[bar].Drums[InstrCymbal] {
+		at := beats[bar*r.Meter.Beats()+s.Pos/r.Meter.Beat()] + s.Pos%r.Meter.Beat()*SamplesPerStep(heads[bar].Tempo(s.Pos/r.Meter.Beat()))
+		var e float64
+		for _, v := range out[at+AudioSampleRate*3/10 : at+AudioSampleRate*8/10] {
+			e += v * v
+		}
+		tail = append(tail, e)
+	}
+	if len(tail) != 2 || tail[0] == 0 || tail[1] > 1e-4*tail[0] {
+		t.Errorf("past 0.3 s the ringing crash and the cut one sound %v, want the cut one 40 dB quieter", tail)
+	}
+}
+
+// TestACymbalPlaysAsLoudAsHeard: lone crashes struck in a recording at a gain
+// of the registered cymbal's own take move from the line's velocity by that
+// gain over the recording's mean power against a rip's song's, a ringing one
+// by its ring and short ones by their strokes' median where four are read, down
+// 12 dB at most and never up; three short ones keep the line's velocity
+func TestACymbalPlaysAsLoudAsHeard(t *testing.T) {
+	ResetRegistries()
+	t.Cleanup(ResetRegistries)
+	cym := &SoundDef{Name: "cymbal", Duration: 1, Norm: 0.8, Variants: 1, Layer: []Layer{
+		{Source: Source{Kind: "noise"}, Chain: []Proc{{Kind: "hp", Freq: 3000}, {Kind: "decay", Tau: 0.3}}}}}
+	if _, err := RegisterSound(cym); err != nil {
+		t.Fatal(err)
+	}
+	take, err := RenderHit(cym, SoundShape{}, 1, 0, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	y := resample(take, AudioSampleRate, RipRate)
+	const n, ring = 1200, 900
+	for _, c := range []struct {
+		gain   float64 // of the take, in dB
+		shorts []int   // the frames struck short, before the ringing one's
+		moves  bool    // whether the short ones move
+	}{
+		{-14, nil, false}, {12, nil, false}, {-40, nil, false},
+		{-14, []int{100, 260, 420, 580}, true}, {-14, []int{100, 260, 420}, false},
+	} {
+		g := math.Pow(10, c.gain/20)
+		x := cymbalTake(n)
+		rng := rand.New(rand.NewSource(2))
+		for i, v := range y {
+			x[ring*RipHop+i] += g * v
+		}
+		for _, at := range c.shorts {
+			for i := range y[:int(ringStroke*RipRate)] {
+				x[at*RipHop+i] += g * y[i]
+			}
+			for i := (at - 26) * RipHop; i < at*RipHop+RipRate/2; i++ { // the wash of a hit before, falling under it
+				x[i] += 0.01 * rng.NormFloat64() * math.Exp(-float64(i-(at-26)*RipHop)/RipRate/0.15)
+			}
+		}
+		var mean float64
+		for _, v := range x {
+			mean += v * v / float64(len(x))
+		}
+		moved := min(max(c.gain+10*math.Log10(math.Pow(10, ripPlays/10)/mean), cymbalFloor), 0)
+		r, err := framesRip(Ripper{}, cymbalFrames(n, framesBy(20, n, 40), append(slices.Clone(c.shorts), ring), nil), x, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var vels []float64
+		for _, h := range r.Hits() {
+			if h.Drum == InstrCymbal {
+				vels = append(vels, h.Vel)
+			}
+		}
+		for i, v := range vels {
+			want := 0.0
+			if i == len(vels)-1 || c.moves {
+				want = moved
+			}
+			if len(vels) != len(c.shorts)+1 || math.Abs(20*math.Log10(v)-want) > 0.5 {
+				t.Errorf("take at %+g dB, %d short: velocities %v, want %.3f for those moved", c.gain, len(c.shorts), vels, math.Pow(10, moved/20))
+				break
+			}
+		}
+	}
+}

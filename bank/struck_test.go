@@ -63,7 +63,7 @@ func TestStruckGenesReachTheBankDrums(t *testing.T) {
 		}
 		p := &struckPiece{name: d.Name}
 		for n := range 6 {
-			x, err := audio.RenderHit(d, audio.SoundShape{}, 1, n)
+			x, err := audio.RenderHit(d, audio.SoundShape{}, 1, 0, n)
 			if err != nil {
 				t.Fatal(err)
 			}

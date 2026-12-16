@@ -383,10 +383,11 @@ const RipUnmeasured = -1.0
 
 // RipHit is a drum's hit in seconds of a recording, or a strike of no drum's line
 type RipHit struct {
-	Start float64
-	Drum  InstrumentType // InstrKick, InstrSnare or InstrHihat; -1 for none
-	Vel   float64
-	Key   int // the General MIDI key it is struck on, a file's (ReadMIDI); 0 none, written as its line's first
+	Start  float64
+	Drum   InstrumentType // its drum; -1 for none
+	Vel    float64
+	Key    int     // the General MIDI key it is struck on, a file's (ReadMIDI); 0 none, written as its line's first
+	Length float64 // seconds it sounds, as a step's Length; 0 its whole sound
 }
 
 // Hits are the drums' hits in seconds, each bar's steps placed on its beats
@@ -396,7 +397,7 @@ func (r *Rip) Hits() []RipHit {
 		for d, steps := range bar.Drums {
 			for _, s := range steps {
 				if at, ok := r.stepAt(b, s.Pos); ok {
-					out = append(out, RipHit{Start: at, Drum: InstrumentType(d), Vel: s.Vel})
+					out = append(out, RipHit{Start: at, Drum: InstrumentType(d), Vel: s.Vel, Length: s.Length})
 				}
 			}
 		}
@@ -809,6 +810,7 @@ func (rp Ripper) Samples(x []float64, rate int) (*Rip, error) {
 	}
 	ev.root, ev.scale = f.key(g, p)
 	ev.pieces = f.pieceHits(ev.hits, from, p)
+	ev.hearCymbals(x, f.Hop, f.Tuning)
 	// the pitch paths start late against the onsets the beats were set by: the
 	// notes' median lag comes out before they are quantized
 	r := g.lay(f, x, ev, bpm, g.shift(slices.Concat(ev.melody, ev.bass)), [InstrClap]float64{}, p)
@@ -1205,25 +1207,24 @@ func (g ripGrid) lay(f *RipFrames, x []float64, ev ripEvents, bpm float64, shift
 	for i := range r.Beats {
 		r.Beats[i] = float64(g.beat(i)) * f.Hop
 	}
-	loud = lineLoud(ev.hits, loud) // each whole line's loudest: a hit named a cymbal leaves it as loud as on it
+	loud = lineLoud(ev.hits, loud) // each whole line's loudest: a hit the cymbal takes leaves it as loud as on it
 	hits := ev.hits
-	if named := ev.pieces.cymbal; named != nil { // the hihat's hits a cymbal's head names leave its line
+	if taken := ev.pieces.cymbal; taken != nil { // the hihat's hits the cymbal takes leave its line
 		hits[InstrHihat] = nil
 		for i, h := range ev.hits[InstrHihat] {
-			if !named[i] {
+			if !taken[i] {
 				hits[InstrHihat] = append(hits[InstrHihat], h)
 				continue
 			}
 			ev.trace.hit(StageBars, RipDropped, WhyCymbal, InstrHihat, h.frame, 0)
-			g.hit(r, InstrCymbal, h.frame, hitVel(h.strength, loud[InstrHihat]))
 		}
 	}
 	g.drums(r, hits, loud, ev.trace)
 	for _, h := range ev.pieces.toms {
-		g.hit(r, InstrTom, h.frame, h.strength)
+		g.hit(r, InstrTom, h.frame, h.strength, 0)
 	}
-	for _, h := range ev.pieces.cymbals {
-		g.hit(r, InstrCymbal, h.frame, h.strength)
+	for _, h := range ev.pieces.laid {
+		g.hit(r, h.drum, h.frame, h.vel, h.length)
 	}
 	early := func(n ripNote) ripNote {
 		n.start, n.end = n.start-shift, n.end-shift
@@ -1367,23 +1368,27 @@ func MelDistance(a, b [][]float32) float64 {
 }
 
 // BarDistance is how far two bars are apart, the steps one has and the other
-// lacks over the steps either has, a hit by its drum and step and a note by its
-// step and pitch: zero for the same bar, one for bars sharing nothing.
+// lacks over the steps either has, a hit by its drum, step and length and a note
+// by its step and pitch: zero for the same bar, one for bars sharing nothing.
 func BarDistance(a, b *RipBar) float64 {
-	keys := func(bar *RipBar) map[[5]int]bool {
-		m := map[[5]int]bool{}
+	type key struct {
+		part, pos, deg, oct, acc int
+		length                   float64
+	}
+	keys := func(bar *RipBar) map[key]bool {
+		m := map[key]bool{}
 		for d := range bar.Drums {
 			for _, s := range bar.Drums[d] {
-				m[[5]int{d, s.Pos, 0, 0, 0}] = true
+				m[key{d, s.Pos, 0, 0, 0, s.Length}] = true
 			}
 		}
 		for _, line := range bar.Lines {
 			for _, s := range line {
-				m[[5]int{10, s.Pos, s.Deg, s.Oct, s.Acc}] = true
+				m[key{10, s.Pos, s.Deg, s.Oct, s.Acc, 0}] = true
 			}
 		}
 		for _, s := range bar.Bass {
-			m[[5]int{11, s.Pos, s.Deg, s.Oct, s.Acc}] = true
+			m[key{11, s.Pos, s.Deg, s.Oct, s.Acc, 0}] = true
 		}
 		return m
 	}
@@ -3401,10 +3406,21 @@ func (f *RipFrames) struck(hits [InstrClap][]ripHit, from int, p RipParams) []Ri
 
 // ripPieces are a kit's pieces as pieceHits names them: which of the hihat's
 // hits are a cymbal's, and the toms' and the other cymbals' hits, a hit's
-// strength as hard as the struck head says there
+// strength as hard as the struck head says there. Heard (hearCymbals), cymbal
+// says which of the hihat's the cymbal takes, and laid holds the hits it keeps
+// and those of its own the hihat takes, in time.
 type ripPieces struct {
 	cymbal        []bool // by the hihat's hits, in their order
 	toms, cymbals []ripHit
+	laid          []ripStroke
+}
+
+// ripStroke is a hit as a rip lays it: its drum, frame, velocity and length, 0
+// its whole sound
+type ripStroke struct {
+	drum        InstrumentType
+	frame       int
+	vel, length float64
 }
 
 // pieceHits names what a front end says of a kit's pieces, from the frame the
@@ -3452,13 +3468,374 @@ func (f *RipFrames) pieceHits(hits [InstrClap][]ripHit, from int, p RipParams) r
 	return out
 }
 
+// A cymbal as heard (doc/audio.md §9): the runs the hihat's and the cymbal's
+// hits fall in, the treble a hit adds over the sound before it, the notes'
+// harmonics left out, and how long and how loud a hit the cymbal keeps plays
+const (
+	runGap      = 0.7    // seconds a run's gaps, and a lone cymbal's nearest other, stay within
+	runFit      = 0.2    // the share of a run's median gap, of twice it or of half it, its gaps stay within
+	rideHits    = 8      // the hits a ride's run holds at least,
+	rideShare   = 0.8    // the share of them the cymbal's head named at least
+	ringLo      = 2500.0 // Hz, the treble a ring is read in, to ringHi
+	ringHi      = 11000.0
+	ringBefore  = 0.045 // seconds read before a hit, ending ringGap before it
+	ringGap     = 0.01
+	ringFrom    = 0.03 // seconds after a hit its ring is read from, to ringTo
+	ringTo      = 0.09
+	ringStroke  = 0.02    // seconds from a hit its stroke is read over
+	ringN       = 2048    // the transform every window is read through, 10.8 Hz bins
+	ringFree    = 1.0 / 6 // the share of the treble's bins the notes must leave free to read them alone
+	ringOver    = 4.0     // dB a repeated cymbal's ring stands at to stay one, over the free bins,
+	ringOverAll = 8.0     // or over all of them
+	shortHit    = 0.2     // seconds a hit that does not ring sounds: the bank cymbal's tenth
+	loneHit     = 0.045   // seconds no other drum lands within of a short hit whose stroke is read
+	loneFewest  = 4       // the short hits read so it takes to move every one
+	cymbalFloor = -12.0   // dB a hit's loudness moves down to at most, never up
+	ripPlays    = -16.0   // dB under full scale a rip's song plays at, by its mean power
+)
+
+// ripPieceHit is a hit pieceHits named the hihat's or the cymbal's as
+// hearCymbals reads it: its line index, -1 for the cymbal's own, its velocity
+// as named, the line's or the struck head's, and what it is once heard
+type ripPieceHit struct {
+	frame, line int
+	vel         float64
+	named, ride bool
+	cymbal      bool
+	read        *ringRead
+}
+
+// hearCymbals reads the hits pieceHits named the hihat's line's and the
+// cymbal's as heard, x the recording at RipRate: a ride's run is the cymbal's
+// and a repeated cymbal that does not ring the hihat's, and each hit the cymbal
+// keeps plays as long as heard and as loud, never louder than named
+func (ev *ripEvents) hearCymbals(x []float64, hop, tuning float64) {
+	pc := &ev.pieces
+	if !slices.Contains(pc.cymbal, true) && len(pc.cymbals) == 0 {
+		return
+	}
+	loud := lineLoud(ev.hits, [InstrClap]float64{})[InstrHihat]
+	var hs []ripPieceHit
+	for i, h := range ev.hits[InstrHihat] {
+		hs = append(hs, ripPieceHit{frame: h.frame, line: i, vel: hitVel(h.strength, loud), named: pc.cymbal[i]})
+	}
+	for _, h := range pc.cymbals {
+		hs = append(hs, ripPieceHit{frame: h.frame, line: -1, vel: h.strength, named: true})
+	}
+	slices.SortStableFunc(hs, func(a, b ripPieceHit) int { return a.frame - b.frame })
+	at := make([]float64, len(hs))
+	for i, h := range hs {
+		at[i] = float64(h.frame) * hop
+	}
+	starts := append(ripRuns(at), len(hs))
+	for k := range len(starts) - 1 {
+		run := hs[starts[k]:starts[k+1]]
+		named := 0
+		for _, h := range run {
+			if h.named {
+				named++
+			}
+		}
+		for i := range run {
+			run[i].ride = len(run) >= rideHits && float64(named) >= rideShare*float64(len(run))
+		}
+	}
+	rd := newRingReader(x, slices.Concat(ev.melody, ev.bass), tuning, hop)
+	read := func(i int) *ringRead {
+		if hs[i].read == nil {
+			r := rd.read(hitStart(x, 0, at[i]))
+			hs[i].read = &r
+		}
+		return hs[i].read
+	}
+	for i := range hs {
+		lone := true
+		for j := i - 1; j >= 0 && at[i]-at[j] <= runGap; j-- {
+			lone = lone && !hs[j].named && !hs[j].ride
+		}
+		for j := i + 1; j < len(hs) && at[j]-at[i] <= runGap; j++ {
+			lone = lone && !hs[j].named && !hs[j].ride
+		}
+		hs[i].cymbal = hs[i].ride || hs[i].named && (lone || read(i).keeps())
+	}
+	db := rd.loudness(hs, read, ev.others(hs, hop), at)
+	pc.laid = nil
+	for i, h := range hs {
+		if h.line >= 0 {
+			pc.cymbal[h.line] = h.cymbal
+		}
+		switch {
+		case h.cymbal:
+			length := shortHit
+			if read(i).rings() {
+				length = 0
+			}
+			pc.laid = append(pc.laid, ripStroke{InstrCymbal, h.frame, h.vel * math.Pow(10, db[i]/20), length})
+		case h.line < 0:
+			pc.laid = append(pc.laid, ripStroke{InstrHihat, h.frame, h.vel, 0})
+		}
+	}
+}
+
+// others is the second of every hit, the kick's, the snare's, the toms' and
+// those of hs, in time: what a short hit's stroke is read clear of
+func (ev *ripEvents) others(hs []ripPieceHit, hop float64) []float64 {
+	var out []float64
+	for _, h := range slices.Concat(ev.hits[InstrKick], ev.hits[InstrSnare], ev.pieces.toms) {
+		out = append(out, float64(h.frame)*hop)
+	}
+	for _, h := range hs {
+		out = append(out, float64(h.frame)*hop)
+	}
+	slices.Sort(out)
+	return out
+}
+
+// ripRuns parts hits at the seconds at, in time, into runs, each its first
+// hit's index: a run takes the next hit while their gap is runGap at most and
+// within runFit of its gaps' median so far, of twice it or of half it
+func ripRuns(at []float64) []int {
+	var starts []int
+	var gaps []float64 // the run's, ascending
+	for i := range at {
+		if i > 0 {
+			g := at[i] - at[i-1]
+			if g <= runGap && (len(gaps) == 0 || runFits(g, (gaps[(len(gaps)-1)/2]+gaps[len(gaps)/2])/2)) {
+				j, _ := slices.BinarySearch(gaps, g)
+				gaps = slices.Insert(gaps, j, g)
+				continue
+			}
+		}
+		starts, gaps = append(starts, i), gaps[:0]
+	}
+	return starts
+}
+
+// runFits reports a gap g within runFit of m, of twice it or of half it
+func runFits(g, m float64) bool {
+	for _, t := range [...]float64{m, 2 * m, m / 2} {
+		if math.Abs(g-t) <= runFit*t {
+			return true
+		}
+	}
+	return false
+}
+
+// ringReader reads hits' treble off a recording at RipRate: a window's power
+// at each of the treble's bins, a unit noise reading one, and the bins the
+// notes sounding over a read leave free
+type ringReader struct {
+	x                    []float64
+	notes                []ripNote
+	tuning, hop          float64
+	lo, hi               int       // the treble's bins
+	before, stroke, ring []float64 // each window's Hann
+	re, im               []float64
+}
+
+func newRingReader(x []float64, notes []ripNote, tuning, hop float64) *ringReader {
+	hann := func(sec float64) []float64 {
+		w := make([]float64, int(math.Round(sec*RipRate)))
+		for i := range w {
+			w[i] = 0.5 - 0.5*math.Cos(2*math.Pi*float64(i)/float64(len(w)))
+		}
+		return w
+	}
+	return &ringReader{x: x, notes: notes, tuning: tuning, hop: hop,
+		lo: int(math.Ceil(ringLo * ringN / RipRate)), hi: int(math.Floor(ringHi * ringN / RipRate)),
+		before: hann(ringBefore), stroke: hann(ringStroke), ring: hann(ringTo - ringFrom),
+		re: make([]float64, ringN), im: make([]float64, ringN)}
+}
+
+// power is y's power at each of the treble's bins under window w from sample
+// a, the samples outside y silent
+func (r *ringReader) power(y []float64, a int, w []float64) []float64 {
+	clear(r.re)
+	clear(r.im)
+	var sum float64
+	for i, v := range w {
+		if j := a + i; j >= 0 && j < len(y) {
+			r.re[i] = y[j] * v
+		}
+		sum += v * v
+	}
+	fft(r.re, r.im)
+	out := make([]float64, r.hi-r.lo+1)
+	for k := range out {
+		re, im := r.re[r.lo+k], r.im[r.lo+k]
+		out[k] = (re*re + im*im) / sum
+	}
+	return out
+}
+
+// free is the treble's bins no harmonic of a note sounding from second a to b
+// lies within the shorter window's lobe of
+func (r *ringReader) free(a, b float64) []bool {
+	free := slices.Repeat([]bool{true}, r.hi-r.lo+1)
+	const lobe, bin = 2 / ringBefore, float64(RipRate) / ringN
+	for _, n := range r.notes {
+		cells := n.cells
+		if len(cells) < 2 {
+			cells = []ripVisit{{midi: n.midi, start: n.start, end: n.end}}
+		}
+		for _, c := range cells {
+			if float64(c.start)*r.hop > b || float64(c.end)*r.hop < a {
+				continue
+			}
+			f0 := NoteFreq(c.midi) * math.Pow(2, r.tuning/1200)
+			for h := 1.0; h*f0-lobe <= ringHi; h++ {
+				for k := max(int(math.Ceil((h*f0-lobe)/bin)), r.lo); k <= min(int((h*f0+lobe)/bin), r.hi); k++ {
+					free[k-r.lo] = false
+				}
+			}
+		}
+	}
+	return free
+}
+
+// ringRead is a hit's treble: the bins read, every one where the notes leave
+// under ringFree of them free, and its mean power there over the window before
+// the hit, its stroke's and its ring's
+type ringRead struct {
+	bins                 []int
+	all                  bool
+	before, stroke, ring float64
+}
+
+// read is the treble of a hit that starts t seconds in
+func (r *ringReader) read(t float64) ringRead {
+	at := func(sec float64) int { return int(math.Round(sec * RipRate)) }
+	free := r.free(t-ringGap-ringBefore, t+ringTo)
+	var rd ringRead
+	for k, f := range free {
+		if f {
+			rd.bins = append(rd.bins, k)
+		}
+	}
+	if float64(len(rd.bins)) < ringFree*float64(len(free)) {
+		rd.bins, rd.all = make([]int, len(free)), true
+		for k := range rd.bins {
+			rd.bins[k] = k
+		}
+	}
+	rd.before = meanAt(r.power(r.x, at(t-ringGap-ringBefore), r.before), rd.bins)
+	rd.stroke = meanAt(r.power(r.x, at(t), r.stroke), rd.bins)
+	rd.ring = meanAt(r.power(r.x, at(t+ringFrom), r.ring), rd.bins)
+	return rd
+}
+
+// meanAt is v's mean at the indices at
+func meanAt(v []float64, at []int) float64 {
+	var sum float64
+	for _, k := range at {
+		sum += v[k]
+	}
+	return sum / float64(len(at))
+}
+
+// db is how far the ring stands over the sound before the hit, in dB
+func (rd *ringRead) db() float64 { return 10 * math.Log10((rd.ring+1e-30)/(rd.before+1e-30)) }
+
+// keeps reports a ring that keeps a repeated cymbal the cymbal's
+func (rd *ringRead) keeps() bool {
+	if rd.all {
+		return rd.db() >= ringOverAll
+	}
+	return rd.db() >= ringOver
+}
+
+// rings reports a ring over the sound before at all: the hit plays whole
+func (rd *ringRead) rings() bool { return rd.db() > 0 }
+
+// loudness is the dB each hit the cymbal keeps moves by, cymbalFloor to none:
+// the treble it adds, its ring's where it rings, as a share of the recording's
+// mean power, against what the registered cymbal adds there at its velocity as
+// a share of a rip's song's; a short hit's the median of the stroke's over those
+// no other drum lands within loneHit of, others in seconds, where loneFewest are
+func (r *ringReader) loudness(hs []ripPieceHit, read func(int) *ringRead, others, at []float64) []float64 {
+	db := make([]float64, len(hs))
+	var mean float64
+	for _, v := range r.x {
+		mean += v * v / float64(len(r.x))
+	}
+	if mean == 0 || !slices.ContainsFunc(hs, func(h ripPieceHit) bool { return h.cymbal }) {
+		return db
+	}
+	ref := r.bankCymbal()
+	if ref == nil {
+		return db
+	}
+	clamp := func(v float64) float64 { return min(max(v, cymbalFloor), 0) }
+	var short []int
+	var strokes []float64
+	for i, h := range hs {
+		if !h.cymbal {
+			continue
+		}
+		rd := read(i)
+		if rd.rings() {
+			db[i] = clamp(10 * math.Log10((rd.ring-rd.before)/mean/ref.share(ref.ring, h.vel, rd.bins)))
+			continue
+		}
+		short = append(short, i)
+		lo, _ := slices.BinarySearch(others, at[i]-loneHit)
+		if hi, _ := slices.BinarySearch(others, math.Nextafter(at[i]+loneHit, math.Inf(1))); hi-lo == 1 {
+			strokes = append(strokes, 10*math.Log10(max(rd.stroke-rd.before, 1e-30)/mean/ref.share(ref.stroke, h.vel, rd.bins)))
+		}
+	}
+	if len(strokes) >= loneFewest {
+		for _, i := range short {
+			db[i] = clamp(median(strokes))
+		}
+	}
+	return db
+}
+
+// cymbalRef is the registered cymbal's treble at each velocity layer, its
+// strokes' mean power at each bin over a stroke's window and a ring's: what a
+// rip's song plays a hit the cymbal keeps on
+type cymbalRef struct {
+	vel          []float64
+	stroke, ring [][]float64
+}
+
+// bankCymbal reads the registered cymbal's treble; nil where none is registered
+func (r *ringReader) bankCymbal() *cymbalRef {
+	d := SoundDefByName(drumSoundNames[InstrCymbal])
+	if d == nil {
+		return nil
+	}
+	t := renderTakes(d, SoundShape{}, nil)
+	ref := &cymbalRef{vel: t.vel}
+	for _, takes := range t.layers {
+		stroke, ring := make([]float64, r.hi-r.lo+1), make([]float64, r.hi-r.lo+1)
+		for _, take := range takes {
+			y := resample(take, AudioSampleRate, RipRate)
+			for k, v := range r.power(y, 0, r.stroke) {
+				stroke[k] += v / float64(len(takes))
+			}
+			for k, v := range r.power(y, int(math.Round(ringFrom*RipRate)), r.ring) {
+				ring[k] += v / float64(len(takes))
+			}
+		}
+		ref.stroke, ref.ring = append(ref.stroke, stroke), append(ref.ring, ring)
+	}
+	return ref
+}
+
+// share is the registered cymbal's treble of, its strokes' or its rings', at
+// velocity vel over a read's bins, as a share of a rip's song's mean power
+func (ref *cymbalRef) share(of [][]float64, vel float64, bins []int) float64 {
+	return vel * vel * meanAt(of[nearestLayer(ref.vel, vel)], bins) / math.Pow(10, ripPlays/10)
+}
+
 // drums quantizes the hits to the grid, a hit's velocity its strength against
 // its line's loudest (lineLoud); tr keeps where each went
 func (g *ripGrid) drums(r *Rip, hits [InstrClap][]ripHit, loud [InstrClap]float64, tr *ripTrace) {
 	loud = lineLoud(hits, loud)
 	for d := range hits {
 		for _, h := range hits[d] {
-			bar, step, why := g.hit(r, InstrumentType(d), h.frame, hitVel(h.strength, loud[d]))
+			bar, step, why := g.hit(r, InstrumentType(d), h.frame, hitVel(h.strength, loud[d]), 0)
 			if tr == nil {
 				continue
 			}
@@ -3490,19 +3867,24 @@ func hitVel(strength, loudest float64) float64 {
 	return 0.4 + 0.6*strength/loudest
 }
 
-// hit quantizes a drum's hit to the grid, the louder of two on one step kept:
-// its bar and step, or why it is not laid there
-func (g *ripGrid) hit(r *Rip, d InstrumentType, frame int, vel float64) (bar, step int, why RipWhy) {
+// hit quantizes a drum's hit of a length, 0 its whole sound, to the grid, two on
+// one step one at the louder's velocity and the longer's length: its bar and
+// step, or why it is not laid there
+func (g *ripGrid) hit(r *Rip, d InstrumentType, frame int, vel, length float64) (bar, step int, why RipWhy) {
 	bar, step, ok := g.at(frame)
 	if !ok {
 		return 0, 0, WhyOutside
 	}
 	evs := &r.Bars[bar].Drums[d]
 	if i := slices.IndexFunc(*evs, func(s Step) bool { return s.Pos == step }); i >= 0 {
-		(*evs)[i].Vel = max((*evs)[i].Vel, vel)
+		s := &(*evs)[i]
+		s.Vel = max(s.Vel, vel)
+		if length == 0 || s.Length > 0 && length > s.Length {
+			s.Length = length
+		}
 		return bar, step, WhyHeld
 	}
-	*evs = append(*evs, Step{Pos: step, Vel: vel})
+	*evs = append(*evs, Step{Pos: step, Vel: vel, Length: length})
 	return bar, step, WhyNone
 }
 

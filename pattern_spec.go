@@ -55,7 +55,8 @@ type StepDef struct {
 	// before the glide begins: 0 the whole, 0.75 a scoop at its end; tonal only
 	Bend   float64 `toml:"bend,omitempty"`
 	BendAt float64 `toml:"bend_at,omitempty"`
-	Late   float64 `toml:"late,omitempty"` // the share of a step the onset sounds after pos
+	Late   float64 `toml:"late,omitempty"`   // the share of a step the onset sounds after pos
+	Length float64 `toml:"length,omitempty"` // seconds a drum's hit sounds; 0 = its whole sound
 }
 
 // Signature is the pattern's meter, 4/4 when unnamed or unread
@@ -107,7 +108,7 @@ func (d *PatternDef) Pattern() (*Pattern, error) {
 			tr.Events = make([]Step, n)
 			for j := range td.Event {
 				e := &td.Event[j]
-				tr.Events[j] = Step{Pos: e.Pos, Vel: e.Vel, Deg: e.Deg, Oct: e.Oct, Acc: e.Acc, Dur: e.Dur, Prob: e.Prob, Bend: e.Bend, BendAt: e.BendAt, Late: e.Late}
+				tr.Events[j] = Step{Pos: e.Pos, Vel: e.Vel, Deg: e.Deg, Oct: e.Oct, Acc: e.Acc, Dur: e.Dur, Prob: e.Prob, Bend: e.Bend, BendAt: e.BendAt, Late: e.Late, Length: e.Length}
 			}
 		}
 		p.Tracks = append(p.Tracks, tr)
@@ -142,7 +143,7 @@ func (p *Pattern) Def() *PatternDef {
 			td.Event = make([]StepDef, n)
 			for j := range tr.Events {
 				e := &tr.Events[j]
-				td.Event[j] = StepDef{Pos: e.Pos, Vel: e.Vel, Deg: e.Deg, Oct: e.Oct, Acc: e.Acc, Dur: e.Dur, Prob: e.Prob, Bend: e.Bend, BendAt: e.BendAt, Late: e.Late}
+				td.Event[j] = StepDef{Pos: e.Pos, Vel: e.Vel, Deg: e.Deg, Oct: e.Oct, Acc: e.Acc, Dur: e.Dur, Prob: e.Prob, Bend: e.Bend, BendAt: e.BendAt, Late: e.Late, Length: e.Length}
 			}
 		}
 		d.Track = append(d.Track, td)
@@ -222,6 +223,9 @@ func ValidatePattern(p *Pattern) error {
 			}
 			if !finite(ev.Late) || ev.Late < 0 || ev.Late >= 1 {
 				return e("track %d event %d: late %v outside [0,1)", i, j, ev.Late)
+			}
+			if !finite(ev.Length) || ev.Length < 0 || ev.Length > MaxSoundDuration {
+				return e("track %d event %d: length %v outside [0,%v]", i, j, ev.Length, MaxSoundDuration)
 			}
 			if ev.Late > 0 {
 				late[ev.Pos]++

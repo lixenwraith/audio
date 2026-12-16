@@ -17,9 +17,11 @@ type Voice interface {
 
 // VoiceParams contains trigger parameters
 type VoiceParams struct {
-	Note       int     // MIDI note (ignored for drums)
-	Velocity   float64 // 0.0-1.0
-	Duration   int     // Samples, 0 = instrument default
+	Note     int     // MIDI note (ignored for drums)
+	Velocity float64 // 0.0-1.0
+	// Duration is the samples a tonal note is held, 0 its instrument's default,
+	// and a drum's hit sounds, cut after its stroke, 0 its whole sound
+	Duration   int
 	Instrument InstrumentType
 	// Bend is the semitones the pitch reaches by the end of Duration, linear in
 	// semitones from BendAt, the share of Duration before it moves
@@ -35,6 +37,7 @@ type DrumVoice struct {
 	buffer   floatBuffer
 	pos      int
 	velocity float64
+	cut      hitCut
 	nextVar  uint32 // rotation counter; retrigger picks a different variant
 	active   bool
 }
@@ -53,6 +56,7 @@ func (v *DrumVoice) Trigger(params VoiceParams) {
 	}
 	v.nextVar++
 	v.velocity = params.Velocity
+	v.cut = newHitCut(params.Duration, len(v.buffer))
 	v.pos = 0
 	v.active = true
 }
@@ -62,10 +66,43 @@ func (v *DrumVoice) Sample() float64 {
 		v.active = false
 		return 0
 	}
-	s := v.buffer[v.pos] * v.velocity
+	s := v.cut.at(v.pos, v.buffer[v.pos]*v.velocity)
 	v.pos++
 	return s
 }
+
+// A hit cut to a length keeps its stroke whole for cutHold seconds, then falls
+// cutFall dB more over each length than over its sound's own: it rings its
+// length as its sound rings its own
+const (
+	cutHold = 0.02
+	cutFall = 40.0
+)
+
+// hitCut is a hit's cut as it plays, sample by sample: the factor each sample
+// past the stroke falls by, one where nothing is cut, and the gain come to
+type hitCut struct{ fall, gain float64 }
+
+// newHitCut cuts a take of n samples to m, nothing where m is none or n at most
+func newHitCut(m, n int) hitCut {
+	if m <= 0 || m >= n {
+		return hitCut{fall: 1, gain: 1}
+	}
+	return hitCut{fall: math.Pow(10, -cutFall*(1/float64(m)-1/float64(n))/20), gain: 1}
+}
+
+// at is sample i of the hit, s as its take plays it
+func (c *hitCut) at(i int, s float64) float64 {
+	if c.fall == 1 || i < int(cutHold*AudioSampleRate) {
+		return s
+	}
+	c.gain *= c.fall
+	return s * c.gain
+}
+
+// hitSamples is the samples a drum's hit of length seconds sounds, as a step's
+// Length plays: none for its whole sound
+func hitSamples(length float64) int { return int(math.Round(length * AudioSampleRate)) }
 
 func (v *DrumVoice) Active() bool {
 	return v.active

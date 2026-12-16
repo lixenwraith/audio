@@ -45,19 +45,15 @@ bass, which a model trained on the new corpus is to be benched against.
 ### Review the cymbal's takes for their render time
 
 - Priority: P2
-- Affected files: `bank/drums.toml`, `generator.go`, `sound_render.go`
+- Affected files: `bank/drums.toml`, `rip.go`, `sound_render.go`
 
 The cymbal's 18 takes (six variants at three velocities, 2 s and 22 layers
-each) are three quarters of a start's render: of 0.70 s of one core for vif's sfx
-and the instruments, 0.26 s on four idle cores
-([Audio §5](audio.md#5-sounds-and-sound-effects)). A start that renders behind
+each) are three quarters of the kit's render, 0.25 s of one core
+([Audio §5](audio.md#5-sounds-and-sound-effects)), and a rip that keeps a cymbal
+renders them again to read how loud its hits play, 0.24 s of one core
+([Audio §9](audio.md#9-ripping-a-recording)). A start that renders behind
 `Start` hides the wait but spends the time. To review: fewer variants or
-velocity layers, and what of the strokes' spread each cut loses; and the
-render's two costs, `math.Sin` in the partials' oscillators (28% of it) and
-`math.Exp` in their decays (23%). One decay curve shared by a take's layers of
-the same attack and tau (6 of the 22) keeps every sample, about 8% by the
-profile's share, unmeasured; a recurrence in place of either call saves more but
-moves every take's bits, so it goes with a change that moves what plays.
+velocity layers, and what of the strokes' spread each cut loses.
 
 ### Fit a struck sound nearer the bank's kick and snare
 
@@ -213,7 +209,8 @@ it. What it leaves, in order:
 - **A kit of pieces in the engine**: a tom and a cymbal are drums of the engine's
   (`InstrTom`, `InstrCymbal`), the bank's `tom` and `cymbal` their sounds, written on
   General MIDI's low-mid tom and ride and laid in a ripped song's beat. Left: their
-  tone matched to a recording, as the three lines' is (`Song`'s kit), and a cymbal's
+  tone matched to a recording, as the three lines' is (`Song`'s kit), where a
+  cymbal's hit is read only short or ringing and how loud, and a cymbal's
   ring past the 2 s a sound's render budget allows; read by a take's song rendered and
   scored against its recording beside the three lines' song.
 - **The bars**: a strike of no line lies on no step, so it is in no pattern and no
@@ -602,8 +599,8 @@ wave (0.69, of rms 1.45), 0.05 for the voice (0.20) and 0.03 for the family
 TestTheEarHearsAsTheWholeRecording -v -args -model <file> -notes <file> -wav
 <file>` logs each head's under both waits; the tempo, meter and key held from
 the first six bars, so a recording that changes meter or key reads on in the
-first until `Final`; its bars name no kit's piece, as they keep no strike, until
-`Final` (pieces in them want a reading of a live rip's drums against `Final`'s,
+first until `Final`; its bars name no kit's piece nor hear a cymbal, as they keep
+no strike, until `Final` (pieces in them want a reading of a live rip's drums against `Final`'s,
 which stapes' `live` does not take); and the notes' lag, a median taken as they come, which
 moved one note a bar a step in five early bars of the loop at 175 bpm. The
 smallest close: measure on the phone, and score a trained model's stream at each
