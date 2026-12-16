@@ -504,14 +504,18 @@ func lowpassRound(x []float64, a float64) {
 }
 
 // modal advances every partial's phasor and sums them, adds the contact noise
-// while it lasts, and ends the note once the bank has rung out
+// while it lasts, and ends the note once the bank has rung out. The phasors are
+// read through locals cut to one length: a store through v's own slices would
+// have each turn load their headers again and check every index.
 func (v *TonalVoice) modal() float64 {
 	var s float64
-	for i := range v.mre {
-		re, im := v.mre[i], v.mim[i]
-		v.mre[i] = re*v.mcr[i] - im*v.mci[i]
-		v.mim[i] = re*v.mci[i] + im*v.mcr[i]
-		s += v.mim[i]
+	mre := v.mre
+	mim, mcr, mci := v.mim[:len(mre)], v.mcr[:len(mre)], v.mci[:len(mre)]
+	for i := range mre {
+		re, im := mre[i], mim[i]
+		mre[i] = re*mcr[i] - im*mci[i]
+		mim[i] = re*mci[i] + im*mcr[i]
+		s += mim[i]
 	}
 	s *= v.mscale
 	if v.knockEnv > 1e-4 {
