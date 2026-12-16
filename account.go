@@ -775,10 +775,11 @@ func (s accScore) odds(in accInput, ref float64) float64 {
 // scores weigh (terms), then over the frames from accRowBefore before the
 // strike's to accRowAfter after it, a frame at a time, the strike plane at
 // accRowPitches from its pitch, the salience there over its register's reference,
-// the release and velocity planes at its pitch, and the flux over its level.
+// the release and velocity planes at its pitch, the flux over its level, and the
+// cents and their stated error at its pitch.
 const (
-	RipRowVersion = 1
-	RipRowSize    = accRowTerms + accRowFrames*(2*len(accRowPitches)+3)
+	RipRowVersion = 2
+	RipRowSize    = accRowTerms + accRowFrames*(2*len(accRowPitches)+5)
 	accRowTerms   = 11
 	accRowBefore  = 4
 	accRowAfter   = 8
@@ -789,6 +790,11 @@ const (
 // accRowPitches are the semitones from a strike's pitch a row reads the strike
 // and salience planes at: its own, then the partials and neighbours either side
 var accRowPitches = [...]int{0, -24, -19, -12, -7, -5, -4, -3, -2, -1, 1, 2, 3, 4, 5, 7, 12, 19, 24}
+
+// ripRowSizes is the values of each row version a judge may read: a version is
+// the one before it and values after, so a judge reads its own version's first
+// values of the row this package builds
+var ripRowSizes = [RipRowVersion + 1]int{1: 544, 2: RipRowSize}
 
 // terms is what a score weighs of a note's input, scaled as odds scales it, in
 // the order it holds them
@@ -836,6 +842,11 @@ func (f *RipFrames) row(row []float32, n *accNote, in accInput, ref float64, ref
 			row = append(row, float32(f.Flux[t]/flux))
 		} else {
 			row = append(row, 0)
+		}
+	}
+	for _, h := range [...][]float32{f.Cents, f.CentsError} {
+		for t := from; t <= to; t++ {
+			row = append(row, at(h, t, n.midi))
 		}
 	}
 	return row

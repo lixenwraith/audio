@@ -1215,8 +1215,8 @@ in a cell a glide passed.
 
 A judge can rule in the installed scores' place (`Ripper.Judge`): a trained
 network a stage, the reported notes' and the dropped strikes', over a strike's
-row. The row (`RipRowVersion` 1, `RipRowSize` 544 values) is built in one
-place, for the decoder and for whoever writes rows to fit:
+row. The row (`RipRowVersion` 2, `RipRowSize` 570 values; version 1 its first
+544) is built in one place, for the decoder and for whoever writes rows to fit:
 
 ```
 values  what
@@ -1230,21 +1230,25 @@ values  what
     13  the release plane at its pitch over those frames
     13  the velocity plane there
     13  the flux over the recording's 95th percentile
+    13  the cents at its pitch over those frames, unscaled (`RipFrames.Cents`)
+    13  the error the front end states for them there (`CentsError`)
 ```
 
-A cell outside the frames or the pitches is 0, and for a dropped strike the
-ringing term means a kept note of its pitch sounds at its start, never another
-candidate. A stage standardizes the row by its fit's mean and spread and reads
-it through two hidden layers with ReLU and one output through a sigmoid. A
-judge loads from a file of its own (`LoadRipJudge`), which names the row and
-what it was read through, `RipWeights`: the digests of the heads the row reads
-(`transformer`'s `Model.Digest`), of the notes model (pitch, strike, release,
-velocity and cents, from whichever gives them) and of the frame model (the onset),
-which `ripmodels.FrontEnd.Weights` holds. So a judge outlives a pass that grows
-or trains other heads alone on either model, and is refused through another
-trunk, naming the model, or with a row this package does not build. A file of
-version 1 names the checksum the notes weights' file ends in instead, and loads
-with those weights alone:
+A cell outside the frames or the pitches, or of a plane the front end lacks, is
+0, and for a dropped strike the ringing term means a kept note of its pitch
+sounds at its start, never another candidate. A stage reads the values its row
+version holds, the row's first, standardizes them by its fit's mean and spread
+and reads them through two hidden layers with ReLU and one output through a
+sigmoid: a judge fitted on row version 1 rules as it did. A judge loads from a
+file of its own (`LoadRipJudge`), which names the row and what it was read
+through, `RipWeights`: the digests of the heads the row reads (`transformer`'s
+`Model.Digest`), of the notes model (pitch, strike, release, velocity and cents,
+from whichever gives them) and of the frame model (the onset), which
+`ripmodels.FrontEnd.Weights` holds. So a judge outlives a pass that grows or
+trains other heads alone on either model, and is refused through another trunk,
+naming the model, or with a row version this package does not build, or of
+another size than its version's. A file of version 1 names the checksum the
+notes weights' file ends in instead, and loads with those weights alone:
 
 ```
 "VIFJ"  u32 version (2)  u32 row version  u32 row size  u32 hidden 1  u32 hidden 2  u64 notes digest  u64 frame digest
@@ -1262,12 +1266,12 @@ half, as the note the decoder reads from a strike there (`until`): to its
 release, a sure renewal or its salience falling under `voicing`, where the
 candidate it was measured as ends at the head's next ripple over a half; one
 whose pitch sounds no longer than `min_note` is no note and is listed as not
-kept. One that comes back on a pitch still sounding ends the kept note
-before it at its start. A followed note is judged once, by the row at its
-strike, and the strikes in the cells it moved on to are no candidates; the row
-does not read the cents. With none loaded nothing changes: the candidates, the
-scores and the bars are the installed ones, and the rip the same byte for byte.
-The module ships no judge: stapes writes the rows, fits one and loads it.
+kept. One that comes back on a pitch still sounding ends the kept note before it
+at its start. A followed note is judged once, by the row at its strike, and the
+strikes in the cells it moved on to are no candidates; the row reads the cents
+of the cell it was struck in. With none loaded nothing changes: the candidates,
+the scores and the bars are the installed ones, and the rip the same byte for
+byte. The module ships no judge: stapes writes the rows, fits one and loads it.
 
 The strikes judged can be read (`Ripper.Strikes`, `Rip.Strikes`): each a
 `RipStrike`, its start in frames, its pitch, whether the decoder reported it,

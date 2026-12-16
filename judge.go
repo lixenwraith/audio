@@ -38,15 +38,17 @@ const (
 )
 
 // RipJudge is a trained judge of a rip's strikes, in place of the accounting's
-// installed scores: for each stage a network over the strike's row (RipRowSize)
-// that gives the odds it is a note of the recording. It is fitted on the rows
-// one notes model gives, and rules no other's. It is safe for concurrent use.
+// installed scores: for each stage a network over the strike's row, the first
+// values of it its row version holds, that gives the odds it is a note of the
+// recording. It is fitted on the rows one notes model gives, and rules no
+// other's. It is safe for concurrent use.
 type RipJudge struct {
 	stages [judgeStages]judgeNet
 }
 
-// judgeNet is a stage's network: the row standardized by the fit's mean and
-// spread, two hidden layers with ReLU and one output through a sigmoid
+// judgeNet is a stage's network: the row's first values, as many as its mean
+// holds, standardized by the fit's mean and spread, two hidden layers with ReLU
+// and one output through a sigmoid
 type judgeNet struct {
 	mean, spread []float32
 	w, b         [3][]float32
@@ -74,8 +76,8 @@ func LoadRipJudge(r io.Reader, w RipWeights) (*RipJudge, error) {
 		return nil, fmt.Errorf("rip: judge file version %d, want 1 to %d", v, judgeVersion)
 	}
 	row, size, h1, h2 := int(le.Uint32(data[8:])), int(le.Uint32(data[12:])), int(le.Uint32(data[16:])), int(le.Uint32(data[20:]))
-	if row != RipRowVersion || size != RipRowSize {
-		return nil, fmt.Errorf("rip: the judge reads row version %d of %d values, this rip builds version %d of %d", row, size, RipRowVersion, RipRowSize)
+	if row < 1 || row > RipRowVersion || size != ripRowSizes[row] {
+		return nil, fmt.Errorf("rip: the judge reads row version %d of %d values, this rip builds versions 1 to %d, of %v values", row, size, RipRowVersion, ripRowSizes[1:])
 	}
 	header := 4 + 5*4 + 8*int(v)
 	if len(data) < header+8 {
@@ -96,7 +98,7 @@ func LoadRipJudge(r io.Reader, w RipWeights) (*RipJudge, error) {
 		return nil, fmt.Errorf("rip: judge layers of %d and %d", h1, h2)
 	}
 	body := data[header : len(data)-8]
-	if len(body) != judgeStages*4*(2*RipRowSize+h1*RipRowSize+h1+h2*h1+h2+h2+1) {
+	if len(body) != judgeStages*4*(2*size+h1*size+h1+h2*h1+h2+h2+1) {
 		return nil, errors.New("rip: judge file cut short")
 	}
 	take := func(n int) []float32 {
@@ -110,8 +112,8 @@ func LoadRipJudge(r io.Reader, w RipWeights) (*RipJudge, error) {
 	j := &RipJudge{}
 	for s := range j.stages {
 		n := &j.stages[s]
-		n.mean, n.spread = take(RipRowSize), take(RipRowSize)
-		for l, sz := range [...][2]int{{RipRowSize, h1}, {h1, h2}, {h2, 1}} {
+		n.mean, n.spread = take(size), take(size)
+		for l, sz := range [...][2]int{{size, h1}, {h1, h2}, {h2, 1}} {
 			n.w[l], n.b[l] = take(sz[0]*sz[1]), take(sz[1])
 		}
 		for _, v := range n.spread {
@@ -123,11 +125,11 @@ func LoadRipJudge(r io.Reader, w RipWeights) (*RipJudge, error) {
 	return j, nil
 }
 
-// odds is the odds a stage's network gives a row
+// odds is the odds a stage's network gives a row, read to its own version's size
 func (j *RipJudge) odds(stage int, row []float32) float64 {
 	n := &j.stages[stage]
-	in := make([]float32, len(row), len(row)+len(n.b[0])+len(n.b[1])+1)
-	for k, v := range row {
+	in := make([]float32, len(n.mean), len(n.mean)+len(n.b[0])+len(n.b[1])+1)
+	for k, v := range row[:len(n.mean)] {
 		in[k] = (v - n.mean[k]) / n.spread[k]
 	}
 	for l := range n.w {

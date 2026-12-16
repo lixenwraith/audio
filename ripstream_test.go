@@ -373,7 +373,7 @@ func TestRipStreamGivesTheStrikesOfTheFramesItHolds(t *testing.T) {
 func ripWays() map[string]Ripper {
 	rp := Ripper{Params: DefaultRipParams(), FrontEnd: struck{}}
 	judged, read := rp, rp
-	judged.Judge = judgeSized(256, 64, [judgeStages]float64{0.9, 0.1})
+	judged.Judge = judgeSized(RipRowSize, 256, 64, [judgeStages]float64{0.9, 0.1})
 	read.Strikes, read.Rows = true, true
 	return map[string]Ripper{"unjudged": rp, "judged": judged, "read": read}
 }

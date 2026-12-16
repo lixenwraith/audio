@@ -1,6 +1,7 @@
 package audio
 
 import (
+	"bytes"
 	"fmt"
 	"math"
 	"math/rand"
@@ -610,19 +611,71 @@ func TestAStrikesRowIsTheRowItsJudgeRead(t *testing.T) {
 	}
 }
 
+// TestAJudgeOfAnEarlierRowRulesOnItsFirstValues: a judge fitted on row version
+// 1, loaded from its file, gives each strike the odds and the verdict it gives
+// where the front end hears no cents, to the bit, whatever the cents read: it
+// reads the row's first values, which the cents leave as they were.
+func TestAJudgeOfAnEarlierRowRulesOnItsFirstValues(t *testing.T) {
+	x, f, reported := accStruck()
+	size, w := ripRowSizes[1], RipWeights{Notes: 1, Frame: 2}
+	fitted := judgeSized(size, 16, 8, [judgeStages]float64{0.5, 0.5})
+	r := rand.New(rand.NewSource(1))
+	for s := range fitted.stages {
+		for _, l := range fitted.stages[s].w {
+			for k := range l {
+				l[k] = float32(r.NormFloat64() / 8)
+			}
+		}
+	}
+	judge, err := LoadRipJudge(bytes.NewReader(judgeFile(fitted, judgeVersion, 1, size, w)), w)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ask := accAsk{judge: judge, strikes: true, rows: true}
+	_, _, unheard := f.account(x, DefaultRipParams(), ask, nil, slices.Clone(reported))
+	f.Cents, f.CentsError = make([]float32, len(f.Strike)), make([]float32, len(f.Strike))
+	for i := range f.Cents {
+		f.Cents[i], f.CentsError[i] = float32(100*r.Float64()-50), float32(30*r.Float64())
+	}
+	_, _, heard := f.account(x, DefaultRipParams(), ask, nil, slices.Clone(reported))
+	if len(heard) != len(unheard) || len(heard) != 5 {
+		t.Fatalf("%d strikes read under the cents heard, %d unheard, want 5 either way", len(heard), len(unheard))
+	}
+	kept := 0
+	for i, st := range heard {
+		was := unheard[i]
+		if st.Frame != was.Frame || st.MIDI != was.MIDI || st.Kept != was.Kept || math.Float64bits(st.Odds) != math.Float64bits(was.Odds) {
+			t.Errorf("the strike at %d on %d is kept %v at odds %v under the cents heard, %v at %v unheard", st.Frame, st.MIDI, st.Kept, st.Odds, was.Kept, was.Odds)
+		}
+		if !slices.Equal(st.Row[:size], was.Row[:size]) || slices.Equal(st.Row[size:], was.Row[size:]) {
+			t.Errorf("the strike at %d on %d: the cents moved version 1's values or are not in its row", st.Frame, st.MIDI)
+		}
+		if st.Kept {
+			kept++
+		}
+	}
+	if kept == 0 || kept == len(heard) {
+		t.Errorf("the judge kept %d of the %d strikes, want some and not all", kept, len(heard))
+	}
+}
+
 // TestARowHoldsTheScoresTermsAndTheHeadsAroundTheStrike: a strike's row opens
 // with the terms the installed score weighs, scaled as it scales them, then the
 // planes around the strike, a frame at a time, the salience and the flux over
-// their levels; a cell off the frames or the pitches is 0.
+// their levels, and after version 1's values the cents and their error at its
+// pitch as heard; a cell off the frames or the pitches, or of a plane the front
+// end lacks, is 0.
 func TestARowHoldsTheScoresTermsAndTheHeadsAroundTheStrike(t *testing.T) {
 	const frames = 40
 	f := accFrames(frames, nil, nil)
+	f.Cents, f.CentsError = make([]float32, frames*RipPitches), make([]float32, frames*RipPitches)
 	code := func(t, midi int) float32 { return float32(1000*t + midi) }
 	for t := range frames {
 		f.Flux[t] = float64(t + 1)
 		for midi := RipMinMIDI; midi < RipMaxMIDI; midi++ {
 			i := t*RipPitches + midi - RipMinMIDI
 			f.Strike[i], f.Salience[i], f.Release[i], f.Velocity[i] = code(t, midi), 2*code(t, midi), -code(t, midi), code(t, midi)+0.5
+			f.Cents[i], f.CentsError[i] = -code(t, midi)-0.25, code(t, midi)+0.75
 		}
 	}
 	in := accInput{accEvidence: accEvidence{share: 0.5, unF0: 0.25, unOdd: 0.75, rise: 20, level: -30, span: 0.5, step: 0.2}, strike: 0.9, support: 2, low: true, ringing: true}
@@ -630,8 +683,8 @@ func TestARowHoldsTheScoresTermsAndTheHeadsAroundTheStrike(t *testing.T) {
 	refs := [2]float64{2, 4}
 	low, high := RipMinMIDI+3, RipMaxMIDI-1
 	row := f.row(nil, &accNote{ripNote: ripNote{start: 2, midi: low}}, in, ref, refs, flux)
-	if len(row) != RipRowSize || RipRowSize != 544 {
-		t.Fatalf("a row of %d values and RipRowSize %d, want 544", len(row), RipRowSize)
+	if len(row) != RipRowSize || RipRowSize != 570 || ripRowSizes[1] != accRowTerms+accRowFrames*(2*len(accRowPitches)+3) {
+		t.Fatalf("a row of %d values, RipRowSize %d and version 1's %d, want 570 and the planes before the cents", len(row), RipRowSize, ripRowSizes[1])
 	}
 	w := accReported
 	v := w.bias
@@ -661,9 +714,26 @@ func TestARowHoldsTheScoresTermsAndTheHeadsAroundTheStrike(t *testing.T) {
 	check("the release at its pitch", at(row, 2, 8, 0), -code(10, low))
 	check("the velocity at its pitch", at(row, 3, -2, 0), code(0, low)+0.5)
 	check("the flux over its level", at(row, 4, 0, 0), 3.0/2)
+	for dt := -accRowBefore; dt <= accRowAfter; dt++ {
+		off, stated := float32(0), float32(0) // before the first frame
+		if dt > -3 {
+			off, stated = -code(2+dt, low)-0.25, code(2+dt, low)+0.75
+		}
+		check(fmt.Sprintf("the cents %d frames from the strike", dt), at(row, 5, dt, 0), off)
+		check(fmt.Sprintf("their error %d frames from the strike", dt), at(row, 6, dt, 0), stated)
+	}
+	heard := slices.Clone(row)
 	in.low = false
 	row = f.row(nil, &accNote{ripNote: ripNote{start: frames - 1, midi: high}}, in, ref, refs, flux)
 	check("the salience over the melody's reference", at(row, 1, 0, -12), 2*code(frames-1, high-12)/4)
 	check("the strike over the highest pitch", at(row, 0, 0, 1), 0)
 	check("the flux past the last frame", at(row, 4, 1, 0), 0)
+	check("the cents at the last frame", at(row, 5, 0, 0), -code(frames-1, high)-0.25)
+	check("their error past the last frame", at(row, 6, 1, 0), 0)
+	in.low = true
+	f.Cents, f.CentsError = nil, nil
+	row = f.row(nil, &accNote{ripNote: ripNote{start: 2, midi: low}}, in, ref, refs, flux)
+	if v1 := ripRowSizes[1]; !slices.Equal(row[:v1], heard[:v1]) || slices.ContainsFunc(row[v1:], func(v float32) bool { return v != 0 }) {
+		t.Error("with no cents heard the row is not version 1's values and zeros")
+	}
 }

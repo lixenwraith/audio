@@ -821,7 +821,10 @@ that a document now states, and link the document instead.
   that must leave the rip with no judge the same is checked through it: a
   scratch test that dumps the loop's notes and bars, offline and from a
   stream, run in a worktree of main with the helper copied in and on the
-  branch, the two files compared with `cmp`.
+  branch, the two files compared with `cmp`. One that must leave a judge's
+  verdicts the same dumps each strike's odds as bits under a judge of random
+  weights written as a file's bytes, as the tests' judge helpers differ
+  between trees.
 - The candidates' fit moves the floor it shares with the reported notes' fit
   (`accFit.against`; `settle` updates `b`). A second fit against the same kept
   notes starts from a clone taken before the first. The kept notes'
