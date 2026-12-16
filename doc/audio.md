@@ -36,8 +36,8 @@ The engine carries no game concept. Its embedder hands it the sfx levels and
 sound shapes by sound name (`SfxLevels`, `SoundShapes`) and sets the tempo, the
 tier and the harmony from whatever drives its music; vif's conductor reads them
 off the player's actions a minute. Beside the standard library the root package
-imports only `lixenwraith/toml` and its `macro` expander, and `ripmodels` adds
-`lixenwraith/transformer`. No file carries a build tag, so every package builds
+imports only `lixenwraith/toml` and its `macro` expander and `lixenwraith/vmath`,
+whose sine table its renders read, and `ripmodels` adds `lixenwraith/transformer`. No file carries a build tag, so every package builds
 wherever Go does. `model` holds the identifiers an embedder's protocol carries
 (sound, instrument, pattern, scale and tier) with no mixer, backend or synthesis
 dependency, for builds that leave the engine out. The root package ships no
@@ -158,6 +158,17 @@ whole buffer, the curve exact at every bin. Validation bounds
 duration, frequencies/Nyquist behavior, topology, operation count, and authored
 structure before rendering.
 
+An oscillator's, an FM operator's, a vibrato's, a tremolo's and a ring's sine is
+read from vmath's table between its bins (`SinLerp`, within 5e-6 of `math.Sin`),
+save where what follows could raise that past a quarter of 1e-4 of the sound's
+peak (`tabled`): a modulator's by 2π times its index, a vibrato's by 2π times
+its depth and the turns it sways, a shaper's by its drive, and a clip's without
+bound, as its knee jumps a third of its peak for the least shift across it, so a
+sound clipped anywhere reads `math.Sin` throughout (`liftOf`). A decay's, a
+burst's and an exponential sweep's fall is a product carried from one sample to
+the next and worked out afresh from `math.Exp` every 1,024 samples (`fall`),
+within 1e-12 of it over the longest render a sound may make.
+
 A sound may be rendered once a velocity (`velocities`, up to four), its variant
 set a layer. A layer's gain follows the velocity to its `vel_gain` power; an
 oscillator's or a sweep's start frequency, a filter's frequency, a decay's tau
@@ -199,11 +210,24 @@ each once the one begun before it is done, so an engine started behind a
 at launch while it fetches a linked scenario, and a process that keeps one starts
 each later engine on the takes the first rendered.
 
-vif's sfx and the instruments render in 0.70 s of one core, three quarters of it
-the cymbal's 18 takes: 0.26 s on four idle cores (median of seven), where the sfx
-in turn and then a drum a goroutine took 0.64 s. Behind `Start` (0.2 ms) they are
-in at 0.35 s on three of the four, and a later engine on the keep has them at its
-mixer's first pass, 51 ms at the default period.
+The kit's takes, its six drums at each velocity and six strokes a velocity,
+render in 0.25 s of one core, three quarters of it the cymbal's 18 takes, where
+they took 0.70 s before falls were carried and sines read from the table. Six
+strokes at full strength took, before and after, in ms: kick 13.7 and 3.4, snare
+16.4 and 5.8, hihat 6.0 and 5.0, clap 2.5 and 1.7, tom 11.5 and 2.6, cymbal 185
+and 63. A voice's eight notes, C2 to C5 by the octave at 0.4 and 0.8, held half
+a second with a second's tail: bass 25.9 and 10.8, piano 28.4 and 12.2, both in
+their partials' loop, the default sine 4.5 and 2.7; the pad, the lead and the
+pluck take what they took (15.4, 7.2 and 2.3 ms), as a table tanh for the drive
+made them no faster and the filter's tan is about a twentieth of them. The
+snapshot's stand-in sfx take 2.8 ms, 4.5 before. With them the instruments are
+in at 0.11 s on four idle cores (0.23 s before), and behind `Start` (0.2 ms) at
+0.15 s on three of the four (0.35 s), and a later engine on the keep has them at
+its mixer's first pass, 51 ms at the default period. Each figure is the median
+of five runs alternating the two builds, a run the median of five renders, on a
+2.1 GHz Xeon. The bank's voices play the same samples but the default sine; of
+every take, sound, note and pattern compared, none moved by more than 3.4e-5 of
+its peak, nor its peak or its first half second's RMS by 1e-4 dB.
 
 Each sound normally has three pre-rendered variants. The mixer rotates variants
 to reduce repetition, allows at most two concurrent sfx per sound and 12 in all,
@@ -419,8 +443,13 @@ low-pass under a filter envelope into an ADSR, or a string, as a delay line or a
 its partials (`VoiceDef`). The five `bank` ships are `bank/voices.toml`; a
 document's voice of a shipped name retunes that instrument in place and a new
 name adds an instrument, which patterns name as they name any. `DefineVoice`
-hot-swaps one: the next note plays the new voice while a sounding one finishes on
-its own, and an instrument no voice defines plays a plain sine.
+hot-swaps one: the next note plays the new voice while a sounding one finishes
+on its own, and an instrument no voice defines plays a plain sine. A voice's
+sines, its oscillators', an FM modulator's and the sub's, are read from vmath's
+table as a sound's are, save where the drive, and for the modulator its index
+too, could raise their miss past a quarter of 1e-4; the vibrato's and the
+drift's, whose miss would add up in the phase for as long as a note is held,
+keep `math.Sin`.
 
 Of the shipped voices, the pad and the lead are band-limited saws. An oscillator
 voice's unison runs free: each oscillator of a stack starts at its own phase (a

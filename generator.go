@@ -2,6 +2,8 @@ package audio
 
 import (
 	"math"
+
+	"github.com/lixenwraith/vmath"
 )
 
 // Waveform types
@@ -11,6 +13,15 @@ const (
 	waveSaw
 	waveNoise
 )
+
+// A sine read between the table's bins (vmath.SinLerp) misses math.Sin by
+// sinMiss at most. What follows it can raise its miss, a modulator's by its index
+// and a vibrato's by the turns it sways the phase: a sine whose miss could pass
+// sinReach, a quarter of 1e-4 of its peak, reads math.Sin instead
+const sinMiss, sinReach = 5e-6, 2.5e-5
+
+// tabled reports whether a sine whose miss grows k-fold reads the table
+func tabled(k float64) bool { return sinMiss*k <= sinReach }
 
 // floatBuffer is mono float64 samples at unity gain.
 //
@@ -39,32 +50,54 @@ func applyEnvelope(buf floatBuffer, attackSec, releaseSec float64) {
 	}
 }
 
-// applyDecayEnvelope applies attack then exponential-style decay
-// decayRate: samples for amplitude to drop to ~37% (1/e)
-func applyDecayEnvelope(buf floatBuffer, attackSec float64, decayRate float64) {
-	total := len(buf)
-	attackSamples := int(attackSec * float64(AudioSampleRate))
+// fallReset is the samples a carried fall runs before it is worked out afresh:
+// its rounding grows by two ulps a product at most, under 3e-13 over so many
+const fallReset = 1024
 
-	for i := range total {
-		var vol float64
-		if i < attackSamples && attackSamples > 0 {
-			vol = float64(i) / float64(attackSamples)
-		} else {
-			t := float64(i - attackSamples)
-			vol = math.Exp(-t / decayRate)
-		}
-		buf[i] *= vol
+// fall is e^(-j/tau) for j = 0, 1, 2, ...: carried from one sample to the next as
+// a product by step, and worked out afresh from math.Exp every fallReset samples
+// so that its rounding cannot add up
+type fall struct{ tau, step float64 }
+
+func newFall(tau float64) fall { return fall{tau, math.Exp(-1 / tau)} }
+
+// at is the fall at j, given e, the fall at j-1 times step
+func (f fall) at(j int, e float64) float64 {
+	if j%fallReset == 0 {
+		return math.Exp(-float64(j) / f.tau)
+	}
+	return e
+}
+
+// applyDecayEnvelope applies a linear attack, then a fall of decayRate samples
+// to 1/e
+func applyDecayEnvelope(buf floatBuffer, attackSec float64, decayRate float64) {
+	attack := int(attackSec * float64(AudioSampleRate))
+	for i := range min(attack, len(buf)) {
+		buf[i] *= float64(i) / float64(attack)
+	}
+	f, e := newFall(decayRate), 0.0
+	for i := attack; i < len(buf); i++ {
+		e = f.at(i-attack, e)
+		buf[i] *= e
+		e *= f.step
 	}
 }
 
 // applyAM applies amplitude modulation. phase offsets the modulator in
 // cycles: 0.5 inverts the sine, which is what locks the ring tremolo in
-// quadrature with its Doppler vibrato.
-func applyAM(buf floatBuffer, modFreq, depth, phase float64) {
+// quadrature with its Doppler vibrato. lerp reads the sine from the table.
+func applyAM(buf floatBuffer, modFreq, depth, phase float64, lerp bool) {
 	inc := modFreq / float64(AudioSampleRate)
 	p := 0.0
 	for i := range buf {
-		buf[i] *= 1.0 - depth*0.5*(1.0+math.Sin(2*math.Pi*(p+phase)))
+		var s float64
+		if a := 2 * math.Pi * (p + phase); lerp {
+			s = vmath.SinLerp(a)
+		} else {
+			s = math.Sin(a)
+		}
+		buf[i] *= 1.0 - depth*0.5*(1.0+s)
 		if p += inc; p >= 1.0 {
 			p -= 1.0
 		}
@@ -72,12 +105,17 @@ func applyAM(buf floatBuffer, modFreq, depth, phase float64) {
 }
 
 // applyRingMod multiplies buffer by a sine oscillator (ring modulation)
-// Creates sum and difference frequencies for metallic/bell tones
-func applyRingMod(buf floatBuffer, modFreq, phase float64) {
+// Creates sum and difference frequencies for metallic/bell tones; lerp reads
+// the sine from the table
+func applyRingMod(buf floatBuffer, modFreq, phase float64, lerp bool) {
 	phaseInc := modFreq / float64(AudioSampleRate)
 
 	for i := range buf {
-		buf[i] *= math.Sin(2 * math.Pi * phase)
+		if a := 2 * math.Pi * phase; lerp {
+			buf[i] *= vmath.SinLerp(a)
+		} else {
+			buf[i] *= math.Sin(a)
+		}
 		phase += phaseInc
 		if phase >= 1.0 {
 			phase -= 1.0

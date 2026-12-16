@@ -23,7 +23,8 @@ the harmony resolves at play time.
 ## Packages
 
 - `audio`, the engine, imports the standard library, `github.com/lixenwraith/toml`
-  and that module's `macro` expander alone. It ships no sounds, voices or
+  with that module's `macro` expander, and `github.com/lixenwraith/vmath` for the
+  sine table its renders read; nothing else. It ships no sounds, voices or
   patterns of its own: the embedder's banks are data it is handed.
 - `audio/model` holds the identifiers an embedder's protocol carries, sound,
   instrument, pattern, scale and tier, with no mixer, backend or synthesis

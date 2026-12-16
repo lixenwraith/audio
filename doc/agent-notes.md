@@ -130,6 +130,40 @@ that a document now states, and link the document instead.
   not exported: it is the least `Set.MaxValues` the document expands under, by
   bisection, 58,123 for the bank's music and 116 for its sfx.
 
+## Render speed
+
+- A render that may move only within a bound (a table's sine, a carried fall) is
+  held against main sample by sample, since the snapshot's hashes move with any
+  last bit: a scratch program, built twice with its `go.mod` replacing the
+  module by each checkout, renders in one order every take of the kit at each
+  velocity, the stand-in sfx, random struck sounds, every bank voice at each key
+  and four velocities, gene voices of each wave and the snapshot's patterns and
+  song; one build writes them, the other reads them back and prints each
+  render's largest difference over its peak.
+- A sine read from vmath's table (`SinLerp`) is an output, never a recursion's
+  coefficient: its sine and cosine at one angle make a phasor of length
+  sqrt(1+r²), up to 5e-6 over one, so a rotation, a resonator or a filter built
+  on them grows or rings off its pitch. Glides, biquads and a modal bank's
+  partials keep `math.Sincos`, `math.Exp` and their like.
+- A clip's knee jumps a third of its peak (x - x³/3 is 2/3 at one, where the
+  clip holds one), so the least change upstream of a clip can move a sample
+  across it that far: a sine fed to a clip moved samples by 0.33 of peak in
+  three takes of six until a clipped sound kept `math.Sin` (`liftOf`).
+- A value carried from sample to sample through a method on a pointer stays in
+  memory: a fall carried in a struct of its own, stepped by a pointer method,
+  took 3.1 ns a sample, one carried in the caller's local (`fall.at`) 1.4 ns,
+  `math.Exp` 8.3. A loop that stores through `v.slice[i]` loads `v`'s slice
+  headers again each turn and checks every index: the modal bank's loop ran 2.9
+  times as fast on locals cut to one length.
+- A table tanh (a point every 1/64 to 12, a cubic with tanh's own slopes, within
+  7e-10 of `math.Tanh`, 1.6 times as fast in a loop of its own) made the pad and
+  the lead no faster: in `Sample` the drive's tanh is not what holds a sample
+  back.
+- A micro-benchmark that multiplies one buffer in place again and again reaches
+  subnormals, and the modal loop ran 31 times slower on them: copy a fresh
+  buffer each turn, or turn a phasor of length one. The bank's modal notes,
+  held 8 s at every sixth key, reached none.
+
 ## The mixer
 
 - A mixer holds every buffer from `NewMixer`, so a test steps it a period at a
