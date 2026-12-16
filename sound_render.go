@@ -486,14 +486,22 @@ func renderOsc(buf floatBuffer, wave int, f0, f1 float64, curve string, k float6
 	if vib != nil {
 		lfoInc = vib.Rate / sr
 	}
+	exp := f0 != f1 && curve == "exp"
+	var glide fall // e^(-k·t)
+	var g float64
+	if exp {
+		glide = newFall(n / k)
+	}
 	for i := range buf {
 		t := float64(i) / n
 		var f float64
 		switch {
 		case f0 == f1:
 			f = f0
-		case curve == "exp":
-			f = f1 + (f0-f1)*math.Exp(-k*t)
+		case exp:
+			g = glide.at(i, g)
+			f = f1 + (f0-f1)*g
+			g *= glide.step
 		default:
 			f = f0 + (f1-f0)*t
 		}
@@ -538,6 +546,9 @@ func renderBurst(buf floatBuffer, b *Burst, ts float64, rng *rand.Rand) {
 	ln := samplesOf(b.Len * ts)
 	gp := int(b.Gap * ts * sr)
 	tau := b.Tau * ts * sr
+	if tau == 0 {
+		tau = math.Inf(1) // a flat burst: a fall that never falls
+	}
 	pos := 0
 	for k := 0; k < b.Count && pos < len(buf); k++ {
 		amp := 1 - float64(k)*b.Decay
@@ -547,12 +558,11 @@ func renderBurst(buf floatBuffer, b *Burst, ts float64, rng *rand.Rand) {
 		if amp < 0 {
 			amp = 0
 		}
+		f, e := newFall(tau), 0.0
 		for i := 0; i < ln && pos < len(buf); i++ {
-			e := 1.0
-			if tau > 0 {
-				e = math.Exp(-float64(i) / tau)
-			}
+			e = f.at(i, e)
 			buf[pos] = (rng.Float64()*2 - 1) * e * amp
+			e *= f.step
 			pos++
 		}
 		g := gp

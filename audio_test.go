@@ -141,6 +141,25 @@ func TestShapingClamp(t *testing.T) {
 	}
 }
 
+// A decay carried as a product, and worked out afresh every fallReset samples,
+// keeps within 1e-12 of math.Exp at every sample of the longest render a sound
+// may make, ten seconds at four times its length.
+func TestACarriedDecayKeepsToMathExp(t *testing.T) {
+	buf := make([]float64, int(MaxSoundDuration*maxLengthScale*AudioSampleRate))
+	for _, tau := range []float64{1, 44.1, 4410, 441000, float64(len(buf))} {
+		for i := range buf {
+			buf[i] = 1
+		}
+		applyDecayEnvelope(buf, 0, tau)
+		for i, e := range buf {
+			want := math.Exp(-float64(i) / tau)
+			if d := math.Abs(e - want); d > 1e-12*want && d > 1e-300 {
+				t.Fatalf("tau %v: sample %d is %v where math.Exp is %v", tau, i, e, want)
+			}
+		}
+	}
+}
+
 func TestRegistryFreezeAndReset(t *testing.T) {
 	t.Cleanup(ResetRegistries)
 	ResetRegistries()

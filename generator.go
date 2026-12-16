@@ -39,21 +39,37 @@ func applyEnvelope(buf floatBuffer, attackSec, releaseSec float64) {
 	}
 }
 
-// applyDecayEnvelope applies attack then exponential-style decay
-// decayRate: samples for amplitude to drop to ~37% (1/e)
-func applyDecayEnvelope(buf floatBuffer, attackSec float64, decayRate float64) {
-	total := len(buf)
-	attackSamples := int(attackSec * float64(AudioSampleRate))
+// fallReset is the samples a carried fall runs before it is worked out afresh:
+// its rounding grows by two ulps a product at most, under 3e-13 over so many
+const fallReset = 1024
 
-	for i := range total {
-		var vol float64
-		if i < attackSamples && attackSamples > 0 {
-			vol = float64(i) / float64(attackSamples)
-		} else {
-			t := float64(i - attackSamples)
-			vol = math.Exp(-t / decayRate)
-		}
-		buf[i] *= vol
+// fall is e^(-j/tau) for j = 0, 1, 2, ...: carried from one sample to the next as
+// a product by step, and worked out afresh from math.Exp every fallReset samples
+// so that its rounding cannot add up
+type fall struct{ tau, step float64 }
+
+func newFall(tau float64) fall { return fall{tau, math.Exp(-1 / tau)} }
+
+// at is the fall at j, given e, the fall at j-1 times step
+func (f fall) at(j int, e float64) float64 {
+	if j%fallReset == 0 {
+		return math.Exp(-float64(j) / f.tau)
+	}
+	return e
+}
+
+// applyDecayEnvelope applies a linear attack, then a fall of decayRate samples
+// to 1/e
+func applyDecayEnvelope(buf floatBuffer, attackSec float64, decayRate float64) {
+	attack := int(attackSec * float64(AudioSampleRate))
+	for i := range min(attack, len(buf)) {
+		buf[i] *= float64(i) / float64(attack)
+	}
+	f, e := newFall(decayRate), 0.0
+	for i := attack; i < len(buf); i++ {
+		e = f.at(i-attack, e)
+		buf[i] *= e
+		e *= f.step
 	}
 }
 
