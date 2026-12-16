@@ -141,9 +141,9 @@ func TestShapingClamp(t *testing.T) {
 	}
 }
 
-// A decay carried as a product, and worked out afresh every fallReset samples,
-// keeps within 1e-12 of math.Exp at every sample of the longest render a sound
-// may make, ten seconds at four times its length.
+// TestACarriedDecayKeepsToMathExp: a decay carried as a product, and worked out
+// afresh every fallReset samples, keeps within 1e-12 of math.Exp at every sample
+// of the longest render a sound may make, ten seconds at four times its length.
 func TestACarriedDecayKeepsToMathExp(t *testing.T) {
 	buf := make([]float64, int(MaxSoundDuration*maxLengthScale*AudioSampleRate))
 	for _, tau := range []float64{1, 44.1, 4410, 441000, float64(len(buf))} {
@@ -157,6 +157,56 @@ func TestACarriedDecayKeepsToMathExp(t *testing.T) {
 				t.Fatalf("tau %v: sample %d is %v where math.Exp is %v", tau, i, e, want)
 			}
 		}
+	}
+}
+
+// TestARenderIsTheSameTwice: a sound whose sines read the table, rendered twice
+// with its takes over every processor, is the same samples both times, and a
+// voice's note played twice on one voice is too, with a note between of a voice
+// whose drive and index keep math.Sin: which sine a render reads is its own,
+// never left from the one before.
+func TestARenderIsTheSameTwice(t *testing.T) {
+	d := &SoundDef{Name: "twice", Duration: 0.3, Chain: []Proc{{Kind: "shape", Drive: 1.5}}, Layer: []Layer{
+		{Source: Source{Kind: "osc", Wave: "sine", Freq: 220, Vibrato: &LFO{Rate: 5, Depth: 0.01}},
+			Chain: []Proc{{Kind: "am", Rate: 7, Depth: 0.5}, {Kind: "decay", Attack: 0.002, Tau: 0.1}}},
+		{Source: Source{Kind: "sweep", Wave: "sine", Freq: 400, FreqEnd: 90, Curve: "exp"},
+			Chain: []Proc{{Kind: "ringmod", Rate: 31}}},
+		{Source: Source{Kind: "fm", Freq: 300, Ratio: 1.4, Index: 0.5, IndexEnd: 0.1, IndexCurve: "quad"}},
+	}}
+	if err := ValidateSound(d); err != nil {
+		t.Fatal(err)
+	}
+	a, b := RenderVariants(d, SoundShape{}), RenderVariants(d, SoundShape{})
+	for i := range a {
+		if len(a[i]) == 0 || !slices.Equal(a[i], b[i]) {
+			t.Errorf("take %d: rendered twice, %d samples and %d, not the same", i, len(a[i]), len(b[i]))
+		}
+	}
+
+	k := &kit{voices: make([]*VoiceDef, InstrLead+1), tuning: 1}
+	tv := NewTonalVoice(k)
+	play := func(v *VoiceDef) (out []float64) {
+		k.voices[InstrLead] = v
+		tv.serial = 1
+		tv.Trigger(VoiceParams{Note: 57, Velocity: 0.8, Duration: AudioSampleRate / 4, Instrument: InstrLead})
+		for tv.Active() {
+			out = append(out, tv.Sample())
+		}
+		return out
+	}
+	fm := &VoiceDef{Name: "v", FMRatio: 2, FMIndex: 2, Sub: 0.3, Attack: 0.01, Sustain: 0.8, Release: 0.05}
+	hot := *fm
+	hot.Drive, hot.FMIndex = 8, 6
+	first := play(fm)
+	if !tv.lerp || !tv.lerpMod {
+		t.Fatal("the voice's sines do not read the table")
+	}
+	play(&hot)
+	if tv.lerp || tv.lerpMod {
+		t.Fatal("a drive of 8 and an index of 6 left the voice's sines on the table")
+	}
+	if again := play(fm); len(first) == 0 || !slices.Equal(first, again) {
+		t.Errorf("a note played twice, %d samples and %d, is not the same", len(first), len(again))
 	}
 }
 

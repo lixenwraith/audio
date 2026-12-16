@@ -36,8 +36,8 @@ The engine carries no game concept. Its embedder hands it the sfx levels and
 sound shapes by sound name (`SfxLevels`, `SoundShapes`) and sets the tempo, the
 tier and the harmony from whatever drives its music; vif's conductor reads them
 off the player's actions a minute. Beside the standard library the root package
-imports only `lixenwraith/toml` and its `macro` expander, and `ripmodels` adds
-`lixenwraith/transformer`. No file carries a build tag, so every package builds
+imports only `lixenwraith/toml` and its `macro` expander and `lixenwraith/vmath`,
+whose sine table its renders read, and `ripmodels` adds `lixenwraith/transformer`. No file carries a build tag, so every package builds
 wherever Go does. `model` holds the identifiers an embedder's protocol carries
 (sound, instrument, pattern, scale and tier) with no mixer, backend or synthesis
 dependency, for builds that leave the engine out. The root package ships no

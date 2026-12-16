@@ -2,6 +2,8 @@ package audio
 
 import (
 	"math"
+
+	"github.com/lixenwraith/vmath"
 )
 
 // Voice is the common interface for sound generators
@@ -186,6 +188,10 @@ type TonalVoice struct {
 	age      int
 	formants [3]biquad
 
+	// whether the carriers' sines and the modulator's read the table: the drive
+	// raises a sine's miss as far as itself, the modulator's by the FM index too
+	lerp, lerpMod bool
+
 	// The plucked string: a ring holding the line, read the period's whole
 	// samples behind where it is written, the loop's two-point low-pass (its
 	// stretch and last input), the all-pass that tunes the period's fraction (its
@@ -272,8 +278,17 @@ func (v *TonalVoice) Sample() float64 {
 		}
 		for i := range n {
 			d := dt * v.wander[i]
-			mod := math.Sin(2 * math.Pi * v.modPhase[i])
-			raw += math.Sin(2*math.Pi*v.phase[i] + idx*mod)
+			var mod float64
+			if v.lerpMod {
+				mod = vmath.SinLerp(2 * math.Pi * v.modPhase[i])
+			} else {
+				mod = math.Sin(2 * math.Pi * v.modPhase[i])
+			}
+			if v.lerp {
+				raw += vmath.SinLerp(2*math.Pi*v.phase[i] + idx*mod)
+			} else {
+				raw += math.Sin(2*math.Pi*v.phase[i] + idx*mod)
+			}
 			v.phase[i] = wrap(v.phase[i] + d)
 			v.modPhase[i] = wrap(v.modPhase[i] + d*sp.FMRatio)
 		}
@@ -281,7 +296,14 @@ func (v *TonalVoice) Sample() float64 {
 	default:
 		for i := range n {
 			d := dt * v.wander[i]
-			raw += blepWave(v.wave, v.phase[i], d)
+			switch {
+			case v.wave == waveSaw || v.wave == waveSquare:
+				raw += blepWave(v.wave, v.phase[i], d)
+			case v.lerp:
+				raw += vmath.SinLerp(2 * math.Pi * v.phase[i])
+			default:
+				raw += math.Sin(2 * math.Pi * v.phase[i])
+			}
 			v.phase[i] = wrap(v.phase[i] + d)
 		}
 		raw /= float64(n)
@@ -296,7 +318,7 @@ func (v *TonalVoice) Sample() float64 {
 		raw = math.Tanh(raw * sp.Drive)
 	}
 	if sp.Sub > 0 {
-		raw += sp.Sub * math.Sin(2*math.Pi*v.subPhase)
+		raw += sp.Sub * vmath.SinLerp(2*math.Pi*v.subPhase)
 		v.subPhase = wrap(v.subPhase + dt/2)
 	}
 
@@ -796,6 +818,8 @@ func (v *TonalVoice) Trigger(params VoiceParams) {
 	if sp.FMDecay > 0 {
 		v.ienvCoef = math.Exp(-1 / (sp.FMDecay * AudioSampleRate))
 	}
+	drive := max(sp.Drive, 1)
+	v.lerp, v.lerpMod = tabled(drive), tabled(drive*sp.FMIndex)
 	switch v.wave {
 	case waveString:
 		v.strike(sp)
@@ -912,17 +936,15 @@ func polyBLEP(t, dt float64) float64 {
 	return 0
 }
 
-// blepWave is one band-limited oscillator sample at phase p advancing dt a sample
+// blepWave is one band-limited saw or square sample at phase p advancing dt a
+// sample
 func blepWave(wave int, p, dt float64) float64 {
-	switch wave {
-	case waveSaw:
+	if wave == waveSaw {
 		return 2*p - 1 - polyBLEP(p, dt)
-	case waveSquare:
-		s := 1.0
-		if p >= 0.5 {
-			s = -1
-		}
-		return s + polyBLEP(p, dt) - polyBLEP(wrap(p+0.5), dt)
 	}
-	return math.Sin(2 * math.Pi * p)
+	s := 1.0
+	if p >= 0.5 {
+		s = -1
+	}
+	return s + polyBLEP(p, dt) - polyBLEP(wrap(p+0.5), dt)
 }

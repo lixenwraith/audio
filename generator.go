@@ -2,6 +2,8 @@ package audio
 
 import (
 	"math"
+
+	"github.com/lixenwraith/vmath"
 )
 
 // Waveform types
@@ -11,6 +13,15 @@ const (
 	waveSaw
 	waveNoise
 )
+
+// A sine read between the table's bins (vmath.SinLerp) misses math.Sin by
+// sinMiss at most. What follows it can raise its miss, a modulator's by its index
+// and a vibrato's by the turns it sways the phase: a sine whose miss could pass
+// sinReach, a quarter of 1e-4 of its peak, reads math.Sin instead
+const sinMiss, sinReach = 5e-6, 2.5e-5
+
+// tabled reports whether a sine whose miss grows k-fold reads the table
+func tabled(k float64) bool { return sinMiss*k <= sinReach }
 
 // floatBuffer is mono float64 samples at unity gain.
 //
@@ -75,12 +86,18 @@ func applyDecayEnvelope(buf floatBuffer, attackSec float64, decayRate float64) {
 
 // applyAM applies amplitude modulation. phase offsets the modulator in
 // cycles: 0.5 inverts the sine, which is what locks the ring tremolo in
-// quadrature with its Doppler vibrato.
-func applyAM(buf floatBuffer, modFreq, depth, phase float64) {
+// quadrature with its Doppler vibrato. lerp reads the sine from the table.
+func applyAM(buf floatBuffer, modFreq, depth, phase float64, lerp bool) {
 	inc := modFreq / float64(AudioSampleRate)
 	p := 0.0
 	for i := range buf {
-		buf[i] *= 1.0 - depth*0.5*(1.0+math.Sin(2*math.Pi*(p+phase)))
+		var s float64
+		if a := 2 * math.Pi * (p + phase); lerp {
+			s = vmath.SinLerp(a)
+		} else {
+			s = math.Sin(a)
+		}
+		buf[i] *= 1.0 - depth*0.5*(1.0+s)
 		if p += inc; p >= 1.0 {
 			p -= 1.0
 		}
@@ -88,12 +105,17 @@ func applyAM(buf floatBuffer, modFreq, depth, phase float64) {
 }
 
 // applyRingMod multiplies buffer by a sine oscillator (ring modulation)
-// Creates sum and difference frequencies for metallic/bell tones
-func applyRingMod(buf floatBuffer, modFreq, phase float64) {
+// Creates sum and difference frequencies for metallic/bell tones; lerp reads
+// the sine from the table
+func applyRingMod(buf floatBuffer, modFreq, phase float64, lerp bool) {
 	phaseInc := modFreq / float64(AudioSampleRate)
 
 	for i := range buf {
-		buf[i] *= math.Sin(2 * math.Pi * phase)
+		if a := 2 * math.Pi * phase; lerp {
+			buf[i] *= vmath.SinLerp(a)
+		} else {
+			buf[i] *= math.Sin(a)
+		}
 		phase += phaseInc
 		if phase >= 1.0 {
 			phase -= 1.0

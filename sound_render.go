@@ -10,6 +10,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/lixenwraith/vmath"
 )
 
 // SoundShape is embedder-supplied per-sound shaping applied at render time.
@@ -355,6 +357,7 @@ func renderSound(d *SoundDef, v variance, rng *rand.Rand) floatBuffer {
 		buses[d.Bus[i].Name] = make(floatBuffer, total)
 	}
 	named := make(map[string]floatBuffer, len(d.Layer))
+	lift := liftOf(d, v)
 
 	for i := range d.Layer {
 		l := &d.Layer[i]
@@ -366,8 +369,8 @@ func renderSound(d *SoundDef, v variance, rng *rand.Rand) floatBuffer {
 		if n <= 0 {
 			continue
 		}
-		buf := renderSource(&l.Source, n, v, ts, rng, named)
-		applyChain(buf, l.Chain, v, ts)
+		buf := renderSource(&l.Source, n, v, ts, lift, rng, named)
+		applyChain(buf, l.Chain, v, ts, lift)
 		if l.Name != "" {
 			named[l.Name] = buf // aliased read-only by mixAt and later refs
 		}
@@ -377,17 +380,42 @@ func renderSound(d *SoundDef, v variance, rng *rand.Rand) floatBuffer {
 	for _, bi := range busOrder(d) {
 		b := &d.Bus[bi]
 		buf := buses[b.Name]
-		applyChain(buf, b.Chain, v, ts)
+		applyChain(buf, b.Chain, v, ts, lift)
 		mixAt(busOf(master, buses, b.To), buf, samplesOf(b.Offset*ts), gainOf(b.Gain))
 	}
 
-	applyChain(master, d.Chain, v, ts)
+	applyChain(master, d.Chain, v, ts, lift)
 	sanitize(master)
 	master = foldSeam(master, seam)
 	if !d.Raw {
 		normalizePeak(master, normOf(d.Norm))
 	}
 	return master
+}
+
+// liftOf is how far the sound's shapers could raise a sample's miss on its way
+// out: the product of their drives past one, and without end where it is
+// clipped, as a clip's knee jumps a third of its peak for the least shift across
+func liftOf(d *SoundDef, v variance) float64 {
+	k := 1.0
+	of := func(chain []Proc) {
+		for i := range chain {
+			switch p := &chain[i]; p.Kind {
+			case "shape":
+				k *= max(p.Drive*v.respond(p.VelTrack, p.Stroke), 1)
+			case "clip":
+				k = math.Inf(1)
+			}
+		}
+	}
+	of(d.Chain)
+	for i := range d.Bus {
+		of(d.Bus[i].Chain)
+	}
+	for i := range d.Layer {
+		of(d.Layer[i].Chain)
+	}
+	return k
 }
 
 // foldSeam cuts the seam off b's end and crosses it into b's head, so the sample
@@ -431,24 +459,24 @@ func busOrder(d *SoundDef) []int {
 	return order
 }
 
-func renderSource(s *Source, n int, v variance, ts float64, rng *rand.Rand, named map[string]floatBuffer) floatBuffer {
+func renderSource(s *Source, n int, v variance, ts, lift float64, rng *rand.Rand, named map[string]floatBuffer) floatBuffer {
 	buf := make(floatBuffer, n)
 	switch s.Kind {
 	case "osc":
 		f := s.Freq * v.pitch * v.respond(s.VelTrack, 0)
-		renderOsc(buf, waveOf(s.Wave), f, f, "", 0, s.Vibrato, rng)
+		renderOsc(buf, waveOf(s.Wave), f, f, "", 0, s.Vibrato, lift, rng)
 	case "sweep":
 		end := s.FreqEnd
 		if end <= 0 {
 			end = s.Freq
 		}
-		renderOsc(buf, waveOf(s.Wave), s.Freq*v.pitch*v.respond(s.VelTrack, 0), end*v.pitch, s.Curve, s.CurveK, s.Vibrato, rng)
+		renderOsc(buf, waveOf(s.Wave), s.Freq*v.pitch*v.respond(s.VelTrack, 0), end*v.pitch, s.Curve, s.CurveK, s.Vibrato, lift, rng)
 	case "fm":
 		mod := s.ModFreq
 		if mod <= 0 {
 			mod = s.Freq * s.Ratio
 		}
-		renderFM(buf, s.Freq*v.pitch, mod*v.pitch, s.Index, s.IndexEnd, s.IndexCurve)
+		renderFM(buf, s.Freq*v.pitch, mod*v.pitch, s.Index, s.IndexEnd, s.IndexCurve, lift)
 	case "noise":
 		for i := range buf {
 			buf[i] = rng.Float64()*2 - 1
@@ -475,16 +503,21 @@ func renderSource(s *Source, n int, v variance, ts float64, rng *rand.Rand, name
 // renderOsc generates one partial. f0 == f1 is a static oscillator; otherwise
 // the frequency glides, linearly or along end + (start-end)*exp(-k*t).
 // Vibrato multiplies the instantaneous frequency, so partials expressed as
-// separate layers share one modulation.
-func renderOsc(buf floatBuffer, wave int, f0, f1 float64, curve string, k float64, vib *LFO, rng *rand.Rand) {
+// separate layers share one modulation. A sine's miss grows by lift on the way
+// out; a vibrato's adds up in the phase too, over 2π·depth times the turns at
+// the top frequency, and a wave with an edge moves a whole step for any shift
+func renderOsc(buf floatBuffer, wave int, f0, f1 float64, curve string, k float64, vib *LFO, lift float64, rng *rand.Rand) {
 	sr := float64(AudioSampleRate)
 	n := float64(len(buf))
 	if k <= 0 {
 		k = 8
 	}
+	lerp := wave == waveSine && tabled(lift)
 	var phase, lfo, lfoInc float64
+	lerpVib := false
 	if vib != nil {
 		lfoInc = vib.Rate / sr
+		lerpVib = wave == waveSine && tabled(lift*2*math.Pi*vib.Depth*max(f0, f1)*n/sr)
 	}
 	exp := f0 != f1 && curve == "exp"
 	var glide fall // e^(-k·t)
@@ -506,12 +539,21 @@ func renderOsc(buf floatBuffer, wave int, f0, f1 float64, curve string, k float6
 			f = f0 + (f1-f0)*t
 		}
 		if vib != nil {
-			f *= 1 + vib.Depth*math.Sin(2*math.Pi*(lfo+vib.Phase))
+			a := 2 * math.Pi * (lfo + vib.Phase)
+			if lerpVib {
+				f *= 1 + vib.Depth*vmath.SinLerp(a)
+			} else {
+				f *= 1 + vib.Depth*math.Sin(a)
+			}
 			if lfo += lfoInc; lfo >= 1 {
 				lfo -= 1
 			}
 		}
-		buf[i] = waveSample(wave, phase, rng)
+		if lerp {
+			buf[i] = vmath.SinLerp(2 * math.Pi * phase)
+		} else {
+			buf[i] = waveSample(wave, phase, rng)
+		}
 		if phase += f / sr; phase >= 1 {
 			phase -= 1
 		}
@@ -521,17 +563,34 @@ func renderOsc(buf floatBuffer, wave int, f0, f1 float64, curve string, k float6
 // renderFM is 2-operator FM with an index envelope: a constant index when
 // curve is empty, otherwise index -> indexEnd along the named shape.
 // The quadratic form is the metal-hit spectrum: rich at onset, pure at tail.
-func renderFM(buf floatBuffer, carrier, mod, idx, idxEnd float64, curve string) {
+// The modulator's miss moves the carrier's phase 2π times the index, and both
+// grow by lift on the way out.
+func renderFM(buf floatBuffer, carrier, mod, idx, idxEnd float64, curve string, lift float64) {
 	sr := float64(AudioSampleRate)
 	n := float64(len(buf))
 	cInc, mInc := carrier/sr, mod/sr
 	var cp, mp float64
+	top := idx
+	if curve != "" {
+		top = max(idx, idxEnd)
+	}
+	lerp, lerpMod := tabled(lift), tabled(lift*2*math.Pi*top)
 	for i := range buf {
 		k := idx
 		if curve != "" {
 			k = idx + (idxEnd-idx)*shapeCurve(curve, float64(i)/n)
 		}
-		buf[i] = math.Sin(2 * math.Pi * (cp + k*math.Sin(2*math.Pi*mp)))
+		var m float64
+		if lerpMod {
+			m = vmath.SinLerp(2 * math.Pi * mp)
+		} else {
+			m = math.Sin(2 * math.Pi * mp)
+		}
+		if a := 2 * math.Pi * (cp + k*m); lerp {
+			buf[i] = vmath.SinLerp(a)
+		} else {
+			buf[i] = math.Sin(a)
+		}
 		if cp += cInc; cp >= 1 {
 			cp -= 1
 		}
@@ -580,8 +639,9 @@ func renderBurst(buf floatBuffer, b *Burst, ts float64, rng *rand.Rand) {
 // the length variance; frequencies scale with pitch only where track_pitch
 // says so; modulation rates never scale, matching the fixed buzz rates the
 // hand-written presets used. Velocity and stroke move a filter's frequency,
-// a decay's tau and a shaper's drive where the processor asks.
-func applyChain(buf floatBuffer, chain []Proc, v variance, ts float64) {
+// a decay's tau and a shaper's drive where the processor asks. A tremolo's or a
+// ring's sine reads the table where lift, the sound's, leaves it within reach.
+func applyChain(buf floatBuffer, chain []Proc, v variance, ts, lift float64) {
 	sr := float64(AudioSampleRate)
 	for i := range chain {
 		p := &chain[i]
@@ -616,9 +676,9 @@ func applyChain(buf floatBuffer, chain []Proc, v variance, ts float64) {
 		case "decay":
 			applyDecayEnvelope(buf, p.Attack*ts, p.Tau*ts*sr*r)
 		case "am":
-			applyAM(buf, p.Rate, p.Depth, p.Phase)
+			applyAM(buf, p.Rate, p.Depth, p.Phase, tabled(lift))
 		case "ringmod":
-			applyRingMod(buf, p.Rate, p.Phase)
+			applyRingMod(buf, p.Rate, p.Phase, tabled(lift))
 		case "shape":
 			applyWaveshaper(buf, p.Drive*r)
 		case "clip":
