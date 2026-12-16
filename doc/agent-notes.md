@@ -653,6 +653,36 @@ that a document now states, and link the document instead.
   balance reads both sides through it, so the bias cancels; elsewhere read
   levels near Nyquist with that in mind.
 
+## A cymbal as heard
+
+- **A note's treble leaks past the lobe left out.** `ringReader` leaves out
+  the bins within 44 Hz of every harmonic of a note sounding over its reads,
+  up to 11 kHz, but a Hann window's sidelobes fall only 31 dB: a 440 Hz note
+  swelling fivefold at a hit read 1.7 dB with them left out and 14 dB without
+  (`TestANoteHeldThroughAHitDoesNotMakeItRing`), under the 4 dB a repeated
+  cymbal needs. A test's note louder than that against the hit needs a quieter
+  floor, not a wider lobe.
+- **The loudness reads the registered cymbal, rendered every rip.**
+  `bankCymbal` renders the 18 takes of the sound the cymbal plays, so a test
+  with none registered moves no velocity, one with a stand-in moves by its
+  level, and stapes, which registers the bank, pays 0.24 s of one core (0.13 s
+  on four) a rip that keeps a cymbal. The keep (`Renders`) is the embedder's,
+  so the rip cannot read it.
+- **A norm holds a take's peak, so lowering what made it raises the rest.**
+  The cymbal's partials at a fifth left its peak where it was and raised its
+  wash 0.6 to 0.8 dB over the first half second, 1.9 dB re peak at 50 ms.
+- **The cymbal's lane is laid in time; the hihat's is not.** A cymbal of the
+  kit's own the hihat takes is appended after the line's hits, so a bar's
+  hihat lane may leave step order; nothing reads it in order. On one step the
+  louder velocity and the longer length win, the whole sound (0) over any cut.
+- **Main's bits are checked with a digest that skips `Length`.** `RipHit` and
+  `Step` gained the field, so `%v` and `reflect.DeepEqual` against main's
+  differ on every rip. A reflective digest built in both trees, skipping
+  `Length`, and `Drums` for the rest, held equal on twelve hand-built rips the
+  notes, the kick's, snare's and toms' lanes, the hihat's and cymbal's steps
+  together, every rip with no cymbal named, a stream's bars and a MIDI file
+  read back.
+
 ## Struck sounds
 
 - The rip's `MelFrames` (log1p of a hundred times the energy, the peak at one)

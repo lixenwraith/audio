@@ -274,83 +274,84 @@ gain = 0.2
 length = 0.81
 source = { kind = "noise" }
 chain = [{ kind = "decay", attack = 0.001, tau = 0.18 }, { kind = "hp", freq = 9000, q = 0.707 }]
-# the plate's partials at unrelated pitches, three pairs a few hertz apart that beat
+# the plate's partials at unrelated pitches, three pairs a few hertz apart that beat, a few dB over the wash:
+# a recorded cymbal's stand over it at no fixed pitch, and louder ones at the same pitches every hit whistle
 [[sound.layer]]
-gain = 0.125
+gain = 0.025
 source = { kind = "osc", wave = "sine", freq = 2871 }
 chain = [{ kind = "decay", attack = 0.001, tau = 0.9 }]
 [[sound.layer]]
-gain = 0.125
+gain = 0.025
 source = { kind = "osc", wave = "sine", freq = 2876 }
 chain = [{ kind = "decay", attack = 0.001, tau = 0.9 }]
 [[sound.layer]]
-gain = 0.1125
+gain = 0.0225
 source = { kind = "osc", wave = "sine", freq = 3693 }
 chain = [{ kind = "decay", attack = 0.001, tau = 0.7 }]
 [[sound.layer]]
-gain = 0.1
+gain = 0.02
 source = { kind = "osc", wave = "sine", freq = 4427 }
 chain = [{ kind = "decay", attack = 0.001, tau = 0.65 }]
 [[sound.layer]]
-gain = 0.1
+gain = 0.02
 source = { kind = "osc", wave = "sine", freq = 4434 }
 chain = [{ kind = "decay", attack = 0.001, tau = 0.65 }]
 [[sound.layer]]
-gain = 0.0875
+gain = 0.0175
 length = 2
 source = { kind = "osc", wave = "sine", freq = 5309 }
 chain = [{ kind = "decay", attack = 0.001, tau = 0.5 }]
 [[sound.layer]]
-gain = 0.075
+gain = 0.015
 length = 1.8
 source = { kind = "osc", wave = "sine", freq = 6187 }
 chain = [{ kind = "decay", attack = 0.001, tau = 0.4 }]
 [[sound.layer]]
-gain = 0.075
+gain = 0.015
 length = 1.8
 source = { kind = "osc", wave = "sine", freq = 6195 }
 chain = [{ kind = "decay", attack = 0.001, tau = 0.4 }]
 [[sound.layer]]
-gain = 0.0625
+gain = 0.0125
 length = 1.35
 source = { kind = "osc", wave = "sine", freq = 7351 }
 chain = [{ kind = "decay", attack = 0.001, tau = 0.3 }]
 [[sound.layer]]
-gain = 0.05
+gain = 0.01
 length = 1.12
 source = { kind = "osc", wave = "sine", freq = 8653 }
 chain = [{ kind = "decay", attack = 0.001, tau = 0.25 }]
 [[sound.layer]]
-gain = 0.1
+gain = 0.02
 source = { kind = "osc", wave = "sine", freq = 3341 }
 chain = [{ kind = "decay", attack = 0.001, tau = 0.8 }]
 [[sound.layer]]
-gain = 0.1
+gain = 0.02
 source = { kind = "osc", wave = "sine", freq = 3347 }
 chain = [{ kind = "decay", attack = 0.001, tau = 0.8 }]
 [[sound.layer]]
-gain = 0.08
+gain = 0.016
 length = 2
 source = { kind = "osc", wave = "sine", freq = 5087 }
 chain = [{ kind = "decay", attack = 0.001, tau = 0.55 }]
 [[sound.layer]]
-gain = 0.08
+gain = 0.016
 length = 2
 source = { kind = "osc", wave = "sine", freq = 5094 }
 chain = [{ kind = "decay", attack = 0.001, tau = 0.55 }]
 # the low partials, short: the plate's body under the stick
 [[sound.layer]]
-gain = 0.12
+gain = 0.024
 length = 0.4
 source = { kind = "osc", wave = "sine", freq = 617 }
 chain = [{ kind = "decay", attack = 0.001, tau = 0.09 }]
 [[sound.layer]]
-gain = 0.1
+gain = 0.02
 length = 0.4
 source = { kind = "osc", wave = "sine", freq = 893 }
 chain = [{ kind = "decay", attack = 0.001, tau = 0.07 }]
 [[sound.layer]]
-gain = 0.08
+gain = 0.016
 length = 0.3
 source = { kind = "osc", wave = "sine", freq = 1291 }
 chain = [{ kind = "decay", attack = 0.001, tau = 0.05 }]

@@ -440,7 +440,7 @@ func (m *MIDIScore) Rip() (*Rip, int) {
 	r.Root, r.Scale = keyOver(c, b, chroma, DefaultRipParams())
 	for d, hs := range hits {
 		for _, h := range hs {
-			g.hit(r, InstrumentType(d), h.frame, h.strength)
+			g.hit(r, InstrumentType(d), h.frame, h.strength, 0)
 		}
 	}
 	for i, n := range notes {

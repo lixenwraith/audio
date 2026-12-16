@@ -20,6 +20,9 @@ type Step struct {
 	// Late is the share of a step the onset sounds after Pos, in [0,1): a note
 	// behind the beat, a swung or a triplet one, a strum's later strings
 	Late float64
+	// Length is the seconds a drum's hit sounds, its sound cut after the stroke
+	// (DrumVoice); 0 the whole sound (drums only)
+	Length float64
 }
 
 // Track is one instrument lane within a pattern

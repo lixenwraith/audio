@@ -82,7 +82,7 @@ func (p *PatternPlayer) TriggerStep(step, samplesPerStep int, h *harmony, rng *r
 				delay = max(delay, 1) + LateSamples(ev.Late, samplesPerStep)
 			}
 
-			note := VoiceParams{Velocity: vel, Instrument: tr.Instr}
+			note := VoiceParams{Velocity: vel, Duration: hitSamples(ev.Length), Instrument: tr.Instr}
 			if !tr.Instr.IsDrum() {
 				// the start pitch through the harmony, the glide on top of it
 				note.Note = h.resolve(ev.Deg, ev.Oct, ev.Acc, tr.FollowChord)
@@ -109,19 +109,20 @@ func (p *PatternPlayer) schedule(note VoiceParams, wait int) {
 
 func (p *PatternPlayer) fire(note VoiceParams) {
 	if note.Instrument.IsDrum() {
-		p.triggerDrum(note.Instrument, note.Velocity)
+		p.triggerDrum(note)
 		return
 	}
 	p.trigger(note)
 }
 
-func (p *PatternPlayer) triggerDrum(instr InstrumentType, vel float64) {
+func (p *PatternPlayer) triggerDrum(note VoiceParams) {
+	instr := note.Instrument
 	idx := p.drumRR[instr] & 1
 	// Prefer an idle sibling so the ringing hit completes (declick)
 	if p.drums[instr][idx].Active() && !p.drums[instr][idx^1].Active() {
 		idx ^= 1
 	}
-	p.drums[instr][idx].Trigger(VoiceParams{Velocity: vel})
+	p.drums[instr][idx].Trigger(note)
 	p.drumRR[instr] = (idx + 1) & 1
 }
 
