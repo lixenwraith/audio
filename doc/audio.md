@@ -226,7 +226,7 @@ in at 0.11 s on four idle cores (0.23 s before), and behind `Start` (0.2 ms) at
 its mixer's first pass, 51 ms at the default period. Each figure is the median
 of five runs alternating the two builds, a run the median of five renders, on a
 2.1 GHz Xeon. The bank's voices play the same samples but the default sine; of
-every take, sound, note and pattern compared, none moved by more than 2.1e-5 of
+every take, sound, note and pattern compared, none moved by more than 3.4e-5 of
 its peak, nor its peak or its first half second's RMS by 1e-4 dB.
 
 Each sound normally has three pre-rendered variants. The mixer rotates variants
