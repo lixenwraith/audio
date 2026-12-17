@@ -536,6 +536,33 @@ func TestWriteWAVFraming(t *testing.T) {
 	}
 }
 
+// TestAChunkPastTheStreamIsReadToItsEnd: a WAV or MIDI file whose last chunk
+// names more bytes than follow, as one written before its stream ended does, reads
+// what follows; a size past 2^31 too, which a 32-bit int holds as negative.
+func TestAChunkPastTheStreamIsReadToItsEnd(t *testing.T) {
+	var wav bytes.Buffer
+	if err := WriteWAV(&wav, []float64{0.5, -0.5, 0.25, -0.25}); err != nil {
+		t.Fatal(err)
+	}
+	mid := append(smf(1), track(0x00, 0x90, 60, 100, 0x60, 0x80, 60, 0, 0x00, 0xFF, 0x2F, 0)...)
+	wantWAV, _, errWAV := ReadWAV(bytes.NewReader(wav.Bytes()))
+	wantMIDI, errMIDI := ReadMIDI(bytes.NewReader(mid))
+	if errWAV != nil || errMIDI != nil {
+		t.Fatal(errWAV, errMIDI)
+	}
+	for _, size := range []uint32{1 << 20, 1 << 31, math.MaxUint32 - 7} {
+		w, m := bytes.Clone(wav.Bytes()), bytes.Clone(mid)
+		binary.LittleEndian.PutUint32(w[wavHeaderSize-4:], size)
+		binary.BigEndian.PutUint32(m[len(smf(1))+4:], size)
+		if got, _, err := ReadWAV(bytes.NewReader(w)); err != nil || !slices.Equal(got, wantWAV) {
+			t.Errorf("a data chunk of %d bytes read %v, %v; want %v", size, got, err, wantWAV)
+		}
+		if got, err := ReadMIDI(bytes.NewReader(m)); err != nil || !reflect.DeepEqual(got, wantMIDI) {
+			t.Errorf("a track of %d bytes read %+v, %v; want %+v", size, got, err, wantMIDI)
+		}
+	}
+}
+
 func FuzzLoadSoundsTOML(f *testing.F) {
 	if data, err := MarshalSounds(testBank()); err == nil {
 		f.Add(data)
