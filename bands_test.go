@@ -59,7 +59,7 @@ func TestABandStreamGivesBandFramesWhateverTheBlocks(t *testing.T) {
 
 // TestEachBandIsHeardAtTheShortestWindowWhoseBinsFallThreeASemitone: the fine
 // plane hears band k at the lowest level whose window's bins, RipRate/RipN apart
-// halved at each level, span three over the semitone from its centre to band
+// halved at each level, span three over the semitone from its center to band
 // k+3's, the last level any band under, so ripLevelBand is the rule's
 func TestEachBandIsHeardAtTheShortestWindowWhoseBinsFallThreeASemitone(t *testing.T) {
 	for k := range RipBands {

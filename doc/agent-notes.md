@@ -9,6 +9,11 @@ that a document now states, and link the document instead.
 
 ## Toolchain
 
+- A package variable made by `sync.OnceValue` is set at init, so what its
+  function calls stays linked into every program, and the generic's dictionary
+  marks the type used in an interface, which keeps every method its fields reach:
+  the transcript patterns so cost 326 KB over a function behind a `sync.Once`,
+  which links what only its callers reach.
 - The `gofmt` on a container's `PATH` can be older than the module's Go; run
   `"$(go env GOROOT)/bin/gofmt" -l`.
 - A container whose Go is older than the module's, where none may be fetched,
@@ -58,7 +63,7 @@ that a document now states, and link the document instead.
   players two scripts named `pacat` and `aplay` on a `PATH` of the test's own,
   one that outlives the probe and exits, one that reads to its end. A failover
   that attached after `Stop` left that player running and `Stop` waiting on it.
-- A labelled corpus for the rip renders offline with no device: register a bank and
+- A labeled corpus for the rip renders offline with no device: register a bank and
   voices, `freezeSounds`, `buildKit(newSoundCache(), nil, names, nil)`, which renders
   the cache and the kit, `NewSequencer(bpm, kit)` with patterns placed in its
   slots, then `Generate` over whole bars. The music fades in over
@@ -342,7 +347,7 @@ that a document now states, and link the document instead.
   first 50 ms under an RMS of 1e-5, or its level reads -240 dB at 3 s.
 - Recorded drum one-shots free for any use reach a cloud container: Freesound's
   sound pages serve an HQ MP3 preview without a login (`cdn.freesound.org/previews/
-  .../<id>_<user>-hq.mp3`), each page naming its licence by its "Go to the full
+  .../<id>_<user>-hq.mp3`), each page naming its license by its "Go to the full
   license text" link (filter searches with `f=license:"Creative Commons 0"`); the
   CC0 Sonor kick set holds one head at six pressures, and Iowa's MIS has a hihat
   at pp, mf and ff by tip and shoulder. Previews stop near 16 kHz: read every
@@ -386,7 +391,7 @@ that a document now states, and link the document instead.
 
 ## The analysis
 
-- The rip's spectrogram frames are centred, so every onset reads about two frames
+- The rip's spectrogram frames are centered, so every onset reads about two frames
   (23 ms) early in every band alike; the beat grid and the events share the bias,
   and the sixteenth quantization cancels it. Do not correct one without the other.
 - The default drum rules were set from the band shares a scratch test printed for
@@ -403,11 +408,11 @@ that a document now states, and link the document instead.
   lands on the step before.
 - A bass that wobbles between two semitones leaks its octave into the melody
   register on the frames the cancellation picks the other bin: cancel the
-  partials of the strongest bass pitch and of a neighbour within two semitones
+  partials of the strongest bass pitch and of a neighbor within two semitones
   at seventy per cent of it, and the ghosts go while a clean render's melody
   keeps its score.
 - A sustained pad changes the key the chroma votes for, and a note the key
-  lacks snaps to its neighbour: a melody score that falls when a pad is added
+  lacks snaps to its neighbor: a melody score that falls when a pad is added
   may be the key, not the pitch paths. Read the rip's root before blaming the
   tracker.
 - A second voice in a register is found by masking the first path's notes with
@@ -417,7 +422,7 @@ that a document now states, and link the document instead.
   path's mean note strength, so a clean render's second pass yields nothing.
 - A recording need not sit at A440, and one tuned between two semitones puts
   every pitch between two salience rows, which reads as semitone wobble (a note
-  and its neighbour taking turns), chopped sustains and a wrong scale. Measure
+  and its neighbor taking turns), chopped sustains and a wrong scale. Measure
   the tuning (a histogram of spectral peaks' offsets from the nearest semitone,
   what `tuning` does) before blaming the tracker; the front end reads it first,
   and since a render is in tune, a bench of renders cannot see this failure.
@@ -448,7 +453,7 @@ that a document now states, and link the document instead.
 - **The grid's edges were where the bars lost what the heads heard.** A loop
   that ends part-way into a bar left its hits past the last line, which the joint
   path laid only within half a beat past the frames, and one that opens on a hit
-  left it a frame or two before the first line, which that path centres on its
+  left it a frame or two before the first line, which that path centers on its
   beat. `pickup` and `closing` lay both ends, a beat the head marks heard as a hit
   is, and with trained models the bars read better so ([stapes' agent
   notes](https://github.com/lixenwraith/stapes/blob/main/doc/agent-notes.md#training-rounds)).
@@ -502,7 +507,7 @@ that a document now states, and link the document instead.
   beat as every other, so bridging costs no onset, and on dense guitar it
   wanders toward the note rate. The fixed-period tracker stays; a bar of one
   or two pulses more or fewer in the bar path absorbs what it inserts.
-- A chroma-change cue read over a candidate's own bar favours shorter bars,
+- A chroma-change cue read over a candidate's own bar favors shorter bars,
   since adjacent short spans always differ more: 3/4 scored over 4/4 on every
   strummed 4/4 comp until the span was four tracked beats for every reading. A
   bass-accent cue (a bass note on the line against the bar's other sixteenths)
@@ -516,7 +521,7 @@ that a document now states, and link the document instead.
   bass in 4/4: its notes fall on every line six beats apart as on every line
   eight apart, with fewer pulses between to dilute them. `accent` counts one bar.
 - The repetition cue (`repeats`) compares each sixteenth's chroma and onset at a
-  reading's lags, not the transcript's events: event matches favour the shorter
+  reading's lags, not the transcript's events: event matches favor the shorter
   bar's nearer lags on music that never repeats, and a bar's distance to its
   nearest other bar ties on a loop, whose bars in another meter repeat too,
   three bars on.
@@ -573,7 +578,7 @@ that a document now states, and link the document instead.
   but the first (heard late), twelve eighths took a one-bar phase that skipped
   it and stood 1.6 mean beats over 6/8, which must keep it. Weigh a bar of two
   of the shorter's against the shorter's lines along the same stretch
-  (`standsOver`), not each reading's own lines (`head`), which favour fewer.
+  (`standsOver`), not each reading's own lines (`head`), which favor fewer.
 - **Count a reading of more beats on loops of every meter.** Twelve heard
   eighths took 5/4 and 4/4 loops over their heard quarters, three bars of
   theirs to one of its, at half the tempo (5/4's tempo 17 of 19 to 6) while
@@ -615,7 +620,7 @@ that a document now states, and link the document instead.
 - **Heads written as the trainer's targets are plateaus**, a frame either side
   at one, so a decoder that keeps the first of equal frames puts each beat a
   frame early, two where it reads the head's highest within a frame: the joint
-  path centres each beat on the frames the head holds its peak on (`centre`).
+  path centers each beat on the frames the head holds its peak on (`center`).
   The strikes and releases keep a plateau's last frame (`peaks`), a frame late,
   and `pickHits` a hit's first: inside the matchers' windows, but a sound gone
   from its first cell within two frames no longer sounds where its strike is read.
@@ -865,7 +870,7 @@ that a document now states, and link the document instead.
   `accCandidate`.
 - The scorer's truth map snaps each truth note to the reported note it matched,
   so where the decoder reports a partial shadow at a real note's pitch the map
-  puts the real note at the shadow's time and squeezes its neighbours, and the
+  puts the real note at the shadow's time and squeezes its neighbors, and the
   restrike labels under it are wrong. A map by a local line over the matched
   notes' offsets (±0.7 s) leaves the notes where the recording has them.
 - A soft restrike on a loud ring moves the fundamental by the phase it adds in:
@@ -927,7 +932,7 @@ that a document now states, and link the document instead.
 - **Fix the cut, not the labels.** A stream assignment over the notes two
   passes had already cut, by pitch, timbre and level, made the two recordings
   of one piece agree less, not more: the first pass had cut the louder pitch
-  of each frame into notes that belonged to neither line, and no relabelling
+  of each frame into notes that belonged to neither line, and no relabeling
   mends a note cut across two lines. Decoding the two lines together, where
   the cut is made, did. Try the change at the stage the error is made.
 - **A joint decoder is cheap when its transition cost is separable.** Pairs
@@ -1035,7 +1040,7 @@ that a document now states, and link the document instead.
   1.8 GB over 12,000. A change to it is held by the old function kept beside it
   in a scratch test, over random notes of quantized lengths and strengths, whose
   costs tie.
-- **The heads favour the grid that follows them.** The joint path's grid is
+- **The heads favor the grid that follows them.** The joint path's grid is
   the path that best fits the beat and downbeat heads, so where they mislead (a
   downbeat head marking beat three, a beat head a kit's eighths at half its
   quarters, a guitar's beats under `joint_beat`) its wrong grid agrees with them
@@ -1122,7 +1127,7 @@ that a document now states, and link the document instead.
   Before calling such a bar a stream bug, compare the shift the stream froze it
   with (`RipStream.lag` × `stepFrames`) with the offline grid's.
 - **The decoders read a frame's onset strength against the loudest heard, so
-  they read a copy.** `decode` renormalises the analysis's flux at every read
+  they read a copy.** `decode` renormalizes the analysis's flux at every read
   (`RipStream.flux`); done in place, what `Frames` gives would depend on the
   blocks. The loop reaches its loudest onset in its first bar, which hides
   that: a test of what a stream gives ramps the recording's level.

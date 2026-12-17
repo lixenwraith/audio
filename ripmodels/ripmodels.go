@@ -33,7 +33,7 @@ const (
 	HeadBeat     = "beat"     // a beat of the meter falls on this frame
 	HeadDownbeat = "downbeat" // a bar line falls on this frame
 	// HeadCents is a notes model's alone: where in its cell each pitch's sound sits,
-	// in cells from the centre, then the log of the error it states for each
+	// in cells from the center, then the log of the error it states for each
 	HeadCents = "cents"
 	// A notes model's alone, what plays each pitch: a score for each family of
 	// RipFamilies but unknown, one for each of VoiceWaves, and the voice's genes

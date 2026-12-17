@@ -18,7 +18,7 @@ import (
 // patterns are known, refines them (RenderMusic, ExpectedRip, CompareRips), and
 // a [rip] table in a TOML document carries the result (LoadRipParams).
 type RipParams struct {
-	TempoPrior float64 `toml:"tempo_prior"` // the BPM the tempo prior centres on
+	TempoPrior float64 `toml:"tempo_prior"` // the BPM the tempo prior centers on
 	TempoWidth float64 `toml:"tempo_width"` // the prior's width, in octaves
 	Tightness  float64 `toml:"tightness"`   // how hard beat tracking holds to the period
 
@@ -450,7 +450,7 @@ const (
 	RipFrameSec = float64(RipHop) / RipRate
 	RipMelBands = 229
 	ripKernel   = 17 // frames and bins a median spans in the harmonic-percussive split
-	// ripOnsetLead is the frames an event reads early under the centred window;
+	// ripOnsetLead is the frames an event reads early under the centered window;
 	// the beat tracker shares it, and a pinned grid takes it on so a note on the
 	// beat lands on its step rather than the one before
 	ripOnsetLead = 2
@@ -503,7 +503,7 @@ var RipVoiceSize = len(RipFamilies) - 1 + len(VoiceWaves) + VoiceGeneCount
 // RipFrames is a recording as the rip's decoders read it, a value per frame every
 // Hop seconds: onset strength, each drum's (kick, snare, hihat), the salience of
 // each pitch of its Range (the bass's by its first partials, the melody's with the
-// bass cancelled) and each register's chroma, as the analysis or the rip's models
+// bass canceled) and each register's chroma, as the analysis or the rip's models
 // (ripmodels) fill it; the models may also say what plays, the beats and bar lines.
 type RipFrames struct {
 	Hop                float64
@@ -517,7 +517,7 @@ type RipFrames struct {
 	Strike             []float32 // frames × pitches, how surely each pitch is struck there, or nil
 	Release            []float32 // frames × pitches, how surely each pitch is let go there, or nil
 	Velocity           []float32 // frames × pitches, how hard a pitch struck there was struck, or nil
-	Cents              []float32 // frames × pitches, the cents each pitch's sound sits from its cell's centre, or nil
+	Cents              []float32 // frames × pitches, the cents each pitch's sound sits from its cell's center, or nil
 	CentsError         []float32 // frames × pitches, the error in cents the front end states for each, nil as Cents is
 	Family             []float32 // frames × len(RipFamilies), how surely each family plays there, summing to 1, or nil
 	// VoiceAt is each frame's RipVoiceCells most salient pitches, from the range's first,
@@ -1565,7 +1565,7 @@ func (analysis) Ear(p RipParams, spectrum bool) (RipEar, error) {
 const ripEarTune = 8
 
 // The bass register is also read from a window four times longer, whose bins tell
-// neighbouring semitones apart at 110 Hz where the short window's main lobe spans
+// neighboring semitones apart at 110 Hz where the short window's main lobe spans
 // two and the pitch path wobbles between them; its bins reach the third partial of
 // the register's top, and its harmonic part is split by the same medians, the one
 // across frequency over four times the bins since they are four times as fine.
@@ -1593,10 +1593,10 @@ type analysisEar struct {
 	timeMed, longMed     []*slidingMedian
 	freqMed, longFreqMed *slidingMedian
 	// a frame's parts and reads, kept from frame to frame
-	hm, pm, prevPM, lp, prevLP, hrow, prow, cancelled []float64
-	longHrow, longProw, longC, weights, pitchHz       []float64
-	gamma                                             float64
-	subBin, loBin, midBin, hatBin                     int
+	hm, pm, prevPM, lp, prevLP, hrow, prow, canceled []float64
+	longHrow, longProw, longC, weights, pitchHz      []float64
+	gamma                                            float64
+	subBin, loBin, midBin, hatBin                    int
 	// the frames finished, the last waiting on the next one's rise; its rise
 	// under 100 Hz, to 200 Hz, to 4 kHz and over 5 kHz; each onset band's loudest
 	out  *RipFrames
@@ -1613,7 +1613,7 @@ func newAnalysisEar(p RipParams) *analysisEar {
 	e := &analysisEar{p: p, short: newSTFT(RipN), long: newSTFT(ripLongN),
 		freqMed: newSlidingMedian(ripKernel), longFreqMed: newSlidingMedian(ripLongFreq),
 		hm: make([]float64, bins), pm: make([]float64, bins), prevPM: make([]float64, bins), lp: make([]float64, bins), prevLP: make([]float64, bins),
-		hrow: make([]float64, bins), prow: make([]float64, bins), cancelled: make([]float64, bins),
+		hrow: make([]float64, bins), prow: make([]float64, bins), canceled: make([]float64, bins),
 		longHrow: make([]float64, longBins), longProw: make([]float64, longBins), longC: make([]float64, longBins),
 		weights: make([]float64, max(p.Harmonics, 1)), pitchHz: make([]float64, RipPitches),
 		subBin: int(ripSubHz / binHz), loBin: int(ripKickHz / binHz), midBin: int(ripSnareHz / binHz), hatBin: int(ripHatHz / binHz),
@@ -1747,7 +1747,7 @@ func (e *analysisEar) longHarmonic(c int) []float64 {
 }
 
 // partialIn reads the magnitude at a frequency between the bins of a transform
-// of the given bin width, which tells neighbouring semitones apart where a bin
+// of the given bin width, which tells neighboring semitones apart where a bin
 // is wider than one; zero past the band
 func partialIn(m []float64, hz, width float64) float64 {
 	pos := hz / width
@@ -1860,20 +1860,20 @@ func (e *analysisEar) finish(c int) {
 		}
 	}
 	// the bass's partials come out of what the melody is read from; a
-	// neighbour nearly as strong, the other bin of a wobble, loses its too
-	copy(e.cancelled, e.hm)
+	// neighbor nearly as strong, the other bin of a wobble, loses its too
+	copy(e.canceled, e.hm)
 	for _, i := range []int{bass, second} {
 		if i < 0 || i == second && (secondAt < 0.7*bassAt || second-bass > 2 || bass-second > 2) {
 			continue
 		}
 		for h := 1; h <= 3; h++ {
 			if b := int(e.pitchHz[i]*float64(h)/binHz + 0.5); b+1 < bins && b >= 1 {
-				e.cancelled[b-1], e.cancelled[b], e.cancelled[b+1] = 0, 0, 0
+				e.canceled[b-1], e.canceled[b], e.canceled[b+1] = 0, 0, 0
 			}
 		}
 	}
 	for i := RipBassTop - RipMinMIDI; i < RipPitches; i++ {
-		f.Salience = append(f.Salience, float32(e.salienceIn(e.cancelled, binHz, e.pitchHz[i], len(e.weights))))
+		f.Salience = append(f.Salience, float32(e.salienceIn(e.canceled, binHz, e.pitchHz[i], len(e.weights))))
 	}
 	f.Chroma, f.BassChroma = append(f.Chroma, ch), append(f.BassChroma, bch)
 }
@@ -2112,7 +2112,7 @@ func (f *RipFrames) tempo(p RipParams) (bpm, period float64) {
 		}
 	}
 	lag := float64(best)
-	if best < maxLag { // the peak between its neighbours, at the bound's edge too where it is the higher
+	if best < maxLag { // the peak between its neighbors, at the bound's edge too where it is the higher
 		l, c, r := score(best-1), score(best), score(best+1)
 		if d := l - 2*c + r; d < 0 && l <= c {
 			lag += 0.5 * (l - r) / d
@@ -3286,7 +3286,7 @@ func progression(bars [][12]float64, root int, scale ScaleID) []int {
 	return prog
 }
 
-// chordOf is the degree whose triad a chroma favours
+// chordOf is the degree whose triad a chroma favors
 func chordOf(c [12]float64, root int, scale ScaleID) int {
 	iv := scaleTable[scale]
 	deg, best := 0, math.Inf(-1)
@@ -4076,7 +4076,7 @@ func (f *RipFrames) strikes(lo, hi int, p RipParams, tr *ripTrace) []ripNote {
 	return notes
 }
 
-// ripHalfCell is the cents from a pitch's centre to its cell's edge: frequencies
+// ripHalfCell is the cents from a pitch's center to its cell's edge: frequencies
 // nearer each other than that are nearer one pitch than a semitone apart
 const ripHalfCell = 50.0
 
@@ -4936,7 +4936,7 @@ type RipEvent struct {
 // ExpectedEvents is what a timeline played by RenderBars under heads and the
 // harmony given would sound, step by step, a pattern shorter than a bar as often
 // as it plays, chance steps left out since they may not, each at the sample its
-// beat's tempo and its late put it on: the truth a rendered loop is labelled
+// beat's tempo and its late put it on: the truth a rendered loop is labeled
 // with. A humanized track's lag is drawn as it plays, and left out.
 func ExpectedEvents(timeline [][MusicSlots]PatternID, heads []BarHead, root int, scale ScaleID, prog []int) []RipEvent {
 	heads = heads[:min(len(heads), len(timeline))]

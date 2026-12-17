@@ -245,8 +245,8 @@ var kitMatch = [InstrClap]struct{ from, hold, top, limit, scale, lo, hi float64 
 // kitFloor and kitCeiling bound every band of a matched drum's eq, in dB
 const kitFloor, kitCeiling = -24, 30
 
-// toneCentre is band b's centre in Hz, the geometric mean of its edges
-func toneCentre(b int) float64 { return math.Sqrt(toneEdges[b] * toneEdges[b+1]) }
+// toneCenter is band b's center in Hz, the geometric mean of its edges
+func toneCenter(b int) float64 { return math.Sqrt(toneEdges[b] * toneEdges[b+1]) }
 
 // drumTones reads each drum's tone in x at RipRate and its level in y at rate,
 // the same sound, its hits starting at their seconds
@@ -479,11 +479,11 @@ func (r *Rip) Kit(name string) []*SoundDef {
 			rule := kitMatch[d]
 			eq := Proc{Kind: "eq", Bands: make([]Band, ToneBands)}
 			held := 0
-			for toneCentre(held) < rule.hold {
+			for toneCenter(held) < rule.hold {
 				held++
 			}
 			for b := range eq.Bands {
-				c := toneCentre(b)
+				c := toneCenter(b)
 				v := r.Tone[d].Bands[b] - own[d].Bands[b]
 				if c < rule.hold {
 					v = r.Tone[d].Bands[held] - own[d].Bands[held]

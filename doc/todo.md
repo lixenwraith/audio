@@ -92,7 +92,7 @@ window's leakage from the strong ones and where its hits fall in the frames, so
 a matched drum's eq moves such a band by chance (the stand-ins of
 `TestToneReadsBackAnEQ` read 4 to 9 dB off there), and the clap is never
 matched, as a rip hears none. The smallest close: leave a band the drum does not
-fill at the eq's neighbouring value, once a recording shows it audible.
+fill at the eq's neighboring value, once a recording shows it audible.
 
 ## The rip's notes
 
@@ -119,7 +119,7 @@ the rip's own record (`Rip.Stages`, `ReadStages`, which stapes' `truth` and
   where no sure strike of the pitch stands.
 - **A plateau's peak** is read on its last frame (agent notes), so a note whose
   sound leaves its first cell starts none. Close: read a peak at the middle of
-  equal frames, as `centre` does a beat.
+  equal frames, as `center` does a beat.
 
 ### Hold more of the rip to the recording
 
@@ -227,7 +227,7 @@ A rip writes every key unless its set names a highest one (`highest_key`, [Audio
 §9](audio.md#9-ripping-a-recording)), and only stapes' guitar set names one, A6 (93),
 a high A string's twenty-fourth fret. stapes' reading decides whether it stays: on a
 guitar no note over it and every other note as before, and on recordings no fit
-saw no labelled note lost; it goes by 31 January 2027 where no installed set names
+saw no labeled note lost; it goes by 31 January 2027 where no installed set names
 one. Left open: a rule by a note's own family inside a mix, where the recording's
 kind says nothing of the line.
 
@@ -515,7 +515,7 @@ did, on 223 of 399 generated loops and on 9 of 40 E-GMD takes. What is left here
   the way to its strong ones is no longer halved by the prior. Where it marks
   them lower (a guitar's weak beats), the prior still parts a beat from its
   pairs: without it, through the first round's head, a half-note beat wins on one
-  guitar recording in eleven. The prior's centre and width are tune's genes, its
+  guitar recording in eleven. The prior's center and width are tune's genes, its
   truths' bars scored with their beats.
 - **A bar that slips.** A bar holds its beats exactly, so a beat the tracker
   adds or loses in a ritardando moves every line after it; the cues' path
@@ -531,7 +531,7 @@ did, on 223 of 399 generated loops and on 9 of 40 E-GMD takes. What is left here
   than with the tracked path's ([Audio §9](audio.md#9-ripping-a-recording)); only
   drums have one ([stapes'
   todo](https://github.com/lixenwraith/stapes/blob/main/doc/todo.md#a-set-a-kind-of-sound)).
-  The heads favour the joint path's grid where they mislead, so on recordings
+  The heads favor the joint path's grid where they mislead, so on recordings
   no fit saw the choice reads every line and beat of 86 of 126 generated loops
   where the tracked path reads 74 and the better of the two a recording 94
   (the odd meters 10 of 20 where none), and of 15 of 40 E-GMD takes where 13

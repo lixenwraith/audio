@@ -24,7 +24,7 @@ chain = [{ kind = "decay", attack = 0.0015, tau = 0.028 }]
 gain = 0.14
 source = { kind = "sweep", wave = "sine", freq = 92, freq_end = 52, curve = "exp", curve_k = 30, vel_track = 0.4 }
 chain = [{ kind = "decay", attack = 0.0015, tau = 0.11 }]
-# the upper modes, louder for a harder stroke or one off the centre
+# the upper modes, louder for a harder stroke or one off the center
 [[sound.layer]]
 gain = 0.5
 vel_gain = 0.6
@@ -67,7 +67,7 @@ velocities = [0.3, 0.6, 1.0]
 pitch_walk = 0.015
 length_walk = 0.06
 chain = [{ kind = "hp", freq = 90, q = 0.707 }]
-# (0,1), split in two by the coupled heads; a stroke near the centre rings it louder
+# (0,1), split in two by the coupled heads; a stroke near the center rings it louder
 [[sound.layer]]
 gain = 0.5
 stroke = -0.1
@@ -79,7 +79,7 @@ gain = 0.8
 stroke = -0.08
 source = { kind = "sweep", wave = "sine", freq = 228, freq_end = 215, curve = "exp", curve_k = 30, vel_track = 0.1 }
 chain = [{ kind = "decay", tau = 0.065, vel_track = 0.65 }]
-# (1,1), (2,1) and (0,2), louder off the centre
+# (1,1), (2,1) and (0,2), louder off the center
 [[sound.layer]]
 gain = 0.4
 stroke = 0.25

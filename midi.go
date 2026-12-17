@@ -1362,7 +1362,7 @@ func midiNotes(ch byte, notes []midiPlayed) []midiEvent {
 // midiBends is a gliding lane's pitch bend on channel ch: its range by RPN 0, the
 // least of 2, 12 and 24 semitones that reaches its largest bend, then from each
 // onset to the next the glide of its first note that bends, a marker at the start
-// pitch where it begins and a bend each midiBendTicks to its end, centred again
+// pitch where it begins and a bend each midiBendTicks to its end, centered again
 // at the next onset; ReadMIDI reads each note's back to the hundredth
 func midiBends(ch byte, reach float64, notes []midiPlayed) []midiEvent {
 	span := 24.0

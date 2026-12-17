@@ -152,7 +152,7 @@ flowchart LR
 Sources include oscillators, sweeps, FM, noise, impulses, burst trains,
 references to earlier layers, and silence. Processors include filters,
 envelopes/decay, modulation, shaping, clipping, gain, and an equalizer (`eq`):
-a gain in dB at each of its bands' centres, smooth between them on a log axis
+a gain in dB at each of its bands' centers, smooth between them on a log axis
 and flat past the outer ones, applied with no phase in one transform of the
 whole buffer, the curve exact at every bin. Validation bounds
 duration, frequencies/Nyquist behavior, topology, operation count, and authored
@@ -305,7 +305,7 @@ matched kit sets a drum's (§9). The genes, and where each range ends:
     linear.
 - noise: a band the click shares
   - `noise`, 0 to 1: its share of the sound against the body's.
-  - `noise_hz`, 30 to 10000 Hz, log: the band's centre, at its top under the
+  - `noise_hz`, 30 to 10000 Hz, log: the band's center, at its top under the
     frames' top when its stroke raises it a tenth.
   - `noise_width`, 0.5 to 8.5 octaves, log: between its half-power points;
     half an octave the narrowest whose level the engine's gain bound (64) holds
@@ -510,7 +510,7 @@ keeps its first 20 ms whole, then falls 40 dB more over its length than over its
 sound's own, so it rings its length as the sound rings its own (`hitCut`). A drum plays the sound of its own name unless `SetKit` binds it
 to another, a struck sound (§5) as any, live and in `RenderLines` alike, as a
 song plays the kit its rip matched (`SongDef.Kit`, §9). Strokes differ where
-they land (centre or edge, a hat's tip or shoulder), not in pitch. Against
+they land (center or edge, a hat's tip or shoulder), not in pitch. Against
 recordings free for any use (Freesound CC0 kits, Iowa's hihat), levels re peak
 at 50/100/250 ms and the centroid of the first 100 ms, soft to hard:
 
@@ -561,7 +561,7 @@ members in the pool or a pattern that names none, then that theme's member
 played least: a held tier works through its ideas before one repeats, however
 many patterns each has.
 
-Three ideas organise the drawing, from the outside in:
+Three ideas organize the drawing, from the outside in:
 
 - **group**, a style: one bass figure and kick feel, with its own rhythms,
   melodies, basses and fills (`groups`); every drawn slot moves to another
@@ -695,10 +695,10 @@ semitone, and the pitch table is read on the mean offset, so a clip tuned forty
 cents flat, where every note sits between two semitone rows and wobbles between
 them, reads as one in tune. The percussive onsets, each drum's band against its
 own peak with the kick's counting double, give the tempo (autocorrelation from
-240 BPM to 60 under a log-Gaussian prior centred on 120, the peak placed
-between its neighbours, the first lag's too where the lag under it scores no
+240 BPM to 60 under a log-Gaussian prior centered on 120, the peak placed
+between its neighbors, the first lag's too where the lag under it scores no
 higher, folded into 80–200) and the pulses
-the bars are read over (a dynamic programme loose enough to follow a tempo that
+the bars are read over (a dynamic program loose enough to follow a tempo that
 moves). A figure whose only repetition within the search is a pair of notes
 nearer than 240 BPM (two eighths at 128 opening a bar of 3/4) is read by
 another lag: a narrow class given up for a search that holds no lag near zero,
@@ -908,7 +908,7 @@ over what is heard (`reach`), and taken where the beat head's mean at its beats
 and the downbeat head's at its lines (`heads`) pass the tracked one's by the
 margin (-2 wherever it gives one), either where the other gives no bar, the
 cues' where neither does; a rip says which (`Rip.Path`: `tracked`, `joint`,
-`cues`, `pinned`). The heads favour the joint path's grid, which follows them
+`cues`, `pinned`). The heads favor the joint path's grid, which follows them
 where they mislead (a downbeat head marking the half bar, a beat head an
 eighth), so a kind of sound's set turns the choice on (stapes' sets a kind).
 A stream holds its first bars' path and meter and, where they are the joint
@@ -920,7 +920,7 @@ three, read from a window four times longer as well as the rip's own, the two
 combined by their geometric mean so the long window tells the semitones apart at
 110 Hz, where the short window's main lobe spans two, and the short window says
 when a note starts and ends; the melody's salience has the bass's partials
-cancelled, and those of a neighbour nearly as strong, the other bin of a wobble,
+canceled, and those of a neighbor nearly as strong, the other bin of a wobble,
 so a bass's octave does not read as a melody note. A hidden path through the
 frames, scored against the costs of moving and of starting or ending a note, is
 cut into notes, which land on the key's nearest degree with the semitones left as
@@ -977,7 +977,7 @@ numbers above lack. `ReadMIDI` reads type 0 or 1 under its tempo map, each note 
 played: a sustain pedal's ring is the sound's, not the note's, as a score writes
 it and as the corpus labels the loops it rings on. A track
 named melody, under or bass is that line, and of the other parts (a track's notes
-on one channel) the lowest is the bass when its notes centre under E3, kept whole
+on one channel) the lowest is the bass when its notes center under E3, kept whole
 as the bass decoder settles a line that climbs over it, the rest the melody then
 the under in file order; a further part's notes are the transcript's too, of no
 line (`RipNote.Further`), matched in the melody register as one line or, under
@@ -985,6 +985,12 @@ E3, in the bass's, and left out of the score's rip; the drum channel's kicks,
 snares and hats are hits (`RipHit`), a ride, tambourine or shaker a hat, and its
 other strikes (a tom, a crash) onsets of no line (`MIDIScore.Struck`), each
 with the key it was struck on (`RipHit.Key`).
+
+`ParseTranscript` compiles its patterns on its first call, not as the package
+loads: a probe importing the package read the package's init at 130 to 180 µs and
+628 allocations, then 11 to 20 µs and 12 (`GODEBUG=inittrace=1`, medians of 15
+alternating runs), and links no regexp unless it parses, 301 KB less.
+
 `MatchHits` lays the hits on the rip's own (`Rip.Hits`, each step placed on its
 beats) under the stretch and offset that match most, each within half a step, or
 timed as they stand: a groove matches as well a whole number of beats off.
@@ -1083,7 +1089,7 @@ are laid on the grid and written, so no other note, step or voice moves.
 rip a perfect listener would make of them (`ExpectedRipBars` of a timeline under
 its heads, each note at the step sounding nearest its onset, from `ExpectedEvents`,
 every note and hit with the sample it sounds on and the samples it is held, the
-truth a rendered loop is labelled with), and `CompareRips` scores a rip against it, tempo within two BPM, the bar lines it shares, and the drums, melody and bass
+truth a rendered loop is labeled with), and `CompareRips` scores a rip against it, tempo within two BPM, the bar lines it shares, and the drums, melody and bass
 as the harmonic mean of recall and precision per step and pitch, the steps
 counted from each one's first bar, so a rip in another meter is graded on where
 its notes sound. `Fidelity` grades a render
@@ -1141,7 +1147,7 @@ the rip's frames from before its start to its end, and one template a pitch,
 the share of each harmonic in its sound, with one activation a note, free to
 rise through its attack and only to swell slowly after, and a floor a frame,
 are fitted to them all together by multiplicative updates of the
-Kullback-Leibler fit, a template shared with its neighbours within two
+Kullback-Leibler fit, a template shared with its neighbors within two
 semitones where a pitch's notes are few. What the fit says of a note over its
 first eight frames, the share of its points that are its own sound, what of
 its fundamental and of its odd harmonics the others leave unexplained, the
@@ -1241,14 +1247,14 @@ ending in its plane's scalar, the cell of key 21+i at bin 3+3i. Without it the
 frame model gives those five heads too.
 
 A notes model trained with one has a cents head too (`ripmodels.HeadCents`, two
-values a pitch): how far each pitch's sound sits from its cell's centre, and the
+values a pitch): how far each pitch's sound sits from its cell's center, and the
 error the head states for that reading, both in cents (`RipFrames.Cents`,
 `CentsError`; nil from a model without the head, a probe's, and nothing below
 runs then).
 The decoder reads a glide from them (`glides`). The strikes' notes stand as
 above, and each note's sound is then followed frame by frame:
 
-- **One frequency.** Two neighbouring cells are one sound where they name one
+- **One frequency.** Two neighboring cells are one sound where they name one
   frequency as it passes from one to the other, cell k at +50 cents being cell
   k+1 at -50: the two readings must lie nearer than half a cell by more than
   the errors stated for them (`oneFrequency`). The rule's only numbers are the
@@ -1258,10 +1264,10 @@ above, and each note's sound is then followed frame by frame:
   sounding, or when its reading sits surely outside the cell and the next
   names the same frequency. It ends at a release, where its reading surely
   jumped, at a cell another sound holds, and at a sure strike in the cell it
-  enters: one over `StrikeAgain` and no weaker than its neighbours'.
+  enters: one over `StrikeAgain` and no weaker than its neighbors'.
 - **What it takes in.** A note the strikes made along its way that no sure
   strike started is the sound itself and goes into it, as does a note in a
-  neighbouring cell whose reading names the frequency the sound's cell names.
+  neighboring cell whose reading names the frequency the sound's cell names.
   So a note struck again a cell over with its frequency unbroken is one note.
 - **A step that lands.** The followed sound is cut where it rests half a cell
   or more from where it last rested (`parted`; a rest is `MinNote` of frames
@@ -1399,19 +1405,19 @@ band k at MIDI 20 + k/3 (`BandHz`), from G♯0 under the piano's lowest key to
 10.96 kHz, in two planes on the rip's frame grid. The fine plane hears each band
 through the shortest of six windows of 2,048 samples whose bins fall three a
 semitone there, three of the window's bins over the semitone up from the band's
-centre: at 22,050 Hz, bins 10.77 Hz apart, from band 158 (544 Hz) up, and at
+center: at 22,050 Hz, bins 10.77 Hz apart, from band 158 (544 Hz) up, and at
 half the rate for each 36 bands under it, down to 689 Hz, a window of 2.97 s,
 under band 14 (34 Hz). The sharp plane hears every band through the analysis's
 window, 2,048 samples at 22,050 Hz, so a strike reads where it reads in the
 analysis and the mel frames. A band's weights are a triangle from the band
 under to the band over, a bin either side at least, over a transform twice the
 window's length,
-scaled so a unit cosine at its centre reads one; a level's samples are the
+scaled so a unit cosine at its center reads one; a level's samples are the
 level above's halved through `Resample`'s low-pass, and two levels share a
 transform, one its real part and one its imaginary. A value is log1p of a
 hundred times a band's energy, the recording's peak at one. A stream gives
 frame t once sample t·256 + 33,233 is in (`RipBandsAhead`, 1.51 s past its
-centre, the last its longest window reads), the whole's frames bit for bit.
+center, the last its longest window reads), the whole's frames bit for bit.
 
 What they resolve, as tests on sines and a saw voice pin it: a steady tone at
 each key from A0 to C8 reads its stack's fundamental channel highest at its own

@@ -184,7 +184,7 @@ const (
 	// partials under bright·bodyHz weakly, as a piano's does its bass fundamentals
 	bodyHz = 1000.0
 	// driftShare is how far a unison oscillator wanders in pitch, as a share of
-	// the detune between neighbours, over a period of driftMinHz to driftMaxHz
+	// the detune between neighbors, over a period of driftMinHz to driftMaxHz
 	driftShare = 0.3
 	driftMinHz = 0.07
 	driftMaxHz = 0.3
@@ -928,7 +928,7 @@ func bandpass(hz, q float64) biquad {
 }
 
 // Peaking is the cookbook's peaking filter, db at hz over a width of q, as the
-// function of the next sample a mix's equaliser band is
+// function of the next sample a mix's equalizer band is
 func Peaking(hz, db, q float64) func(float64) float64 {
 	gain := math.Pow(10, db/40)
 	w := 2 * math.Pi * min(hz, 0.45*AudioSampleRate) / AudioSampleRate
