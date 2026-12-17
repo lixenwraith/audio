@@ -730,9 +730,9 @@ func argmax(v []float32) int {
 }
 
 // TestTwoKeysASemitoneApartReadTwoPeaks: two steady sines a semitone apart, at
-// every two neighbouring keys of the piano, read at every frame whose windows lie
+// every two neighboring keys of the piano, read at every frame whose windows lie
 // within them two peaks in the stack's fundamental channel, at their own bins,
-// each over its neighbours and both over the bins between; the shallowest dip is logged
+// each over its neighbors and both over the bins between; the shallowest dip is logged
 func TestTwoKeysASemitoneApartReadTwoPeaks(t *testing.T) {
 	dips := make([]float64, audio.RipPiano.Len()-1)
 	t.Run("pairs", func(t *testing.T) {

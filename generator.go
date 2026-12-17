@@ -336,7 +336,7 @@ func equalize(buf floatBuffer, bands []Band) {
 }
 
 // eqGain is the curve's dB at f: a smoothstep on the log axis between the two
-// centres either side, so it is flat at each centre and overshoots none
+// centers either side, so it is flat at each center and overshoots none
 func eqGain(bands []Band, f float64) float64 {
 	if f <= bands[0].Freq {
 		return bands[0].DB

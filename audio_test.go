@@ -2354,10 +2354,10 @@ func TestACommentThatEndsWhatStaysSettlesInOneSave(t *testing.T) {
 	}
 }
 
-// TestASourceWithNothingOfItsOwnSavesAsMarshalled is the rule that a source
+// TestASourceWithNothingOfItsOwnSavesAsMarshaled is the rule that a source
 // holding only what Marshal wrote, or no source, gives Marshal's bytes: a
 // document no person wrote stays as it was made, whatever the session changed.
-func TestASourceWithNothingOfItsOwnSavesAsMarshalled(t *testing.T) {
+func TestASourceWithNothingOfItsOwnSavesAsMarshaled(t *testing.T) {
 	music, err := LoadPatternFile([]byte(authoredMusic))
 	if err != nil {
 		t.Fatal(err)

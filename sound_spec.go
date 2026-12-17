@@ -149,12 +149,12 @@ type Proc struct {
 	VelTrack float64 `toml:"vel_track,omitempty"`
 	Stroke   float64 `toml:"stroke,omitempty"`
 
-	// Bands is an eq's curve, a gain at each band's centre, ascending: smooth
-	// between the centres on a log axis and flat past the outer ones
+	// Bands is an eq's curve, a gain at each band's center, ascending: smooth
+	// between the centers on a log axis and flat past the outer ones
 	Bands []Band `toml:"bands,omitempty"`
 }
 
-// Band is one point of an eq's curve, its gain in dB at its centre in Hz
+// Band is one point of an eq's curve, its gain in dB at its center in Hz
 type Band struct {
 	Freq float64 `toml:"freq"`
 	DB   float64 `toml:"db"`

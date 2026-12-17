@@ -69,7 +69,7 @@ func (n *accNote) frames() int { return n.t1 - n.t0 }
 // first is the first frame the measurement needs, where the memory starts
 func (n *accNote) first() int { return min(n.t0, n.start-accMemGap-accMemSpan) }
 
-// accLobe is a Hann window's response d bins off its centre, one at zero, zero
+// accLobe is a Hann window's response d bins off its center, one at zero, zero
 // past two
 func accLobe(d float64) float64 {
 	d = math.Abs(d)
@@ -275,7 +275,7 @@ func (m *accMemory) solve(s *stft, scale float64) complex128 {
 	}
 	for b := b0; b <= b1; b++ {
 		xr, xi := s.re[b]*scale, s.im[b]*scale
-		if b%2 == 1 { // the window's centre as the phase's reference
+		if b%2 == 1 { // the window's center as the phase's reference
 			xr, xi = -xr, -xi
 		}
 		for i := range u {
@@ -582,7 +582,7 @@ func (f *accFit) settle(t int, active []int, skip int, frozen func(*accNote) boo
 	}
 }
 
-// share applies the templates' update, each pitch's shared with its neighbours
+// share applies the templates' update, each pitch's shared with its neighbors
 // within two semitones at half their weight where its own notes are few, and
 // renormalizes each to a unit sum with the activations scaled to match
 func (f *accFit) share(numW, denW *[accKeys][accHarmonics]float64) {
@@ -787,7 +787,7 @@ const (
 )
 
 // accRowPitches are the semitones from a strike's pitch a row reads the strike
-// and salience planes at: its own, then the partials and neighbours either side
+// and salience planes at: its own, then the partials and neighbors either side
 var accRowPitches = [...]int{0, -24, -19, -12, -7, -5, -4, -3, -2, -1, 1, 2, 3, 4, 5, 7, 12, 19, 24}
 
 // terms is what a score weighs of a note's input, scaled as odds scales it, in

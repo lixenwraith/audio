@@ -239,7 +239,7 @@ func align(a, b []RipNote, shift int, timed bool) Agreement {
 
 // Where a match may fall, in seconds: within matchWindow of the note's place on
 // the map, whose points read the matches within mapSpan of them and mapMatches
-// at least, as a single false match must not drag its neighbours
+// at least, as a single false match must not drag its neighbors
 const (
 	matchWindow = 0.1
 	mapSpan     = 0.7

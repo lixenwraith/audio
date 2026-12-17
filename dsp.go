@@ -40,7 +40,7 @@ func fft(re, im []float64) {
 }
 
 // spectrogram hands visit each frame's magnitude spectrum, n/2+1 bins, under a
-// Hann window of n samples every hop; frames are centred, so frame t is the
+// Hann window of n samples every hop; frames are centered, so frame t is the
 // signal at sample t*hop and the first frame starts at zero.
 func spectrogram(x []float64, n, hop int, visit func(frame int, mag []float64)) {
 	s := newSTFT(n)
@@ -61,7 +61,7 @@ func newSTFT(n int) *stft {
 	return s
 }
 
-// at is the magnitude spectrum of x under the window centred on sample c, the
+// at is the magnitude spectrum of x under the window centered on sample c, the
 // samples past either end silent; the slice is reused by the next call
 func (s *stft) at(x []float64, c int) []float64 {
 	start := c - len(s.window)/2

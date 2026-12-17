@@ -22,7 +22,7 @@ type VoiceDef struct {
 	Wave string `toml:"wave,omitempty"` // sine (the default), saw, square, string or modal
 
 	Unison  int     `toml:"unison,omitempty"`   // oscillators, 1..3; 0 = 1
-	Detune  float64 `toml:"detune,omitempty"`   // frequency ratio between neighbouring oscillators, which wander about it; 0 = 1
+	Detune  float64 `toml:"detune,omitempty"`   // frequency ratio between neighboring oscillators, which wander about it; 0 = 1
 	Sub     float64 `toml:"sub,omitempty"`      // level of a sine an octave below, added after the drive
 	FMRatio float64 `toml:"fm_ratio,omitempty"` // 2-operator FM when fm_index > 0
 	FMIndex float64 `toml:"fm_index,omitempty"`

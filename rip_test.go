@@ -736,7 +736,7 @@ func played(notes []ripNote) (got [][3]int) {
 // TestStrikesStartNotesWhileOthersRing: under a pedal, three pitches struck in turn
 // ring on together and one struck again while it rings is two notes. A strike whose
 // pitch never sounds, a weaker one an octave over a note struck, one again within
-// StrikeGap, and one of a ringing pitch under StrikeAgain or under a neighbour's are
+// StrikeGap, and one of a ringing pitch under StrikeAgain or under a neighbor's are
 // none; a bass strike two octaves under hides no melody note.
 func TestStrikesStartNotesWhileOthersRing(t *testing.T) {
 	f, _, want := pedalFrames()
@@ -2113,7 +2113,7 @@ func track(events ...byte) []byte {
 
 // TestReadMIDITempoMap: a type-1 file whose first track halves the tempo two
 // beats in reads in seconds under that map; of its unnamed tracks, the one
-// centred under E3 is the bass and the other the melody, and the drum channel's
+// centered under E3 is the bass and the other the melody, and the drum channel's
 // key 36 is a kick. Its notes use running status and a note-on at velocity 0.
 func TestReadMIDITempoMap(t *testing.T) {
 	file := smf(4)
@@ -3063,7 +3063,7 @@ func TestToneReadsBackAnEQ(t *testing.T) {
 	plain := beat(r.Hits(), drums)
 	curve := make([]Band, ToneBands)
 	for b := range curve {
-		curve[b] = Band{Freq: toneCentre(b), DB: 6 * math.Sin(float64(b)/2)}
+		curve[b] = Band{Freq: toneCenter(b), DB: 6 * math.Sin(float64(b)/2)}
 	}
 	eqd := slices.Clone(plain)
 	equalize(eqd, curve)
@@ -3627,11 +3627,11 @@ func TestTempoReadsNoLagFasterThan240BPM(t *testing.T) {
 	}
 }
 
-// TestTempoAtTheSearchsBoundIsReadBetweenItsNeighbours: pairs of onsets 21.2
+// TestTempoAtTheSearchsBoundIsReadBetweenItsNeighbors: pairs of onsets 21.2
 // frames apart, the only repetition within the search, peak at its first lag,
 // 21, and are read between it and the lags either side, at the pair's own
 // tempo folded, 121.9, not lag 21's 123.0
-func TestTempoAtTheSearchsBoundIsReadBetweenItsNeighbours(t *testing.T) {
+func TestTempoAtTheSearchsBoundIsReadBetweenItsNeighbors(t *testing.T) {
 	const pair, every = 21.2, 151.0
 	f := &RipFrames{Hop: RipFrameSec, Flux: make([]float64, 3000)}
 	at := func(x float64) { // an onset between two frames, shared by them

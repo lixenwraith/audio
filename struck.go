@@ -105,7 +105,7 @@ func StruckFromGenes(genes []float64) *SoundDef {
 		d.Bus = append(d.Bus, Bus{Name: "body", Chain: []Proc{{Kind: "decay", Tau: tb, VelTrack: 0.3}}})
 		for k, g := range gains {
 			f := v[struckPitch] * math.Pow(membraneModes[k], 1-m) * math.Pow(plateModes[k], m)
-			stroke := 0.2 // an upper mode sounds louder off the centre
+			stroke := 0.2 // an upper mode sounds louder off the center
 			if k == 0 {
 				stroke = -0.1
 			}

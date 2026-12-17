@@ -184,7 +184,7 @@ func (f *RipFrames) jointGrid(p RipParams, meters []Meter, given float64, from i
 	g, place := ripGrid{m: m}, j // the last beat's place in its bar
 	var beats []int
 	for {
-		if beats = append(beats, f.centre(t)); j == 0 {
+		if beats = append(beats, f.center(t)); j == 0 {
 			g.lines = append(g.lines, beats[len(beats)-1])
 		}
 		b := back[t*per*nk+j*nk+k]
@@ -217,10 +217,10 @@ func (f *RipFrames) jointGrid(p RipParams, meters []Meter, given float64, from i
 	return g, tempo, ripTrack{bpm: tempo, period: last, k: 1, pulses: beats, rd: rd, heard: true, path: PathJoint}
 }
 
-// centre is the frame within two of t the beat head peaks on, the middle of the
+// center is the frame within two of t the beat head peaks on, the middle of the
 // frames it holds its peak on: a mark written a frame either side of a beat
 // reads alike on each, and the beat is its middle
-func (f *RipFrames) centre(t int) int {
+func (f *RipFrames) center(t int) int {
 	a, z := max(t-2, 0), min(t+2, len(f.Beat)-1)
 	if a > z {
 		return t

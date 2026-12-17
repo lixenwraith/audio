@@ -16,13 +16,13 @@ const (
 	RipLayout      = 1
 	// a level is RipN samples at RipRate halved level times, the window's bins
 	// RipRate/RipN apart halved as often; ripLevelBand is the lowest band whose
-	// semitone up, from its centre to the band three over, spans three of them at
+	// semitone up, from its center to the band three over, spans three of them at
 	// level 0, and each level down serves the 36 bands under the one above, the
 	// last all the rest
 	ripBandLevels = 6
 	ripLevelBand  = 158
 	ripBandPad    = 2 // a window's transform is twice its length, zeros after it
-	// RipBandsAhead is the samples past a frame's centre a BandStream hears before
+	// RipBandsAhead is the samples past a frame's center a BandStream hears before
 	// it gives the frame: the last its longest window reads, through the halvings
 	RipBandsAhead = (RipN/2+resampleTaps/2)<<(ripBandLevels-1) - resampleTaps/2
 )
@@ -35,7 +35,7 @@ func ripBandLevel(k int) int { return min(max((ripLevelBand-k+35)/36, 0), ripBan
 
 // ripBand is a band's weights over its level's bins from first: a triangle from
 // the band under to the band over, a bin either side at least, scaled so a unit
-// cosine at the band's centre reads one
+// cosine at the band's center reads one
 type ripBand struct {
 	first int
 	w     []float64
