@@ -977,7 +977,7 @@ numbers above lack. `ReadMIDI` reads type 0 or 1 under its tempo map, each note 
 played: a sustain pedal's ring is the sound's, not the note's, as a score writes
 it and as the corpus labels the loops it rings on. A track
 named melody, under or bass is that line, and of the other parts (a track's notes
-on one channel) the lowest is the bass when its notes centre under E3, kept whole
+on one channel) the lowest is the bass when its notes center under E3, kept whole
 as the bass decoder settles a line that climbs over it, the rest the melody then
 the under in file order; a further part's notes are the transcript's too, of no
 line (`RipNote.Further`), matched in the melody register as one line or, under
@@ -985,6 +985,12 @@ E3, in the bass's, and left out of the score's rip; the drum channel's kicks,
 snares and hats are hits (`RipHit`), a ride, tambourine or shaker a hat, and its
 other strikes (a tom, a crash) onsets of no line (`MIDIScore.Struck`), each
 with the key it was struck on (`RipHit.Key`).
+
+`ParseTranscript` compiles its patterns on its first call, not as the package
+loads: a probe importing the package read the package's init at 130 to 180 µs and
+628 allocations, then 11 to 20 µs and 12 (`GODEBUG=inittrace=1`, medians of 15
+alternating runs), and links no regexp unless it parses, 301 KB less.
+
 `MatchHits` lays the hits on the rip's own (`Rip.Hits`, each step placed on its
 beats) under the stretch and offset that match most, each within half a step, or
 timed as they stand: a groove matches as well a whole number of beats off.

@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 )
 
 // Agreement is how two transcripts of one piece agree: a note of one matched to
@@ -1112,17 +1113,36 @@ func ReadJAMSBeats(r io.Reader) (beats, downbeats []float64, err error) {
 	return nil, nil, errors.New("jams: no beat_position annotation with beats")
 }
 
-// transcriptLine reads one note of a transcript as the notes verb prints it, or
-// in short: the line, the start in seconds, then anywhere after, the pitch as a
-// note name and a length in seconds or in steps
-var transcriptLine = regexp.MustCompile(`^\s*(melody|under|bass)\s+([0-9.]+)s\b(.*)$`)
-var transcriptPitch = regexp.MustCompile(`\b([A-G][#b]?)(-?[0-9])\b`)
-var transcriptLength = regexp.MustCompile(`\b([0-9.]+)\s*(s\b|step)`)
-var transcriptTempo = regexp.MustCompile(`\bat ([0-9]+) bpm\b`)
+// transcriptSyntax is what ParseTranscript reads a line with: a note as the notes
+// verb prints it or in short (the line, the start in seconds, then anywhere after,
+// the pitch as a note name and a length in seconds or in steps), the tempo, and a
+// rhythm's unit, start and tab
+type transcriptSyntax struct {
+	line, pitch, length, tempo, unit, start, tab *regexp.Regexp
+}
 
-var transcriptUnit = regexp.MustCompile(`^\s*unit\s+([0-9.]+)\s*(ms|s)?\s*$|^\s*unit\s+(sixteenth|eighth|quarter|half)\s*$`)
-var transcriptStart = regexp.MustCompile(`^\s*start\s+([0-9.]+)\s*s?\s*$`)
-var transcriptTab = regexp.MustCompile(`^\s*(melody|under|bass)\s+(\S.*)$`)
+var (
+	transcriptOnce sync.Once
+	transcript     transcriptSyntax
+)
+
+// transcriptPatterns compiles the syntax on the first parse: a start compiles
+// none, and a program that parses none links no regexp. A sync.OnceValue would
+// link every method a Regexp reaches.
+func transcriptPatterns() *transcriptSyntax {
+	transcriptOnce.Do(func() {
+		transcript = transcriptSyntax{
+			line:   regexp.MustCompile(`^\s*(melody|under|bass)\s+([0-9.]+)s\b(.*)$`),
+			pitch:  regexp.MustCompile(`\b([A-G][#b]?)(-?[0-9])\b`),
+			length: regexp.MustCompile(`\b([0-9.]+)\s*(s\b|step)`),
+			tempo:  regexp.MustCompile(`\bat ([0-9]+) bpm\b`),
+			unit:   regexp.MustCompile(`^\s*unit\s+([0-9.]+)\s*(ms|s)?\s*$|^\s*unit\s+(sixteenth|eighth|quarter|half)\s*$`),
+			start:  regexp.MustCompile(`^\s*start\s+([0-9.]+)\s*s?\s*$`),
+			tab:    regexp.MustCompile(`^\s*(melody|under|bass)\s+(\S.*)$`),
+		}
+	})
+	return &transcript
+}
 
 // ParseTranscript reads notes from text in the form the notes verb prints,
 // which a listener can correct by hand: a header "... at N bpm ..." sets the
@@ -1141,15 +1161,16 @@ func ParseTranscript(text string, bpm int, origin float64) ([]RipNote, error) {
 	if bpm > 0 {
 		step = 60 / float64(bpm) / StepsPerBeat
 	}
+	re := transcriptPatterns()
 	sc := bufio.NewScanner(strings.NewReader(text))
 	for lineNo := 1; sc.Scan(); lineNo++ {
 		line := sc.Text()
-		if m := transcriptTempo.FindStringSubmatch(line); m != nil {
+		if m := re.tempo.FindStringSubmatch(line); m != nil {
 			if v, _ := strconv.Atoi(m[1]); v > 0 {
 				step = 60 / float64(v) / StepsPerBeat
 			}
 		}
-		if m := transcriptUnit.FindStringSubmatch(line); m != nil {
+		if m := re.unit.FindStringSubmatch(line); m != nil {
 			switch {
 			case m[3] != "":
 				if step == 0 {
@@ -1168,11 +1189,11 @@ func ParseTranscript(text string, bpm int, origin float64) ([]RipNote, error) {
 			}
 			continue
 		}
-		if m := transcriptStart.FindStringSubmatch(line); m != nil {
+		if m := re.start.FindStringSubmatch(line); m != nil {
 			start, _ = strconv.ParseFloat(m[1], 64)
 			continue
 		}
-		if m := transcriptTab.FindStringSubmatch(line); m != nil && !transcriptLine.MatchString(line) {
+		if m := re.tab.FindStringSubmatch(line); m != nil && !re.line.MatchString(line) {
 			if unit <= 0 {
 				return nil, fmt.Errorf("line %d: a rhythm needs \"unit ...\" before it", lineNo)
 			}
@@ -1183,12 +1204,12 @@ func ParseTranscript(text string, bpm int, origin float64) ([]RipNote, error) {
 			notes = append(notes, tab...)
 			continue
 		}
-		m := transcriptLine.FindStringSubmatch(line)
+		m := re.line.FindStringSubmatch(line)
 		if m == nil {
 			continue
 		}
 		start, _ := strconv.ParseFloat(m[2], 64)
-		pm := transcriptPitch.FindStringSubmatch(m[3])
+		pm := re.pitch.FindStringSubmatch(m[3])
 		if pm == nil {
 			return nil, fmt.Errorf("line %d: no pitch", lineNo)
 		}
@@ -1197,7 +1218,7 @@ func ParseTranscript(text string, bpm int, origin float64) ([]RipNote, error) {
 			return nil, fmt.Errorf("line %d: pitch %q", lineNo, pm[0])
 		}
 		dur := 0.1
-		if lm := transcriptLength.FindStringSubmatch(m[3][len(pm[0])+strings.Index(m[3], pm[0]):]); lm != nil {
+		if lm := re.length.FindStringSubmatch(m[3][len(pm[0])+strings.Index(m[3], pm[0]):]); lm != nil {
 			v, _ := strconv.ParseFloat(lm[1], 64)
 			if lm[2] == "step" {
 				if step == 0 {

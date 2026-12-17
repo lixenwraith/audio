@@ -9,6 +9,11 @@ that a document now states, and link the document instead.
 
 ## Toolchain
 
+- A package variable made by `sync.OnceValue` is set at init, so what its
+  function calls stays linked into every program, and the generic's dictionary
+  marks the type used in an interface, which keeps every method its fields reach:
+  the transcript patterns so cost 326 KB over a function behind a `sync.Once`,
+  which links what only its callers reach.
 - The `gofmt` on a container's `PATH` can be older than the module's Go; run
   `"$(go env GOROOT)/bin/gofmt" -l`.
 - A container whose Go is older than the module's, where none may be fetched,
