@@ -1201,6 +1201,58 @@ func TestAHostSinkReplacesBackendDetection(t *testing.T) {
 	}
 }
 
+// TestAFadeOutWaitsOnlyForAFadeSomeoneHears: a fade out waits its fade out where
+// the stream reaches someone and a channel may still sound, and returns at once
+// on the null backend, or with both channels muted once a pass wrote silence; a
+// sound still playing as both are muted is faded
+func TestAFadeOutWaitsOnlyForAFadeSomeoneHears(t *testing.T) {
+	t.Cleanup(ResetRegistries)
+	for _, c := range []struct {
+		name               string
+		null, muted, sound bool
+		waits              bool
+	}{
+		{name: "heard", waits: true},
+		{name: "on the null backend", null: true},
+		{name: "muted, silence written", muted: true},
+		{name: "muted as a sound plays", muted: true, sound: true, waits: true},
+	} {
+		ResetRegistries()
+		cfg := DefaultAudioConfig()
+		cfg.Enabled = true
+		cfg.BaseSounds = testBank()
+		cfg.ForceBackend = BackendNameNull
+		if !c.null {
+			cfg.Sink = &closeBuffer{}
+		}
+		ae, err := NewAudioEngine(cfg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := ae.Start(); err != nil {
+			t.Fatalf("%s: start: %v", c.name, err)
+		}
+		if c.sound && !ae.Play(ae.SoundID("ring")) {
+			t.Fatalf("%s: the ring was refused", c.name)
+		}
+		for deadline := time.Now().Add(5 * time.Second); ae.mixer.silent.Load() == c.sound; {
+			if time.Now().After(deadline) {
+				t.Fatalf("%s: no pass wrote what it plays", c.name)
+			}
+			time.Sleep(time.Millisecond)
+		}
+		ae.SetSfxMuted(c.muted)
+		ae.SetMusicMuted(c.muted)
+		begun := time.Now()
+		ae.FadeOut()
+		took := time.Since(begun)
+		ae.Stop()
+		if waited := took >= AudioPauseFade; waited != c.waits {
+			t.Errorf("%s: the fade out took %v, want it waited out %t", c.name, took, c.waits)
+		}
+	}
+}
+
 // handMixer is a mixer no goroutine runs, which a test steps a period at a time:
 // its music a bass note a beat on the default voice, begun at full level, its
 // stream written to out and its music recording kept
