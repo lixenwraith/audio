@@ -167,7 +167,7 @@ in a definition are entries of their own. Links point to the section of the
 
 **pattern** — A step grid of up to 64 steps and 32 tracks, in bars of its **meter**, with a role, groups and a tier bitmask that place it in the drawn arrangement, and a motif naming the idea it is one weight of, defined in a pattern document such as vif's `music.toml`. [Audio §7](audio.md#7-music-sequencer) · `audio` `Pattern`, `Pattern.Motif`
 
-**pause** — A mixer output state that ramps master gain over 250 ms and freezes music in place for resume. [Audio §6](audio.md#6-mixer-buses-mute-and-pause) · `audio` `Mixer`
+**pause** (also: `FadeOut`) — A mixer output state that ramps master gain over 250 ms and freezes music in place for resume. `FadeOut` pauses and waits the ramp out before a stop, unless nobody would hear it: on the null backend, or with both channels muted once a pass wrote silence. [Audio §6](audio.md#6-mixer-buses-mute-and-pause) · `audio` `Mixer`, `AudioEngine.FadeOut`
 
 **PCEN** (also: per-channel energy normalization, `pcenTime`) — A band's energy over its own average of the last 0.4 s, gain 0.98, offset 2, square root (Wang et al. 2017, librosa's values): what a room or a microphone holds steady fades and a strike stands out at any level. Two more input planes of a four-channel **frame model** and of a **notes model**, one for each of the **band frames**' planes, computed looking back only, so a **live rip** carries it across the frames it lets go. [Audio §9](audio.md#9-ripping-a-recording) · `ripmodels` `features`
 

@@ -348,9 +348,10 @@ all the genes, with those held and from the bank's own preview:
 Sfx and music have independent mute bits (`SetSfxMuted`, `SetMusicMuted`). Pause
 (`SetPaused`) is an output state: it ramps the master gain over 250 ms, and music
 and the drones (§5) play out the ramp, then freeze with their position kept for
-resume. `FadeOut`
-fades the same way and waits it out before a `Stop`, so a run that ends does not
-cut its sound off mid-note.
+resume. `FadeOut` fades the same way and waits it out before a `Stop`, so a run
+that ends does not cut its sound off mid-note; where nobody would hear the fade,
+on the null backend, or with both channels muted once a pass wrote silence, it
+returns at once.
 
 `PlayBuffer` auditions a buffer the caller rendered on the sfx bus, under the
 sfx volume, mute and pause, two auditions at once. `StopBuffers` ends them all,

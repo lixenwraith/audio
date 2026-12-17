@@ -480,12 +480,22 @@ func (ae *AudioEngine) Stopped() bool {
 }
 
 // FadeOut fades the whole mix to silence as a pause does and waits it out, so a
-// run that ends does not cut its sound off mid-note. Stop follows it.
+// run that ends does not cut its sound off mid-note; it returns at once where
+// nobody would hear the fade (heard). Stop follows it.
 func (ae *AudioEngine) FadeOut() {
 	ae.SetPaused(true)
-	if ae.IsEnabled() && ae.mixer != nil {
+	if ae.IsEnabled() && ae.mixer != nil && ae.heard() {
 		time.Sleep(AudioPauseFade + ae.buffer)
 	}
+}
+
+// heard reports whether a fade would reach anyone: the backend plays somewhere,
+// and a channel may still sound or the mixer's last pass wrote a sound
+func (ae *AudioEngine) heard() bool {
+	ae.beMu.Lock()
+	nowhere := ae.backend != nil && ae.backend.Type == BackendNull
+	ae.beMu.Unlock()
+	return !nowhere && !(ae.musicMuted.Load() && ae.sfxMuted.Load() && ae.mixer.silent.Load())
 }
 
 // RecordMusic writes the music bus alone, as it plays, to a WAV file at path;

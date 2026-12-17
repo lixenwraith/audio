@@ -1,6 +1,7 @@
 package audio
 
 import (
+	"bytes"
 	"encoding/binary"
 	"fmt"
 	"io"
@@ -83,6 +84,7 @@ type Mixer struct {
 	musicRunning atomic.Bool // query mirror for IsMusicPlaying
 	sfxMuted     atomic.Bool
 	sfxVolume    atomic.Uint64 // float64 bits of the engine's sfx volume, which the drones follow
+	silent       atomic.Bool   // the last pass wrote only zeros
 
 	played  atomic.Uint64
 	dropped atomic.Uint64
@@ -657,6 +659,7 @@ func (m *Mixer) renderTick() {
 	}
 
 	floatToBytes(left, right, m.outBytes)
+	m.silent.Store(bytes.Count(m.outBytes, []byte{0}) == len(m.outBytes))
 
 	if m.outBroken {
 		return // keep rendering state; supervisor swaps output or latches silent
