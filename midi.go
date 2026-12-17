@@ -235,6 +235,9 @@ func ReadMIDI(r io.Reader) (*MIDIScore, error) {
 	for off, read := 8+size, 0; off+8 <= len(data) && read < tracks; {
 		id, length := string(data[off:off+4]), int(be.Uint32(data[off+4:]))
 		body := data[off+8:]
+		if length < 0 { // past 2^31 where an int is 32 bits, so past the file
+			length = len(body)
+		}
 		length = min(length, len(body))
 		off += 8 + length
 		if id != "MTrk" {

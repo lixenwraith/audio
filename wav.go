@@ -30,6 +30,9 @@ func ReadWAV(r io.Reader) (mono []float64, rate int, err error) {
 	for off := 12; off+8 <= len(data); {
 		id, size := string(data[off:off+4]), int(le.Uint32(data[off+4:]))
 		body := data[off+8:]
+		if size < 0 { // past 2^31 where an int is 32 bits, so past the stream
+			size = len(body)
+		}
 		if size > len(body) {
 			size = len(body) // a header written before the stream ended
 		}
