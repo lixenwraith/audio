@@ -129,6 +129,11 @@ that a document now states, and link the document instead.
 - The listings are the same on amd64 and 386; 46 of the snapshot's 66 renders
   hash differently there, their levels the same to the hundredth of a dB.
   Compare snapshots taken on one platform.
+- On arm64, where Go fuses a multiply and an add, no render hashes as on amd64;
+  `qemu-aarch64-static` runs that snapshot in a container in minutes. vmath
+  v0.5.0's table, amd64's entries written out, moved 14 renders there, the
+  stand-in's sounds and its drum patterns, their levels the same to the
+  hundredth of a dB, and none on amd64.
 - A rewrite of a bank's macros is checked below the engine too: both files
   parsed and expanded (`macro.Set.Define`, `Expand`) to trees
   `reflect.DeepEqual` holds equal. What an expansion spends of the budget is

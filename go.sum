@@ -2,5 +2,5 @@ github.com/lixenwraith/toml v0.10.1 h1:mSkGhi3sf0T7Cyh5DhdL44igX8zs+17tLTEQtaBM7
 github.com/lixenwraith/toml v0.10.1/go.mod h1:itcT/Vt5mwmX9KVGCMsWZr6vbU/JgZ24wV/I0J5cMt0=
 github.com/lixenwraith/transformer v0.9.2 h1:F+O2BhYa6zWqyzOp27dWQYSXosPZ2ABSoHTzLBHJ8pg=
 github.com/lixenwraith/transformer v0.9.2/go.mod h1:gcbU3y2ofjrR1uPFqOoFWXeySzMtZJ8HisH3rPb68wk=
-github.com/lixenwraith/vmath v0.4.0 h1:TroNjXKdzk20MZoQ05m5WILRGBISQt7Nv/kX76uRTCc=
-github.com/lixenwraith/vmath v0.4.0/go.mod h1:3hAna+ztPMk+2keoIXWf4fi0YMrrV7F5LwjqXi1ywf0=
+github.com/lixenwraith/vmath v0.5.0 h1:OMaE0a8nZuY206z3oxMwbnE69OSsEBdBgXby6WmJ2yE=
+github.com/lixenwraith/vmath v0.5.0/go.mod h1:3hAna+ztPMk+2keoIXWf4fi0YMrrV7F5LwjqXi1ywf0=
