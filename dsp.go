@@ -2,14 +2,60 @@ package audio
 
 import (
 	"math"
+	"math/bits"
 	"math/cmplx"
 	"slices"
+	"sync/atomic"
 )
 
 // fft is an in-place iterative radix-2 transform of re and im, whose length is a
 // power of two.
 func fft(re, im []float64) {
 	n := len(re)
+	if n < 2 {
+		return
+	}
+	p := fftPlanOf(n)
+	for k := 0; k < len(p.swaps); k += 2 {
+		i, j := p.swaps[k], p.swaps[k+1]
+		re[i], re[j] = re[j], re[i]
+		im[i], im[j] = im[j], im[i]
+	}
+	for s, size := 0, 2; size <= n; s, size = s+1, size<<1 {
+		half := size >> 1
+		wr, wi := p.stages[s][0], p.stages[s][1]
+		for start := 0; start < n; start += size {
+			ar, ai := re[start:start+half], im[start:start+half]
+			br, bi := re[start+half:start+size], im[start+half:start+size]
+			for k, cr := range wr {
+				ci := wi[k]
+				tr := br[k]*cr - bi[k]*ci
+				ti := br[k]*ci + bi[k]*cr
+				br[k], bi[k] = ar[k]-tr, ai[k]-ti
+				ar[k], ai[k] = ar[k]+tr, ai[k]+ti
+			}
+		}
+	}
+}
+
+// fftPlan is what fft reads for one length: the pairs its bit reversal swaps,
+// and each stage's twiddles as the recurrence gives them from 1, which every
+// block of the stage once ran again, so a transform is the same to the bit
+type fftPlan struct {
+	swaps  []int32
+	stages [][2][]float64
+}
+
+// fftPlans holds a plan for each length transformed, by its log2: some 20
+// bytes a point, made by the first transform of that length
+var fftPlans [64]atomic.Pointer[fftPlan]
+
+func fftPlanOf(n int) *fftPlan {
+	slot := &fftPlans[bits.TrailingZeros(uint(n))]
+	if p := slot.Load(); p != nil {
+		return p
+	}
+	p := &fftPlan{}
 	for i, j := 1, 0; i < n; i++ {
 		bit := n >> 1
 		for ; j&bit != 0; bit >>= 1 {
@@ -17,26 +63,22 @@ func fft(re, im []float64) {
 		}
 		j ^= bit
 		if i < j {
-			re[i], re[j] = re[j], re[i]
-			im[i], im[j] = im[j], im[i]
+			p.swaps = append(p.swaps, int32(i), int32(j))
 		}
 	}
 	for size := 2; size <= n; size <<= 1 {
-		half := size >> 1
 		ang := -2 * math.Pi / float64(size)
 		wr, wi := math.Cos(ang), math.Sin(ang)
-		for start := 0; start < n; start += size {
-			cr, ci := 1.0, 0.0
-			for k := range half {
-				a, b := start+k, start+k+half
-				tr := re[b]*cr - im[b]*ci
-				ti := re[b]*ci + im[b]*cr
-				re[b], im[b] = re[a]-tr, im[a]-ti
-				re[a], im[a] = re[a]+tr, im[a]+ti
-				cr, ci = cr*wr-ci*wi, cr*wi+ci*wr
-			}
+		t := [2][]float64{make([]float64, size/2), make([]float64, size/2)}
+		cr, ci := 1.0, 0.0
+		for k := range size / 2 {
+			t[0][k], t[1][k] = cr, ci
+			cr, ci = cr*wr-ci*wi, cr*wi+ci*wr
 		}
+		p.stages = append(p.stages, t)
 	}
+	slot.Store(p)
+	return p
 }
 
 // spectrogram hands visit each frame's magnitude spectrum, n/2+1 bins, under a
