@@ -52,6 +52,19 @@ var midiInstruments = [InstrumentCount]struct {
 	InstrPluck:  {program: 24, families: []byte{3, 13}},               // nylon guitar: guitars, plucked ethnic
 }
 
+// midiFamilies is the program a transcript's line is written on by the family
+// that names it (RipFamilies), General MIDI's for an instrument of that family, a
+// shipped voice's where one is; a line of no family here is written on the lead's
+var midiFamilies = map[string]byte{
+	"piano":   midiInstruments[InstrPiano].program,
+	"guitar":  midiInstruments[InstrPluck].program,
+	"voice":   53, // voice oohs
+	"bass":    midiInstruments[InstrBass].program,
+	"strings": 48, // string ensemble
+	"winds":   71, // clarinet
+	"synth":   midiInstruments[InstrLead].program,
+}
+
 // midiVoice is the shipped voice a program plays on, its family's row
 func midiVoice(program byte) InstrumentType {
 	for i := InstrBass; i < InstrumentCount; i++ {
@@ -1043,10 +1056,10 @@ func writeSMF(w io.Writer, tracks [][]midiEvent) error {
 
 // WriteMIDI writes a transcript as a Standard MIDI File of type 1 at bpm in meter
 // m: a track a line over the bass of its name (melody and under where lines is
-// nil, a note's by RipNote.Second), the melody's first, and the bass's, on the
-// lead's and the bass's programs, a glide as pitch bend (midiBends), the tempo and
-// a meter other than 4/4 on the first; the hits as a drums track, a sixteenth each
-// on its key or its line's first. A note reads back within half a tick.
+// nil, a note's by RipNote.Second), the melody's first, and the bass's, each on
+// its family's program (midiFamilies), a glide as pitch bend (midiBends), the
+// tempo and a meter other than 4/4 on the first; the hits as a drums track, a
+// sixteenth each on its key or its line's first. A note reads back within half a tick.
 func WriteMIDI(w io.Writer, notes []RipNote, lines []RipLine, hits []RipHit, bpm int, m Meter) error {
 	if bpm <= 0 {
 		return fmt.Errorf("midi: tempo %d bpm", bpm)
@@ -1072,11 +1085,11 @@ func WriteMIDI(w io.Writer, notes []RipNote, lines []RipLine, hits []RipHit, bpm
 		return byte(l)
 	}
 	for l, name := range names {
-		voice := InstrLead
-		if l == len(lines) {
-			voice = InstrBass
+		program, ok := midiFamilies[name]
+		if !ok {
+			program = midiInstruments[InstrLead].program
 		}
-		tracks[l] = []midiEvent{midiMeta(0, 0x03, []byte(name)...), midiProgramAt(channel(l), midiInstruments[voice].program)}
+		tracks[l] = []midiEvent{midiMeta(0, 0x03, []byte(name)...), midiProgramAt(channel(l), program)}
 	}
 	tracks[0] = append(tracks[0], midiTempoAt(float64(bpm)))
 	if m.Doc() != "" {
