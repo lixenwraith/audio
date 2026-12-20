@@ -606,7 +606,11 @@ hihat's row too, so read as the three lines (`MIDIScore.Hits`) it is the hihat's
 the line the frame model hears it on, and over every drum (`MIDIScore.Song`) the
 cymbal's, the later row winning (`midiDrum`). A voice a document added is written on
 the program of the shipped voice nearest it, its wave first, then its genes
-(`midiProgram`).
+(`midiProgram`). A transcript's line is written on the program of the family that
+names it (`midiFamilies`): a piano's the grand piano, a guitar's the nylon guitar,
+a singer's voice oohs, strings' the string ensemble, winds' the clarinet, a
+synthesizer's the sawtooth lead and the bass's the acoustic bass; a line of no
+family, the melody and the under among them, the lead's.
 
 - Writing (`WriteSongMIDI`, `WritePatternMIDI`): a type-1 file whose first track
   holds the tempo, the key signature and the song's meter as its time signature,
@@ -1060,9 +1064,9 @@ starts, the key named as the analysis names it (`keyOver`) over its notes'
 pitch classes, the bars' too, and a note outside
 E1 to C7 dropped; each line plays on the shipped voice its program plays on
 (`MIDIScore.Voices`, through §8's table). `WriteMIDI` writes a transcript the
-other way, a track a line and the drums on the drum channel at the rip's tempo,
-a hit on its key or its line's first, a note's glide as pitch bend (§8), to
-correct in a sequencer. The song a rip
+other way, a track a line on its family's program and the drums on the drum
+channel at the rip's tempo, a hit on its key or its line's first, a note's glide
+as pitch bend (§8), to correct in a sequencer. The song a rip
 compresses into carries the recording's tuning (`SongDef.Tuning`), and the
 engine plays or renders it there (`AudioEngine.SetTuning`), as a voice fit
 renders its candidate notes there (`RenderNoteAt`), so a render stands beside

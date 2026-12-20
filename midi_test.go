@@ -163,6 +163,60 @@ func TestMIDINotesCarryTheirPrograms(t *testing.T) {
 	}
 }
 
+// TestATranscriptsLineIsWrittenOnItsFamilysProgram: a transcript's line named
+// by a family is written on a program of that family's General MIDI group, so a
+// reader hears who played it, its track's name and channel and every note as
+// before; a line of no family, the melody and the under, on the lead's, and the
+// bass on a bass's
+func TestATranscriptsLineIsWrittenOnItsFamilysProgram(t *testing.T) {
+	groups := map[string][2]int{"piano": {0, 7}, "guitar": {24, 31}, "voice": {52, 54}, "bass": {32, 39}, "strings": {40, 51}, "winds": {56, 79}, "synth": {80, 103}}
+	lead := int(midiInstruments[InstrLead].program)
+	write := func(lines []RipLine) map[string]int {
+		var notes []RipNote
+		for l := range max(len(lines), 2) {
+			notes = append(notes, RipNote{Start: float64(l) / 4, End: float64(l)/4 + 0.2, MIDI: 60 + l, Vel: 0.8, Line: l, Second: l == 1})
+		}
+		notes = append(notes, RipNote{Start: 0, End: 0.5, MIDI: 36, Vel: 0.8, Bass: true})
+		var file bytes.Buffer
+		if err := WriteMIDI(&file, notes, lines, nil, 120, Meter{}); err != nil {
+			t.Fatal(err)
+		}
+		m, err := ReadMIDI(&file)
+		if err != nil || len(m.Notes) != len(notes) {
+			t.Fatalf("%v, %d note(s) read of %d", err, len(m.Notes), len(notes))
+		}
+		got := map[string]int{"bass": -1}
+		for _, n := range m.Notes {
+			name := "bass"
+			if !n.Bass {
+				name = ripLineNames[min(n.MIDI-60, 1)]
+				if lines != nil {
+					name = lines[n.MIDI-60].Name
+				}
+			}
+			got[name] = n.Program
+		}
+		return got
+	}
+	var lines []RipLine
+	for _, f := range RipFamilies {
+		if f != "bass" && f != "drums" {
+			lines = append(lines, RipLine{Name: f})
+		}
+	}
+	for name, program := range write(lines) {
+		g, ok := groups[name]
+		if ok && (program < g[0] || program > g[1]) || !ok && program != lead {
+			t.Errorf("a line of %s on program %d", name, program)
+		}
+	}
+	for name, program := range write(nil) {
+		if name != "bass" && program != lead {
+			t.Errorf("the %s on program %d, want the lead's %d", name, program, lead)
+		}
+	}
+}
+
 // sounding is what a song plays, a line a note or hit: its instrument and desc,
 // the step from the song's start, the pitch under the song's key, the velocity
 // as a note-on holds it and the length in steps, sorted
