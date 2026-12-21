@@ -1545,7 +1545,9 @@ each head is what the model gives over the whole at once (`transformer`'s
 `Forward`), on the trained line to the bit. Each step's heads are read into the
 frames and let go: a rip holds its frames, 16 MB a minute of sound, and never the
 harmonic stack (179 MB a minute) or a model's outputs over the whole recording
-(the notes model's 93 MB a minute).
+(the notes model's 93 MB a minute). Where more than one goroutine may run at
+once, the models hear a step side by side while the band frames of the next are
+made, and on one in turn; the frames are the same either way.
 
 The models learned each loop scaled to its own loudest sample, so `Hear` hears a
 passage far under the rest of its recording at its own level (`RipLift`): a frame
@@ -1558,8 +1560,10 @@ is heard against a louder one for 4 s at their meeting and part of the way for t
 next seconds, 2 s more for every 20 dB between them past the first 12. `dynamics`
 reads the recording's own levels, so a lifted passage's notes still move by its
 loudness against the rest. Its drums are heard at the recording's own level: a
-recording the ear lifts is heard twice, the drums' heads and what is struck of no
-pitch (`Onset`, `Struck`, `StruckVel`) from a hearing with no lift, as a kit plays
+recording the ear lifts is heard twice, the drums' heads, a kit's pieces and what
+is struck of no pitch (`Onset`, `Pieces`, `Struck`, `StruckVel`) from a hearing
+with no lift by the frame model alone, beside the lifted one where more than one
+goroutine may run, as a kit plays
 under the rest, so a quiet guitar lifted writes no hit the whole did not. A
 stream's ear lifts nothing.
 

@@ -12,7 +12,9 @@ import (
 	"hash/fnv"
 	"io"
 	"math"
+	"runtime"
 	"slices"
+	"sync"
 
 	"github.com/lixenwraith/audio"
 	"github.com/lixenwraith/transformer"
@@ -173,6 +175,7 @@ type FrontEnd struct {
 	Weights audio.RipWeights
 	from    map[string]int // the model each head given is read from
 	stack   []bool         // whether each model hears the harmonic stack
+	alone   *FrontEnd      // the frame model's alone, where others give heads: what hears a lifted recording's kit (Hear)
 }
 
 // Load reads the frame model's weight file and any others', and checks they
@@ -304,6 +307,9 @@ func New(frame *transformer.Model, others ...*transformer.Model) (*FrontEnd, err
 	if fe.Weights.Notes, err = fe.digest(rowHeads[0]); err == nil {
 		fe.Weights.Frame, err = fe.digest(rowHeads[1])
 	}
+	if len(models) > 1 && err == nil {
+		fe.alone, _ = New(frame) // none where the frame model cannot hear alone: fe hears the kit
+	}
 	return fe, err
 }
 
@@ -384,13 +390,28 @@ func sureSpread(notes *transformer.Model) (lo, hi float32) {
 func (fe *FrontEnd) Hear(x []float64, rate int, _ audio.RipParams) (*audio.RipFrames, error) {
 	x = audio.Resample(x, rate, audio.RipRate)
 	lift := audio.RipLift(x)
-	f := fe.hear(x, lift)
-	if lift != nil { // its drums at the recording's own level, as a kit plays under the rest
-		whole := fe.hear(x, nil)
-		f.Onset, f.Struck, f.StruckVel, f.Pieces = whole.Onset, whole.Struck, whole.StruckVel, whole.Pieces
+	if lift == nil {
+		return fe.hear(x, nil), nil
 	}
+	// its drums at the recording's own level, as a kit plays under the rest: the
+	// frame model's heads alone, heard beside the lifted hearing where it may
+	var whole *audio.RipFrames
+	var wg sync.WaitGroup
+	kit := func() { whole = cmp.Or(fe.alone, fe).hear(x, nil) }
+	if side() {
+		wg.Go(kit)
+	} else {
+		kit()
+	}
+	f := fe.hear(x, lift)
+	wg.Wait()
+	f.Onset, f.Struck, f.StruckVel, f.Pieces = whole.Onset, whole.Struck, whole.StruckVel, whole.Pieces
 	return f, nil
 }
+
+// side is whether a hearing's parts run side by side: where more than one
+// goroutine may run at once
+func side() bool { return runtime.GOMAXPROCS(0) > 1 }
 
 // hear is x's frames, x at RipRate, each scaled by the loudest sample less its lift
 func (fe *FrontEnd) hear(x, lift []float64) *audio.RipFrames {
@@ -599,7 +620,7 @@ func (fe *FrontEnd) Ear(_ audio.RipParams, spectrum bool) (audio.RipEar, error) 
 // its reach at zero, and each model over the stack its own
 func (fe *FrontEnd) newEar(ahead float64, spectrum bool) *ear {
 	e := &ear{fe: fe, bands: audio.NewBandStream(), step: int(math.Round(earStep / audio.RipFrameSec)), ahead: fe.Models[0].Reach(),
-		models: make([]*heard, len(fe.Models))}
+		models: make([]*heard, len(fe.Models)), side: side()}
 	if spectrum {
 		e.mel = audio.NewMelStream()
 	}
@@ -637,6 +658,7 @@ type ear struct {
 	// for before it is given, and the frames given at once
 	taken, next, ahead, step int
 	models                   []*heard // each model's that gives a head, nil for one that gives none
+	side                     bool     // whether the models hear a step side by side, the next step's bands made meanwhile
 	// the spectrum's stream when asked, and its frames' mel bands not yet given
 	mel      *audio.MelStream
 	spectrum []float32
@@ -680,15 +702,22 @@ func (e *ear) Close() (*audio.RipFrames, error) {
 }
 
 // feed takes samples at RipRate and hands each step's outputs to took once the
-// samples that finish the frames it waits for are in
+// samples that finish the frames it waits for are in: the band frames of a step
+// are made while the models hear the step before
 func (e *ear) feed(x []float64, took func([][][]float32)) {
+	var heard func() [][][]float32 // the step the models are hearing
 	for {
 		k := min(max(e.ready()-e.n, 0), len(x))
 		e.write(x[:k])
-		if x = x[k:]; e.n < e.ready() {
+		x = x[k:]
+		if heard != nil {
+			took(heard())
+			heard = nil
+		}
+		if e.n < e.ready() {
 			return
 		}
-		took(e.hear(e.next+e.step, false))
+		heard = e.hear(e.next+e.step, false)
 	}
 }
 
@@ -698,7 +727,7 @@ func (e *ear) end() [][][]float32 {
 	if e.mel != nil {
 		e.addSpectrum(e.mel.Close())
 	}
-	return e.hear(e.taken+len(e.fresh), true)
+	return e.hear(e.taken+len(e.fresh), true)()
 }
 
 // give is the frames the models' outputs say, with their spectrum when asked
@@ -757,10 +786,11 @@ func scaled(e [][]float64, peak float64) [][]float32 {
 }
 
 // hear runs the fresh frames through the models, each against its scale (the
-// loudest sample heard, the recording's last when end, or a passage's) and gives
+// loudest sample heard, the recording's last when end, or a passage's), side by
+// side where the ear may (side) and in turn where not, and returns what waits for
 // each model's outputs for frames next to upto
-func (e *ear) hear(upto int, end bool) [][][]float32 {
-	var in, stack [][]float32
+func (e *ear) hear(upto int, end bool) func() [][][]float32 {
+	var in [][]float32
 	for i := 0; i < len(e.fresh); { // a run of frames of one scale at a time
 		s, j := e.scale(e.taken+i), i+1
 		for j < len(e.fresh) && e.scale(e.taken+j) == s {
@@ -777,23 +807,32 @@ func (e *ear) hear(upto int, end bool) [][][]float32 {
 		in, i = append(in, run...), j
 	}
 	e.taken, e.fresh = e.taken+len(e.fresh), e.fresh[:0]
-	outs := make([][][]float32, len(e.models))
-	for i, h := range e.models {
-		switch {
-		case h == nil:
-			continue
-		case e.fe.stack[i]:
-			if stack == nil {
-				stack = stacked(in)
-			}
-			h.take(stack, end)
-		default:
-			h.take(planes(e.fe.Models[i], in), end)
-		}
-		outs[i] = h.give(upto - e.next)
-	}
+	n, outs := upto-e.next, make([][][]float32, len(e.models))
 	e.next = upto
-	return outs
+	stack := sync.OnceValue(func() [][]float32 { return stacked(in) })
+	var wg sync.WaitGroup
+	for i, h := range e.models {
+		if h == nil {
+			continue
+		}
+		take := func() {
+			if e.fe.stack[i] {
+				h.take(stack(), end)
+			} else {
+				h.take(planes(e.fe.Models[i], in), end)
+			}
+			outs[i] = h.give(n)
+		}
+		if e.side {
+			wg.Go(take)
+		} else {
+			take()
+		}
+	}
+	return func() [][][]float32 {
+		wg.Wait()
+		return outs
+	}
 }
 
 // scale is frame t's: where Hear lifts it, or the loudest sample heard
