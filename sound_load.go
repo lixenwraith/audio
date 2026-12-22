@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"maps"
 	"path"
 	"reflect"
 	"slices"
@@ -117,10 +116,10 @@ func saveOver[F any](src []byte, f *F, load func([]byte) (*F, error), keys ...st
 	if len(frame) > 0 {
 		frame = append(slices.Clip(frame), '\n')
 	}
-	// Define takes [macros] out of the tree it is given, so it gets a copy
 	set, fold := macro.NewSet(), false
-	if defs := maps.Clone(doc.Tree()); defs["macros"] != nil {
-		fold = set.Define(defs) == nil
+	if defs := doc.Tree(); defs["macros"] != nil {
+		_, err := set.Define(defs)
+		fold = err == nil
 	}
 	block := func(key string, v any) []byte {
 		text, _ := toml.Marshal(map[string]any{key: []any{v}})

@@ -137,8 +137,8 @@ that a document now states, and link the document instead.
 - A rewrite of a bank's macros is checked below the engine too: both files
   parsed and expanded (`macro.Set.Define`, `Expand`) to trees
   `reflect.DeepEqual` holds equal. What an expansion spends of the budget is
-  not exported: it is the least `Set.MaxValues` the document expands under, by
-  bisection, 58,123 for the bank's music and 116 for its sfx.
+  its `macro.Budget`'s `Spent` after `ExpandIn`: 73,806 for the music of vif's
+  bank and 116 for its sfx.
 
 ## Render speed
 
@@ -259,7 +259,7 @@ that a document now states, and link the document instead.
 - A save folds a lane to one `Drum` or `Line` and writes `late`, `bend`,
   `bend_at` and `prob` as arrays the lane's length when one step sets them: a
   bass line with one glide carries 48 zeros. It costs text, not the expansion
-  budget (58,123 of 262,144 values for the bank).
+  budget (73,806 of 262,144 values for the bank).
 
 ## The save
 
@@ -283,9 +283,9 @@ that a document now states, and link the document instead.
   the same folds 3 ms sooner (12.3 for 15.4 ms on `music.toml`), but writes a
   run of entries an array macro expands to as one element, which no longer
   pairs with the entries.
-- `macro.Set.Define` takes `[macros]` out of the tree it is given, and
-  `Document.Bytes` is the caller's slice until an edit: the save defines from a
-  copy and appends to a clipped frame.
+- `Document.Bytes` is the caller's slice until an edit: the save appends to a
+  clipped frame. `macro.Set.Define` leaves the tree it is given and keeps a
+  copy of its `[macros]`, so the save defines from the document's own tree.
 - A comment group is the side's that fewer blank lines part it from, the one
   below on a tie (toml's README), and a save writes one blank line above each
   entry. So of the comments that end what stays of a source under a blank line

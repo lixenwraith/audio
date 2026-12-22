@@ -417,27 +417,6 @@ What the phrases of vif's bank wanted and a pattern cannot say, a line each:
   octave down, right only while pattern and progression count bars together;
 - swing as a track's own: a swung lane writes `late` on each offbeat step.
 
-### Settle what a macro over a base does with a default that invokes
-
-- Priority: P3
-- Affected files: `lixenwraith/toml/macro`, vif's bank `music.toml`
-
-A macro written over a base ([toml's
-Macros](https://github.com/lixenwraith/toml#macros)) passes each parameter it
-leaves open on to the base as an argument, its default when the invocation
-gives none. A default that itself invokes a macro so expands in the macro over
-the base and arrives as one value, where the base invoked alone expands it in
-place, and in an array splices it: `["${p}", 9]` reads `[[1, 2], 9]` through
-the one and `[1, 2, 9]` through the other. No macro `bank` or vif ships has a
-default that invokes, so nothing reads differently today. The root is older
-than the form: in toml v0.7.0 already, an invocation given as an argument is
-one element where the same invocation as a default splices. Two ways settle it
-when a document first needs such a default: refuse a macro over a base that
-leaves the parameter open, or pass an open parameter on only when the
-invocation gives it, so the base applies its own default. The second gives up
-the form's definition as a body that could be written by hand. Either is the
-TOML module's to change.
-
 ### Keep a comment inside an entry through a save
 
 - Priority: P3
