@@ -98,8 +98,10 @@ files beside it; the music document is `[[pattern]]` tables whose `role`,
 bar may name a meter or a tempo of its own at its head (`"2/8"`, `"72bpm"`),
 held until another bar names one. Both may
 define `[macros]` and invoke them, so a drum lane or a note line is written
-once. A later definition of a name replaces the earlier in place, keeping its
-runtime ID; a new voice name adds an instrument patterns name as they name any.
+once. A macro may compute a value from its parameters, and a document is
+refused for a fault in a macro it defines, invoked or not. A later definition of
+a name replaces the earlier in place, keeping its runtime ID; a new voice name
+adds an instrument patterns name as they name any.
 `LoadSoundsTOML`, `LoadSoundsFS`, `LoadPatternDefs` and `LoadPatternsTOML` read
 them, rejecting unknown keys; `MarshalSoundsFile`, `MarshalSounds`,
 `MarshalVoices`, `MarshalPatternDefs` and `MarshalPatterns` write them back
