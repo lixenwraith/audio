@@ -118,6 +118,11 @@ that a document now states, and link the document instead.
   snapshot before they left, so an entry is added by cutting it whole from
   vif's bank with a save (`LoadPatternFile`, drop the rest, `SavePatternFile`),
   never rewritten; what vif's whole bank plays beyond it is vif's to hold.
+- The stand-in's music is cut again when vif's bank writes what it holds
+  otherwise: vif's `music.toml` loaded, the patterns the stand-in lacks dropped,
+  saved over vif's bytes, and the stand-in's own head comment put back in vif's
+  place. The cut is then as a save writes it (`SavePatternFile` over itself
+  gives its bytes), each pattern decodes as it did, and the snapshot is the same.
 - It does not cover a sound's variants and a drum's velocity layers except as
   the patterns' hits play them; what only the live engine makes (the drawn
   arrangement, fills, reveals and crossfades, the mixer's levels, ducking and
