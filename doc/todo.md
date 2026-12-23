@@ -327,8 +327,9 @@ voice ([Audio §9](audio.md#9-ripping-a-recording)). What is left:
 
 - The lines are dealt by player (`players`), a player being a family and a line
   each: two players of one family (a lead and a chord guitar) share a line and
-  its voice, and a family that names a few false notes is a line of their own. A
-  player told by more than its family (its wave and genes) is the next step
+  its voice, and a family that names a whole stretch of another's notes is a line
+  there, where one that names a few is none (`foldThin`). A player told by more
+  than its family (its wave and genes) is the next step
   ([Stapes' rip design
   §7](https://github.com/lixenwraith/stapes/blob/main/doc/rip-design.md#7-plan)).
 - A live rip's notes carry no voice: `freeze` lays them out without it. The
