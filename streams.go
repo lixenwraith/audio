@@ -192,23 +192,87 @@ func streams(notes []ripNote, hop float64, lead LeadRule) []ripNote {
 	return notes
 }
 
-// players tells each of a rip's notes, both registers', its line by who plays
-// it (ripNote.line, -1 the bass), as the front end says (ripNote.said): a note's
-// player is the family it names highest, and each player a line, a note told
-// nothing the line of the told note that starts nearest it. A bass's line is the
-// bass, every other over it, the one lead names the melody, the rest by how long
-// each is heard; the registers' lists stay as the decoders read them. Where the
-// front end tells no note, the bass register is the bass and streams parts the rest.
-func players(bass, melody []ripNote, hop float64, lead LeadRule) (b, m []ripNote, lines []string) {
+// A player's line is thin about a note where it holds no more than thinNotes of
+// the notes told who plays them that start within thinReach seconds of it, or no
+// more than thinShare of them: a name the front end gives now and then to notes
+// another plays.
+const (
+	thinReach = 10.0
+	thinNotes = 3
+	thinShare = 0.03
+)
+
+// foldThin is each note's family once a line thin about a note has given it to
+// the next: the family it was said to be most of those not thin there, or that of
+// their nearest note where it was said to be none of them, a second counting as
+// an octave. A singer's notes stay, as little of a sung line is found, and so does
+// a note about which every line is thin.
+func foldThin(notes []ripNote, family []int, hop float64) []int {
+	var told []int // the notes told a family, in time
+	for i, k := range family {
+		if k >= 0 {
+			told = append(told, i)
+		}
+	}
+	slices.SortFunc(told, func(i, j int) int { return notes[i].start - notes[j].start })
+	var count [len(RipFamilies)]int // each family's notes in reach, those of told[from:upto]
+	from, upto, reach := 0, 0, int(thinReach/hop)
+	thin := func(k int) bool {
+		return count[k] <= thinNotes || float64(count[k]) <= thinShare*float64(upto-from)
+	}
+	sung, player := slices.Index(RipFamilies[:], "voice"), slices.Clone(family)
+	for _, i := range told {
+		n := notes[i]
+		for ; upto < len(told) && notes[told[upto]].start-n.start <= reach; upto++ {
+			count[family[told[upto]]]++
+		}
+		for ; n.start-notes[told[from]].start > reach; from++ {
+			count[family[told[from]]]--
+		}
+		if family[i] == sung || !thin(family[i]) {
+			continue
+		}
+		next := -1
+		for k, share := range n.said[:len(RipFamilies)-1] {
+			if share > 0 && !thin(k) && (next < 0 || share > n.said[next]) {
+				next = k
+			}
+		}
+		if near := math.Inf(1); next < 0 {
+			for j, o := range notes {
+				d := math.Abs(float64(o.start-n.start))*hop + math.Abs(float64(o.midi-n.midi))/12
+				if d < near && family[j] >= 0 && !thin(family[j]) {
+					near, next = d, family[j]
+				}
+			}
+		}
+		if next >= 0 {
+			player[i] = next
+		}
+	}
+	return player
+}
+
+// players tells each note of both registers its line by who plays it (ripNote.line,
+// -1 the bass): the family the front end names highest (ripNote.said), or a thin
+// line's next (foldThin), or the nearest told note's where it says nothing; past is
+// what a live rip froze before them, read beside them. The line lead names is the
+// melody, the rest follow by how long each is heard; with none told streams parts them.
+func players(bass, melody, past []ripNote, hop float64, lead LeadRule) (b, m []ripNote, lines []string) {
 	names := len(RipFamilies) - 1
-	all := slices.Concat(bass, melody) // a copy, the bass's first
+	all := slices.Concat(bass, melody, past) // a copy, the bass's first
 	family := make([]int, len(all))
-	heard := make([]float64, names)
 	for i, n := range all {
 		family[i] = -1
 		if n.said != nil && slices.Max(n.said[:names]) > 0 {
 			family[i] = slices.Index(n.said[:names], slices.Max(n.said[:names]))
-			heard[family[i]] += float64(n.end - n.start)
+		}
+	}
+	family = foldThin(all, family, hop)
+	heard := make([]float64, names)
+	for i, k := range family {
+		if k >= 0 {
+			heard[k] += float64(all[i].end - all[i].start)
 		}
 	}
 	if slices.Max(heard) == 0 {
@@ -270,7 +334,7 @@ func players(bass, melody []ripNote, hop float64, lead LeadRule) (b, m []ripNote
 	for _, k := range upper {
 		lines = append(lines, RipFamilies[k])
 	}
-	for i, k := range family {
+	for i, k := range family[:len(bass)+len(melody)] {
 		var n *ripNote
 		if i < len(bass) {
 			n = &bass[i]

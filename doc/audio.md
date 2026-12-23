@@ -1392,16 +1392,25 @@ that carries no measure names no note. The notes of both registers are then
 dealt to the lines by who plays them (`players`), the registers, which the bars'
 cues read, left as they are: a note's player is the family of its highest share,
 sure or not, and each player heard a line, as many as there are; a note told
-nothing goes to the line of the told note that starts nearest it. A bass's line is the bass, empty where none is heard; every other is a line
-over it (`Rip.Lines`, named by its family), the one the lead rule names first, the
-melody (by default the singer's, else the one of the most notes, as two stray
-notes of a misnamed family are busy and no melody), and the rest by how long each
-is heard. So a guitar's chords and its low
+nothing goes to the line of the told note that starts nearest it. A name given now
+and then to notes another plays makes no line (`foldThin`): of the notes told that
+start within 10 s of one, either side, where its family has three or fewer, or 3 %
+or fewer, that line is thin there, and the note goes to the player it was said to
+be next of those not thin there, or, said to be none of them, to their nearest
+note's, a second counting as an octave. A singer's notes stay, as little of a sung
+line is found, and so does a note about which every line is thin. A bass's line is
+the bass, empty where none is heard; every other is a line over it (`Rip.Lines`,
+named by its family), the one the lead rule names first, the melody (by default the
+singer's, else the one of the most notes, as a few short notes are busy and no
+melody), and the rest by how long each is heard. So a guitar's chords and its low
 strings are one line, and a singer beside it another. A line's voice
 (`RipLine.Voice`, `Rip.BassVoice`) is then its own notes' mean voice by length, on
 the wave of the highest mean share. A live rip's lines are its reads' by name, a
-player first heard later added with no steps in the bars before; each takes its
-own notes' mean voice, and its notes carry no voice yet.
+player first heard later added with no steps in the bars before, and who plays a
+note is read over the notes heard as its bar freezes, those of the 10 s before its
+window with them; `Close` deals every note again over the whole recording, as the
+offline rip does. Each line takes its own notes' mean voice, and a live rip's notes
+carry no voice yet.
 
 The models hear the band frames (`BandStream`, a recording's samples as they
 come, or `BandFrames` at once), the layout `RipLayout` names: 315 bands three a semitone (`RipBands`),
@@ -1580,8 +1589,9 @@ bars and the two before them, against each drum's loudest onset and each
 register's reference loudness over all the recording heard, and the frames
 before go, half a minute at most staying until the first bars freeze: a stream
 holds five bars of frames, its rip and, for `Final`, the recording as float32 at
-its own rate (10.6 MB a minute at 44.1 kHz). `Close` freezes the bars left and
-adds the voices and the drums' tone, read off each hit as it froze; `Final` rips
+its own rate (10.6 MB a minute at 44.1 kHz). `Close` freezes the bars left, deals
+the notes to their lines again by all that was heard (`deal`) and adds the voices
+and the drums' tone, read off each hit as it froze; `Final` rips
 the whole recording offline, as a whole decodes better, under the stream's
 judge when it has one. The engine's loops at
 100 and 140 bpm, a waltz and a jig, fed in 50 ms blocks, freeze `Samples`'

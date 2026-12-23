@@ -1081,6 +1081,13 @@ that a document now states, and link the document instead.
   mixes names nine in ten. On generated loops it names most engine voices, and
   NSynth's guitars, piano, so their melody, chords and pads share a line: read
   `players` on mixes and on generated loops apart, a singer apart from a guitar.
+- **A rule on the lines' names is tried on what each note was said to be.** It
+  moves no note, so `ripNote.said` written down once a rip, in `players`, lets a
+  script try any rule with nothing ripped again; its row with no rule must first
+  give the transcripts' own names. A vote of each note's neighbors, weighed by
+  time and pitch, took more false names than `foldThin` where a guitar, a bass
+  and a piano play, and robbed a wind among a guitar's notes of its own: read a
+  rule on lists that hold every player.
 - **A note refused where the notes are laid moves no other.** A note's
   brightness leaves out a partial another note under its window shares, the
   grid's cues and the notes' lag read every note, and a line's voice is its
@@ -1136,6 +1143,12 @@ that a document now states, and link the document instead.
   five early bars the stream placed one note a step later than `Ripper.Samples`.
   Before calling such a bar a stream bug, compare the shift the stream froze it
   with (`RipStream.lag` × `stepFrames`) with the offline grid's.
+- **A line told by a count parts a stream from the whole where one hears a note
+  more.** Through a trained pair, over eight mixes and two pieces of three and four
+  minutes, 12 of the 3,801 notes both rips write stood under another name at
+  `Close`: 8 that did so before thin lines were folded, told another player by
+  what the stream heard, and 4 of a line one note over the count in one rip and
+  not in the other. The deal is the same (`foldThin`), the notes it counts are not.
 - **The decoders read a frame's onset strength against the loudest heard, so
   they read a copy.** `decode` renormalizes the analysis's flux at every read
   (`RipStream.flux`); done in place, what `Frames` gives would depend on the

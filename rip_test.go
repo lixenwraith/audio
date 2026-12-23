@@ -555,15 +555,8 @@ func TestATieInThePartingGoesToTheEarlierOtherLine(t *testing.T) {
 // line, the registers' lists left as they are: a guitar's chord and low strings
 // one, a singer's notes another, the melody unless the word names the lower, a
 // piano's a third, a bass's the bass, a note told nothing the nearest told note's;
-// with no singer the melody is the line of the most notes, not two stray short ones
+// with no singer the melody is the line of the most notes, not a few short ones
 func TestALineHoldsOnePlayer(t *testing.T) {
-	said := func(shares map[string]float64) []float64 {
-		s := make([]float64, RipVoiceSize)
-		for name, v := range shares {
-			s[slices.Index(RipFamilies[:], name)] = v
-		}
-		return s
-	}
 	guitar, low := said(map[string]float64{"guitar": 0.9, "bass": 0.1}), said(map[string]float64{"guitar": 0.6, "bass": 0.4})
 	voice, bassist := said(map[string]float64{"voice": 0.5, "guitar": 0.4}), said(map[string]float64{"bass": 0.8, "guitar": 0.2})
 	note := func(start, end, midi int, s []float64) ripNote {
@@ -575,16 +568,16 @@ func TestALineHoldsOnePlayer(t *testing.T) {
 		bass = append(bass, note(at, at+90, 40, low), note(at, at+90, 47, guitar), note(at, at+90, 33, bassist), note(at+50, at+90, 28, bassist))
 		melody = append(melody, note(at, at+90, 52, guitar), note(at, at+90, 56, guitar), note(at, at+90, 59, guitar))
 		melody = append(melody, note(at+10, at+40, 64, voice), note(at+40, at+70, 66, voice), note(at+70, at+95, 67, voice))
+		melody = append(melody, note(at+20, at+22, 71, said(map[string]float64{"piano": 0.7, "voice": 0.3})))
 	}
-	melody = append(melody, note(410, 430, 71, said(map[string]float64{"piano": 0.7, "voice": 0.3})), note(452, 470, 70, nil))
+	melody = append(melody, note(452, 470, 70, nil))
 	bass = append(bass, note(450, 490, 26, bassist))
 	unsung := slices.DeleteFunc(slices.Clone(melody), func(n ripNote) bool { return slices.Contains([]int{64, 66, 67}, n.midi) })
-	unsung = append(unsung, note(150, 152, 76, said(map[string]float64{"piano": 0.9})), note(250, 252, 77, said(map[string]float64{"piano": 0.9})))
 	for _, c := range []struct {
 		lead LeadRule
 		top  string
 	}{{LeadSung, "guitar"}, {LeadBusy, "piano"}} {
-		if _, _, lines := players(slices.Clone(bass), slices.Clone(unsung), RipFrameSec, c.lead); len(lines) == 0 || lines[0] != c.top {
+		if _, _, lines := players(slices.Clone(bass), slices.Clone(unsung), nil, RipFrameSec, c.lead); len(lines) == 0 || lines[0] != c.top {
 			t.Errorf("no singer, lead %s: lines %v, want the %s's first", c.lead, lines, c.top)
 		}
 	}
@@ -592,7 +585,7 @@ func TestALineHoldsOnePlayer(t *testing.T) {
 		lead  LeadRule
 		lines []string
 	}{{LeadSung, []string{"voice", "guitar", "piano"}}, {LeadLow, []string{"guitar", "voice", "piano"}}} {
-		b, m, lines := players(slices.Clone(bass), slices.Clone(melody), RipFrameSec, c.lead)
+		b, m, lines := players(slices.Clone(bass), slices.Clone(melody), nil, RipFrameSec, c.lead)
 		if len(b) != len(bass) || len(m) != len(melody) {
 			t.Errorf("lead %s: the registers' lists moved: %d and %d notes of %d and %d", c.lead, len(b), len(m), len(bass), len(melody))
 		}
@@ -613,6 +606,59 @@ func TestALineHoldsOnePlayer(t *testing.T) {
 		for midi, want := range map[int]string{40: "guitar", 47: "guitar", 52: "guitar", 59: "guitar", 64: "voice", 67: "voice", 71: "piano", 33: "bass", 28: "bass", 70: "bass"} {
 			if got := line[midi]; len(got) == 0 || slices.ContainsFunc(got, func(l string) bool { return l != want }) {
 				t.Errorf("lead %s: MIDI %d on %v, want each on %s", c.lead, midi, got, want)
+			}
+		}
+	}
+}
+
+// said is what a front end says plays a note, a share a family
+func said(shares map[string]float64) []float64 {
+	s := make([]float64, RipVoiceSize)
+	for name, v := range shares {
+		s[slices.Index(RipFamilies[:], name)] = v
+	}
+	return s
+}
+
+// TestAThinLineGivesItsNotesToTheNextPlayer: a wind's three notes among a guitar's
+// and a piano's go to the player they were said to be next of those who play there,
+// or to the nearest note's where they were said to be neither, and so do six of
+// some 250. In reach of the wind's own line, heard now or before a live rip's window,
+// they stay, as a singer's do, and as all do where nobody plays more than three.
+func TestAThinLineGivesItsNotesToTheNextPlayer(t *testing.T) {
+	notes := func(n, from, every, midi int, shares map[string]float64) (out []ripNote) {
+		for i := range n {
+			out = append(out, ripNote{start: from + i*every, end: from + 20 + i*every, midi: midi, strength: 0.5, said: said(shares)})
+		}
+		return out
+	}
+	guitar, wind := map[string]float64{"guitar": 0.9}, map[string]float64{"winds": 0.4, "synth": 0.3, "piano": 0.2, "guitar": 0.1}
+	neither, singer := map[string]float64{"winds": 0.6, "synth": 0.4}, map[string]float64{"voice": 0.5, "piano": 0.4}
+	band := slices.Concat(notes(30, 0, 25, 50, guitar), notes(20, 0, 40, 70, map[string]float64{"piano": 0.9}))
+	reach := int(math.Floor(thinReach / RipFrameSec))
+	for _, c := range []struct {
+		what             string
+		of, others, past []ripNote
+		want             string
+	}{
+		{"a wind's three", notes(3, 0, 200, 80, wind), band, nil, "piano"},
+		{"a wind's three, its line out of reach", notes(3, 0, 200, 80, wind), slices.Concat(band, notes(12, 401+reach, 5, 84, wind)), nil, "piano"},
+		{"three said to be neither, high", notes(3, 0, 200, 80, neither), band, nil, "piano"},
+		{"three said to be neither, low", notes(3, 0, 200, 45, neither), band, nil, "guitar"},
+		{"a wind's six of some 250", notes(6, 0, 100, 80, wind), slices.Repeat(band, 5), nil, "piano"},
+		{"a wind's six of some 50", notes(6, 0, 100, 80, wind), band, nil, "winds"},
+		{"a wind's three in reach of its line", notes(3, 0, 200, 80, wind), slices.Concat(band, notes(4, reach-3, 1, 84, wind)), nil, "winds"},
+		{"a wind's three after its line froze", notes(3, 0, 200, 80, wind), band, notes(4, 400-reach, 1, 84, wind), "winds"},
+		{"a singer's three", notes(3, 0, 200, 80, singer), band, nil, "voice"},
+		{"three where nobody plays more", notes(3, 0, 200, 80, wind), notes(3, 0, 200, 50, guitar), nil, "winds"},
+	} {
+		_, m, lines := players(nil, slices.Concat(c.of, c.others), c.past, RipFrameSec, LeadSung)
+		if len(m) != len(c.of)+len(c.others) {
+			t.Errorf("%s: %d notes of %d", c.what, len(m), len(c.of)+len(c.others))
+		}
+		for _, n := range m[:len(c.of)] {
+			if got := lines[n.line]; got != c.want {
+				t.Errorf("%s: the one at frame %d on the %s's line, want the %s's", c.what, n.start, got, c.want)
 			}
 		}
 	}

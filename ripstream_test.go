@@ -367,6 +367,140 @@ func TestRipStreamGivesTheStrikesOfTheFramesItHolds(t *testing.T) {
 	}
 }
 
+// named is struck whose frames say who plays each pitch: a guitar those over
+// RipBassTop, a bass those under it but one, wind, which a wind is said to play
+// more than the bass over frames from to to
+type named struct{ wind, from, to int }
+
+type namedEar struct {
+	RipEar
+	named
+	given int
+}
+
+func (p named) Hear(x []float64, rate int, rp RipParams) (*RipFrames, error) {
+	return (&namedEar{named: p}).say(struck{}.Hear(x, rate, rp))
+}
+
+func (p named) Ear(rp RipParams, spectrum bool) (RipEar, error) {
+	ear, err := struck{}.Ear(rp, spectrum)
+	return &namedEar{RipEar: ear, named: p}, err
+}
+
+func (e *namedEar) Hear(x []float64) (*RipFrames, error) { return e.say(e.RipEar.Hear(x)) }
+func (e *namedEar) Close() (*RipFrames, error)           { return e.say(e.RipEar.Close()) }
+
+func (e *namedEar) say(f *RipFrames, err error) (*RipFrames, error) {
+	if err != nil {
+		return nil, err
+	}
+	n := f.frames()
+	f.VoiceAt, f.Voices = make([]uint8, n*RipVoiceCells), make([]uint8, n*RipVoiceCells*RipVoiceSize)
+	cells := make([]int, RipPitches)
+	for t := range n {
+		row := f.Salience[t*RipPitches:][:RipPitches]
+		for i := range cells {
+			cells[i] = i
+		}
+		slices.SortStableFunc(cells, func(a, b int) int { return cmp.Compare(row[b], row[a]) })
+		for k, c := range cells[:RipVoiceCells] {
+			f.VoiceAt[t*RipVoiceCells+k] = uint8(c)
+			shares := map[string]float64{"guitar": 1}
+			switch midi := RipMinMIDI + c; {
+			case midi == e.wind && e.given+t >= e.from && e.given+t < e.to:
+				shares = map[string]float64{"winds": 0.6, "bass": 0.4}
+			case midi < RipBassTop:
+				shares = map[string]float64{"bass": 1}
+			}
+			for i, v := range said(shares) {
+				f.Voices[(t*RipVoiceCells+k)*RipVoiceSize+i] = uint8(255 * v)
+			}
+		}
+	}
+	e.given += n
+	return f, nil
+}
+
+// TestRipStreamEndsOnTheOfflinePlayers: a wind plays a note a bar for four bars. The
+// first freezes on the bass's line, as three are heard by then, the others on the
+// wind's, the last beside one its window has let go. The recording heard whole, all
+// four are the wind's, and the lines, their steps bar by bar and the notes' names are the
+// offline rip's; the bars given before stand as they were.
+func TestRipStreamEndsOnTheOfflinePlayers(t *testing.T) {
+	const bpm, bars, enters, plays = 140, 10, 3, 4
+	ae, slots := startLoopEngine(t)
+	buf, err := ae.RenderMusic(slots, bpm, Meter{}, bars, DefaultRootNote, ScalePhrygian, nil, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	plainOnly(t)
+	bar, wind := 60.0/bpm*BeatsPerBar/RipFrameSec, StepPitch(DefaultRootNote, ScalePhrygian, 4, 0, 0) // the bass's second note
+	rp := Ripper{Params: DefaultRipParams(), FrontEnd: named{wind: wind, from: int(enters * bar), to: int((enters + plays) * bar)}}
+	off, err := rp.Samples(buf, AudioSampleRate)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// held is each bar's steps by the line that holds them, their places and
+	// pitches, and the lines of the notes of wind's pitch from its first bar on
+	held := func(r *Rip) (steps []map[string][][4]int, on []string) {
+		name := func(l int) string {
+			if l < 0 {
+				return "bass"
+			}
+			return r.Lines[l].Name
+		}
+		for _, b := range r.Bars {
+			at := map[string][][4]int{}
+			for l := -1; l < len(b.Lines); l++ {
+				for _, st := range *b.part(l) {
+					at[name(l)] = append(at[name(l)], [4]int{st.Pos, st.Deg, st.Oct, st.Acc})
+				}
+			}
+			steps = append(steps, at)
+		}
+		for _, n := range r.Notes {
+			if n.MIDI != wind || n.Start < enters*bar*RipFrameSec {
+				continue
+			}
+			if n.Bass {
+				n.Line = -1
+			}
+			on = append(on, name(n.Line))
+		}
+		return steps, on
+	}
+	s, err := NewRipStream(rp)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, block := 0, AudioSampleRate/20; i < len(buf); i += block {
+		if err := s.Write(buf[i:min(i+block, len(buf))], AudioSampleRate); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s.rip.Bars = slices.Grow(s.rip.Bars, bars) // room for the last bars, so those given share it
+	given := s.Bars()
+	was, froze := held(given)
+	if want := []string{"bass", "winds", "winds", "winds"}; len(froze) < plays || !slices.Equal(froze[:plays], want) {
+		t.Errorf("the wind's notes froze on the lines %v, want %v", froze, want)
+	}
+	r, err := s.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+	steps, on := held(r)
+	want, all := held(off)
+	if len(all) != bars-enters || slices.Index(all, "bass") != plays || !slices.Equal(on, all) {
+		t.Errorf("the notes of the wind's pitch end on the lines %v, the offline rip's on %v, want %d on the wind's, then %d on the bass's", on, all, plays, bars-enters-plays)
+	}
+	if !slices.EqualFunc(r.Lines, off.Lines, func(a, b RipLine) bool { return a.Name == b.Name }) || !reflect.DeepEqual(steps[2:], want[2:]) {
+		t.Errorf("the bars' lines end as %v, the offline rip's %v", steps[2:], want[2:])
+	}
+	if now, _ := held(given); !reflect.DeepEqual(now, was) {
+		t.Errorf("the bars given before read %v once the stream closed, %v as given", now, was)
+	}
+}
+
 // ripWays are the ways a rip through a front end that hears strikes is
 // measured: with no judge, with one of the fitted size loaded, and with the
 // strikes read with their rows, as the rows a fit takes are written

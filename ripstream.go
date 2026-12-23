@@ -73,7 +73,7 @@ type RipStream struct {
 	rip          *Rip
 	phases       []float64          // the frozen notes' phases against the grid, sorted
 	hitLoud      [InstrClap]float64 // each drum's strongest hit frozen
-	melody, bass []ripNote          // the frozen notes, for the voices: those of the lines over the bass, and the bass line's
+	melody, bass []ripNote          // the frozen notes, each register's as the decoders read them
 	// the frozen notes and hits near the line, which a later read may hear a
 	// frame or two off
 	tail     []ripNote
@@ -173,8 +173,9 @@ func (s *RipStream) Write(x []float64, rate int) error {
 
 // Bars is the rip of the bars frozen so far, nil before the first: the tempo,
 // meter and key held, each bar's chord, beats, drums and notes, and the
-// transcript of the notes heard up to the last; the voices and the drums' tone
-// come with Close. It shares the stream's bars, so it is read, not changed.
+// transcript of the notes heard up to the last; the voices, the drums' tone and
+// each note's line by the whole recording come with Close. It shares the stream's
+// bars, so it is read, not changed.
 func (s *RipStream) Bars() *Rip {
 	if s.rip == nil {
 		return nil
@@ -239,8 +240,9 @@ func (s *RipStream) Strikes(since int) (strikes []RipStrike, frozen int) {
 }
 
 // Close hears the end of the recording, freezes every bar left and returns the
-// rip of everything heard: the bars frozen, the transcript of every note, the
-// voices a front end named and the drums' tone.
+// rip of everything heard: the bars frozen and the transcript of every note, each
+// on its line as the offline rip deals it, the voices a front end named and the
+// drums' tone.
 func (s *RipStream) Close() (*Rip, error) {
 	if s.closed {
 		return nil, errors.New("rip: the stream is closed")
@@ -290,17 +292,35 @@ func (s *RipStream) Close() (*Rip, error) {
 		r.Tone[d].Bands, r.Tone[d].Hits = toneOf(tones)
 		r.Tone[d].Level, r.Tone[d].Levels = levelOf(levels)
 	}
-	told := slices.ContainsFunc(s.melody, func(n ripNote) bool { return n.said != nil })
-	for l := range r.Lines { // each line's own notes where they were told what plays them, else the register's
-		notes := s.melody
-		if told {
-			notes = slices.DeleteFunc(slices.Clone(notes), func(n ripNote) bool { return n.line != l })
-		}
-		r.Lines[l].Voice = voiceOf(notes)
-	}
-	r.BassVoice = voiceOf(s.bass)
-	slices.SortStableFunc(r.Notes, func(a, b RipNote) int { return cmp.Compare(a.Start, b.Start) })
+	s.deal()
+	r.voiced(s.bass, s.melody, s.f.Voices != nil)
 	return s.Bars(), nil
+}
+
+// deal gives every note frozen its line again, by who plays it over the whole
+// recording as the offline rip reads it, where its bar froze by what was heard
+// then: the lines, the bars' steps on them and the transcript are made anew, so
+// what Bars gave before stands.
+func (s *RipStream) deal() {
+	r := s.rip
+	var lines []string
+	s.bass, s.melody, lines = players(s.bass, s.melody, nil, s.f.Hop, s.rp.Lead)
+	r.Lines, r.Bars, r.Notes = nil, slices.Clone(r.Bars), nil
+	for _, name := range lines {
+		r.Lines = append(r.Lines, RipLine{Name: name})
+	}
+	for b := range r.Bars {
+		r.Bars[b].Lines, r.Bars[b].Bass = make([][]Step, len(lines)), nil
+	}
+	for _, n := range slices.Concat(s.melody, s.bass) {
+		if !s.p.writes(n.midi) {
+			continue
+		}
+		if r.Notes = append(r.Notes, n.note(s.f.Hop)); n.laid != nil {
+			holdStep(r.Bars[n.laid.bar].part(n.line), n.laid.step)
+		}
+	}
+	slices.SortStableFunc(r.Notes, func(a, b RipNote) int { return cmp.Compare(a.Start, b.Start) })
 }
 
 // Final is the rip of the recording heard by the full offline path, as
@@ -380,6 +400,13 @@ func (s *RipStream) decode(upto int, end bool) error {
 	}
 	for i, lh := range f.registers() { // the ninetieth percentile, as register reads it
 		f.refs[lh] = s.levels[i].at(s.levels[i].n * 9 / 10)
+	}
+	for _, ns := range [...][]ripNote{s.bass, s.melody} {
+		for _, n := range ns { // those a note of the window can count, on its frames
+			if n.start < s.w0 && s.w0-n.start <= int(thinReach/f.Hop) {
+				f.past = append(f.past, n.moved(-s.w0))
+			}
+		}
 	}
 	if f.bands[0] != nil { // against the loudest heard, on a copy: the window's stay as heard
 		s.flux = append(s.flux[:0], f.Flux...)
@@ -566,19 +593,22 @@ func (s *RipStream) freeze(f *RipFrames, x []float64, g ripGrid, ev ripEvents, f
 				at, _ := slices.BinarySearch(s.phases, p)
 				s.phases = slices.Insert(s.phases, at, p)
 			}
-			nt.start, nt.end = s.w0+nt.start, s.w0+nt.end
-			bright := nt.bright
-			if i == 1 {
-				bright = RipUnmeasured
+			if l, ok := g.step(r, nt.moved(-shift)); ok { // as lay laid it
+				l.bar += len(s.rip.Bars) - n - first
+				nt.laid = &l
 			}
-			if nt.line < 0 {
+			nt = nt.moved(s.w0)
+			if nt.line >= 0 {
+				nt.line = at[nt.line]
+			}
+			if i == 1 {
+				nt.bright = RipUnmeasured
 				s.bass = append(s.bass, nt)
 			} else {
-				nt.line = at[nt.line]
 				s.melody = append(s.melody, nt)
 			}
 			if s.p.writes(nt.midi) {
-				notes = append(notes, RipNote{Start: float64(nt.start) * f.Hop, End: float64(nt.end) * f.Hop, MIDI: nt.midi, Vel: nt.vel, Bass: nt.line < 0, Second: nt.line > 0, Line: max(nt.line, 0), Bright: bright, Bend: nt.bend, BendAt: nt.bendAt, Program: -1})
+				notes = append(notes, nt.note(f.Hop))
 			}
 			if nt.start >= line-near {
 				tail = append(tail, nt)
