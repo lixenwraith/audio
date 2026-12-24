@@ -1053,6 +1053,12 @@ that a document now states, and link the document instead.
   wide on a rendered glide; `glided` reads each end where the sound stands
   over `MinNote`, by the head's own errors, and the one frame only where it is
   still moving.
+- **A notes model often marks one start by two sure strikes, 35 to 46 ms apart.**
+  Of 2,111 such pairs on four lists of mixes 61 were nobody's note. A bass's first
+  is the one on its label and the surer, a guitar's and a piano's the second: hence
+  the surer of the two starts the note (`until`), and a strike that made no note
+  bars none after it (`strikes`). With the first ended by the second, too short, and
+  the second refused within `StrikeGap` of it, 591 notes were lost, half a bass's.
 - **The strikes hold a struck note `MinNote` whether or not its cell sounds.**
   A scoop leaves its first cell inside that wait, so the follower treats a
   cell that does not sound there as lost, to hand over, and not as the note's

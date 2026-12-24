@@ -50,10 +50,10 @@ type RipWhy int
 const (
 	WhyNone     RipWhy = iota
 	WhyUnderBar        // under Strike, StrikeLow under the melody's register
-	WhyAgain           // within StrikeGap of its pitch's last strike
+	WhyAgain           // within StrikeGap of its pitch's last note's start
 	WhyPartial         // a stronger strike's partial, an octave, a twelfth or two octaves down
 	WhySilent          // its pitch sounds not within MinNote of it
-	WhyShort           // its note ends within MinNote
+	WhyShort           // a surer strike of its pitch starts the note within MinNote, or the recording ends there
 	WhyInside          // inside its pitch's last note, which it does not end
 	WhyRung            // while its pitch rings on after its last note, not sure enough to start it again
 	WhyUnheard         // its register sounds under a tenth of the frames, and has no reference

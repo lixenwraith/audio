@@ -1166,8 +1166,10 @@ the notes a pedal leaves ringing; a low note's strike must clear the surer
 `StrikeLow`, as every attack rings a body's or a room's low mode (a guitar's at
 about 104 Hz, whatever the note); a strike starts none when its pitch never
 sounds, when it is a stronger strike's partial in the register, or within
-`StrikeGap` of the pitch's last, and one under `StrikeAgain`, or under a strike a
-tone either side, leaves the pitch's sounding note ringing. The bass line's own
+`StrikeGap` of the start of the pitch's last note, and one under `StrikeAgain`, or
+under a strike a tone either side, leaves the pitch's sounding note ringing. A
+pitch surely struck twice within `MinNote`, as a notes model often marks one start,
+is one note, from the surer strike. The bass line's own
 notes stay only where no strike sounds, for 0.15 s at least and at 0.8 of the
 register's reference (`lines`), as a plain bass is struck softly. A note's velocity
 is the head's moved by the loudness of the second around it against the recording's

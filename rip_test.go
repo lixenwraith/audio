@@ -922,6 +922,21 @@ func TestANoteStruckAgainWithItsFrequencyUnbrokenIsOne(t *testing.T) {
 	}
 }
 
+// TestAPitchStruckTwiceAtOnceIsOneNote: a pitch surely struck twice within
+// MinNote is one note, from the surer strike, whichever came first.
+func TestAPitchStruckTwiceAtOnceIsOneNote(t *testing.T) {
+	for _, c := range [...]struct {
+		first, second float32
+		want          int
+	}{{0.98, 0.97, 10}, {0.96, 0.99, 13}} {
+		f := glideFrames(sung(120, 10, 6000, 60), 5)
+		f.Strike[10*RipPitches+60-RipMinMIDI], f.Strike[13*RipPitches+60-RipMinMIDI] = c.first, c.second
+		if got, _ := heardNotes(f); !slices.Equal(got, [][3]int{{60, c.want, 60}}) {
+			t.Errorf("struck at %v and three frames on at %v: notes (midi, start, end) %v, want one of 60 from frame %d", c.first, c.second, got, c.want)
+		}
+	}
+}
+
 // TestAWaveringNoteKeepsItsPitch: a note sung sharp whose pitch wanders by more
 // than the errors stated for it rests all the same: the edge of its sway, which
 // the next cell holds for MinNote, neither names it nor is a note.

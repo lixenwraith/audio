@@ -45,7 +45,7 @@ type RipParams struct {
 	Cross         float64 `toml:"cross"`          // what the first melody line pays a frame to be the quieter of the two; the lead changes hands over a longer rest or crossing; the harness's alone
 	Strike        float64 `toml:"strike"`         // how sure a front end that hears each pitch struck must be before the strike starts a note
 	StrikeHold    float64 `toml:"strike_hold"`    // the share of the register's reference a struck pitch's salience reaches within MinNote, or the strike is no note
-	StrikeGap     float64 `toml:"strike_gap"`     // seconds within which a pitch struck again is the same strike
+	StrikeGap     float64 `toml:"strike_gap"`     // seconds after a note starts within which its pitch struck again is the same note
 	StrikeLow     float64 `toml:"strike_low"`     // how sure a strike under the melody's register must be, as every attack rings a body's or a room's low mode
 	StrikeAgain   float64 `toml:"strike_again"`   // how sure a strike of a pitch still sounding must be to end its note and start another
 	Release       float64 `toml:"release"`        // how sure a front end that hears each pitch let go must be before the release ends its note
@@ -3962,7 +3962,7 @@ func (r register) bar(p RipParams) float64 {
 }
 
 // refusal is why state s's strike at t starts no note, in the order strikes
-// asks, with the pitch's last strike at last; WhyNone where it starts one
+// asks, with the pitch's last note struck at last; WhyNone where it starts one
 func (r register) refusal(t, s, last, gap int, p RipParams, sounds func(t, s int) bool) RipWhy {
 	switch {
 	case !r.struck(t, s, p):
@@ -4000,12 +4000,14 @@ func (r register) renews(t, s int, p RipParams) bool {
 
 // until is the frame a note of state s struck at t ends on: after MinNote, where
 // its salience falls under Voicing of the reference or its release peaks over
-// Release, or where a sure strike renews it, within MinNote or past StrikeGap
+// Release, or where a sure strike renews it, past StrikeGap, or within MinNote
+// where it is the surer of the two: a pitch struck twice at once is one note
 func (r register) until(t, s int, p RipParams) int {
 	f := r.f
 	T, short, gap := f.frames(), max(int(p.MinNote/f.Hop), 1), int(p.StrikeGap/f.Hop)
+	surer := func(u int) bool { return f.head(f.Strike, u, r.lo+s) > f.head(f.Strike, t, r.lo+s) }
 	end := t + 1
-	for end < T && !(r.renews(end, s, p) && (end-t < short || end-t >= gap)) &&
+	for end < T && !(r.renews(end, s, p) && (end-t < short && surer(end) || end-t >= gap)) &&
 		(end < t+short || r.sal(end, s) >= p.Voicing*r.ref && !f.peaks(f.Release, end, r.lo+s, p.Release)) {
 		end++
 	}
@@ -4015,7 +4017,7 @@ func (r register) until(t, s int, p RipParams) int {
 // strikes reads a register's notes from a front end that hears each pitch struck:
 // a note starts where a strike peaks over Strike, as hard as the front end heard,
 // and lasts, any number at once, to its end (until). None starts where the pitch
-// never sounds, at a stronger strike's partial, or within StrikeGap.
+// never sounds, at a stronger strike's partial, or within StrikeGap of its last.
 func (f *RipFrames) strikes(lo, hi int, p RipParams, tr *ripTrace) []ripNote {
 	r, ok := f.register(lo, hi)
 	if !ok {
@@ -4042,9 +4044,9 @@ func (f *RipFrames) strikes(lo, hi int, p RipParams, tr *ripTrace) []ripNote {
 				t++
 				continue
 			}
-			last = t
 			end := r.until(t, s, p)
 			if end-t >= short {
+				last = t
 				n := r.note(t, end, s)
 				if f.Velocity != nil {
 					n.vel = min(max(float64(f.head(f.Velocity, t, lo+s)), 0.1), 1)
