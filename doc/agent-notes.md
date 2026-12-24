@@ -175,6 +175,11 @@ that a document now states, and link the document instead.
   7e-10 of `math.Tanh`, 1.6 times as fast in a loop of its own) made the pad and
   the lead no faster: in `Sample` the drive's tanh is not what holds a sample
   back.
+- An idle voice costs what asking it costs: every sample of every player asked
+  its 16 tonal voices and 16 drum voices whether they sound, a load each from a
+  struct of its own, and that was 23% of the snapshot's renders: 1,085 ms of one
+  core, and 832 where a sample asks the sounding ones alone (`PatternPlayer.gather`).
+  Those are added up in the pools' order, or the sum's last bits move.
 - What a loop of butterflies costs beside its arithmetic is slicing: a pass of
   blocks of four through the general loop took a tenth of a transform more than
   one over `*[4]float64`, and a butterfly in a function of its own is not inlined
