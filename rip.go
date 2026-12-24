@@ -4069,7 +4069,7 @@ func (f *RipFrames) strikes(lo, hi int, p RipParams, tr *ripTrace) []ripNote {
 		if tr != nil {
 			before = slices.Clone(notes)
 		}
-		notes = r.glides(notes, p, func(t, midi int) bool { return r.renews(t, midi-lo, p) },
+		notes = r.glides(notes, p, func(t, midi int) bool { return r.renews(t, midi-lo, p) || f.peaks(f.Strike, t, midi, ripSure) },
 			func(t, midi int) bool { return f.peaks(f.Release, t, midi, p.Release) })
 		tr.between(StageGlides, before, notes)
 	}
@@ -4079,6 +4079,24 @@ func (f *RipFrames) strikes(lo, hi int, p RipParams, tr *ripTrace) []ripNote {
 // ripHalfCell is the cents from a pitch's center to its cell's edge: frequencies
 // nearer each other than that are nearer one pitch than a semitone apart
 const ripHalfCell = 50.0
+
+// What tells a rest from a slide, and a step from a lean, in a sound followed
+// past its cell (glides), beside the errors the front end states
+const (
+	// ripStill is the cents the halves of a visit may lie apart where it rests:
+	// under the half a cell a slide straight across one puts between them, over
+	// what the pitch of a note sung or bowed wanders
+	ripStill = 45.0
+	// ripSlide is the cents a second a resting sound moves at the most, a
+	// semitone in a quarter of one
+	ripSlide = 400.0
+	// ripStep is the cents between two rests that make them two notes: under the
+	// semitone a step sung or bowed loosely moves, over what one note leans
+	ripStep = 80.0
+	// ripSure is how sure a strike starts its note though another sound comes
+	// into its cell, whatever is struck a tone either side
+	ripSure = 0.92
+)
 
 // named is the frequency pitch midi's cell names at frame t, in cents from MIDI
 // 0, and the error the front end states for it
@@ -4094,20 +4112,21 @@ func oneFrequency(a, ea, b, eb float64) bool { return math.Abs(a-b)+ea+eb < ripH
 
 // ripVisit is a stretch of one sound in one pitch's cell: the frequency it sits
 // at there, in cents from MIDI 0, and the error stated for it, both medians, and
-// whether it rests there, MinNote at least with no move between its halves the
-// front end can tell, or only passes
+// whether it rests there, MinNote at least with its halves nearer each other than
+// a slide puts them (ripStill, ripSlide) or the errors stated for them, or passes
 type ripVisit struct {
 	midi, start, end int
 	level, err       float64
 	rests            bool
 }
 
-// rest reads where a visit's sound sits and whether it rests there, which it reports
-func (f *RipFrames) rest(v *ripVisit, short int) bool {
+// rest reads where a visit's sound sits and whether it rests there, its halves
+// within still cents of each other or within their errors, which it reports
+func (f *RipFrames) rest(v *ripVisit, short int, still float64) bool {
 	if n := v.end - v.start; n >= short && n > 1 {
 		a, ea := f.stood(v.start, v.start+n/2, v.midi)
 		b, eb := f.stood(v.end-n/2, v.end, v.midi)
-		v.rests = math.Abs(a-b) <= ea+eb
+		v.rests = math.Abs(a-b) <= max(ea+eb, still)
 	}
 	v.level, v.err = f.stood(v.start, v.end, v.midi)
 	return v.rests
@@ -4252,7 +4271,7 @@ func (r register) glides(notes []ripNote, p RipParams, sure, released func(t, mi
 			sound = append(sound, ripVisit{midi: to, start: end})
 		}
 		for k := range sound {
-			f.rest(&sound[k], short)
+			f.rest(&sound[k], short, min(ripStill, ripSlide*f.Hop*float64((sound[k].end-sound[k].start)/2)))
 			held[sound[k].midi] = append(held[sound[k].midi], sound[k])
 		}
 		out = append(out, r.parted(n, sound, short)...)
@@ -4261,9 +4280,9 @@ func (r register) glides(notes []ripNote, p RipParams, sure, released func(t, mi
 	return out
 }
 
-// parted is a sound's visits as its notes: a visit that rests half a cell or
-// more from where the sound last rested, their errors past, is a step that
-// landed and starts a note; the visits that pass belong to the note they follow,
+// parted is a sound's visits as its notes: a visit that rests ripStep or more
+// from where the sound last rested, their errors counted, is a step that landed
+// and starts a note; the visits that pass belong to the note they follow,
 // or the first, as its glide and its scoop. Each has the velocity the sound was
 // struck with, and lasts MinNote at least.
 func (r register) parted(struck ripNote, sound []ripVisit, short int) []ripNote {
@@ -4273,7 +4292,7 @@ func (r register) parted(struck ripNote, sound []ripVisit, short int) []ripNote 
 		if i < len(sound) && !sound[i].rests {
 			continue
 		}
-		if i < len(sound) && (last < 0 || oneFrequency(sound[last].level, sound[last].err, sound[i].level, sound[i].err)) {
+		if i < len(sound) && (last < 0 || math.Abs(sound[last].level-sound[i].level)+sound[last].err+sound[i].err < ripStep) {
 			last = i
 			continue
 		}
@@ -4296,7 +4315,7 @@ func (r register) glided(struck ripNote, g []ripVisit, short int) ripNote {
 	// edge is where the sound sits at frame at of a visit: where it stands over
 	// the MinNote of frames a to b around it, or else that frame's own reading
 	edge := func(a, b, midi, at int) (float64, float64) {
-		if v := (ripVisit{midi: midi, start: a, end: b}); f.rest(&v, short) {
+		if v := (ripVisit{midi: midi, start: a, end: b}); f.rest(&v, short, 0) {
 			return v.level, v.err
 		}
 		return f.named(at, midi)
