@@ -1196,21 +1196,14 @@ surer than the hat's (on the line's velocity), and a tom, and a cymbal the line
 leaves, is its head's peak over `tom` or `cymbal` where the struck head's peak over
 `struck` lies within two frames, as hard as `StruckVel` says; the hat's head alone
 writes nothing, and the kick's and the snare's lines are as they were (`pieceHits`).
-Then a cymbal is heard (`hearCymbals`), as most takes hold none and one that
-repeats is nearly always a ride kept as the pulse. Over the hits named the hihat's
-line's or a cymbal's, in time, a run takes the next hit while their gap is 0.7 s
-at most and within a fifth of the run's median gap, of twice it or of half it
-(`ripRuns`); a run of eight or more, four fifths of them named the cymbal's, is a
-ride, every hit of it the cymbal's; elsewhere a cymbal no other named lies within
-0.7 s of stays one, and any other stays only where it rings, else it is the
-hihat's, on the line's velocity or as hard as `StruckVel` says. It rings where the
-power from 2.5 to 11 kHz 30 to 90 ms after it, from where its sound rises
-(`hitStart`), stands 4 dB over the 45 ms ending 10 ms before it, read in the bins
-no harmonic of a note sounding over the three windows lies within 44 Hz of (the
-shorter window's lobe), and over every bin, 8 dB, where under a sixth are free
+A cymbal keeps the name its head gave it, and is then heard for how it plays
+(`hearCymbals`). Its ring is the power from 2.5 to 11 kHz 30 to 90 ms after it,
+from where its sound rises (`hitStart`), over the 45 ms ending 10 ms before it,
+read in the bins no harmonic of a note sounding over the three windows lies within
+44 Hz of (the shorter window's lobe), and in every bin where under a sixth are free
 (`ringReader`): a note's treble is not the cymbal's. The harmonics are left out
 rather than taken off, as the accounting's levels stop at 16 harmonics under
-6 kHz on 93 ms frames. Every hit keeps its time. A cymbal's hit kept plays whole
+6 kHz on 93 ms frames. Every hit keeps its time. A cymbal's hit plays whole
 where its ring stands over the sound before it at all, and is otherwise a short
 strike, its sound cut to 0.2 s, the bank cymbal's tenth (`RipHit.Length`, a step's
 `length`); and as loud as heard, its velocity moved down 12 dB at most and never
@@ -1225,10 +1218,9 @@ registered. Reading the registered cymbal's 18 takes costs 0.24 s of one core
 sets them; a bar holds the toms and cymbals beside the three (`RipBar.Drums`, a lane
 a drum, `DrumCount`), a rip's beat lays them as tracks (`Rip.Pattern`), the bank's
 `tom` and `cymbal` play them, and `MatchHits` reads hits drum by drum over every drum. A
-stream's bars name no piece, as its rip keeps no strike: a bar freezes before the
-runs about its hits are heard, so its hihat's line keeps every hit the line's head
-heard and no tom or cymbal is laid; its `Final` names and hears them as the file's
-rip does. A register's voice is the mean of the frames' genes over its
+stream's bars name no piece, as its rip keeps no strike: its hihat's line keeps
+every hit the line's head heard and no tom or cymbal is laid; its `Final` names and
+hears them as the file's rip does. A register's voice is the mean of the frames' genes over its
 notes, one voice over the melody's two lines, on a modal bank whatever wave the
 head names, as it names saw through a phone's narrow band; where a notes model
 says what plays each pitch (below), a line's voice is its own notes' instead.

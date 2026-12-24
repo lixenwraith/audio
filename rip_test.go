@@ -4318,49 +4318,45 @@ func framesBy(a, b, step int) []int {
 	return out
 }
 
-// TestARepeatedCymbalIsTheHihatsUnlessARideOrItRings: over a hihat's line in
-// eighths, hits whose names alternate are all the hihat's, a run of ten nine of
-// them named is a ride and all the cymbal's, a lone crash stays, and two
-// crashes half a second apart stay where both ring and go where neither does;
-// every hit keeps its time
-func TestARepeatedCymbalIsTheHihatsUnlessARideOrItRings(t *testing.T) {
+// TestACymbalKeepsTheNameTheHeadsGiveIt: over a hihat's line in eighths the hits
+// the cymbal's head is surer of are cymbals, turn about with hats, in a run or
+// two alone, ringing or not, and no other hit is; every hit keeps its time
+func TestACymbalKeepsTheNameTheHeadsGiveIt(t *testing.T) {
 	const n = 1200
-	ride := framesBy(440, 640, 20)
+	hats := framesBy(0, n, 20)
 	for _, c := range []struct {
-		what                        string
-		hats, named, rings, cymbals []int
+		what         string
+		named, rings []int
 	}{
-		{"names alternating", framesBy(0, n, 20), framesBy(400, 740, 40), nil, nil},
-		{"a ride", slices.Concat(framesBy(0, 340, 20), ride, framesBy(740, n, 20)), slices.Delete(slices.Clone(ride), 5, 6), nil, ride},
-		{"a lone crash", framesBy(0, n, 20), []int{600}, nil, []int{600}},
-		{"two crashes that ring", framesBy(0, n, 20), []int{600, 640}, []int{600, 640}, []int{600, 640}},
-		{"two crashes that do not", framesBy(0, n, 20), []int{600, 640}, nil, nil},
+		{"turn about", framesBy(400, 740, 40), nil},
+		{"a run but one", slices.Delete(framesBy(440, 640, 20), 5, 6), nil},
+		{"two that ring", []int{600, 640}, []int{600, 640}},
+		{"two that do not", []int{600, 640}, nil},
 	} {
-		r, err := framesRip(Ripper{}, cymbalFrames(n, c.hats, c.named, nil), cymbalTake(n, c.rings...), false)
+		r, err := framesRip(Ripper{}, cymbalFrames(n, hats, c.named, nil), cymbalTake(n, c.rings...), false)
 		if err != nil {
 			t.Fatal(err)
 		}
 		var cymbals []int
-		hats := 0
+		line := 0
 		for _, h := range r.Hits() {
-			switch at := int(math.Round(h.Start / RipFrameSec)); h.Drum {
+			switch h.Drum {
 			case InstrCymbal:
-				cymbals = append(cymbals, at)
+				cymbals = append(cymbals, int(math.Round(h.Start/RipFrameSec)))
 			case InstrHihat:
-				hats++
+				line++
 			}
 		}
-		near := slices.EqualFunc(cymbals, c.cymbals, func(a, b int) bool { return a-b >= -1 && a-b <= 1 })
-		if !near || hats+len(cymbals) != len(c.hats) {
-			t.Errorf("%s: cymbals on frames %v and %d hats, want %v and the rest of the line's %d", c.what, cymbals, hats, c.cymbals, len(c.hats))
+		near := slices.EqualFunc(cymbals, c.named, func(a, b int) bool { return a-b >= -1 && a-b <= 1 })
+		if !near || line+len(cymbals) != len(hats) {
+			t.Errorf("%s: cymbals on frames %v and %d hats, want %v and the rest of the line's %d", c.what, cymbals, line, c.named, len(hats))
 		}
 	}
 }
 
 // TestANoteHeldThroughAHitDoesNotMakeItRing: a note whose harmonics reach
 // through the treble, held through a hit and swelling at it, stands 14 dB over
-// the treble before the hit; with its harmonics left out the treble's ring
-// keeps no repeated cymbal
+// the treble before the hit; with its harmonics left out, under 4
 func TestANoteHeldThroughAHitDoesNotMakeItRing(t *testing.T) {
 	const at = 2.0
 	x := make([]float64, 4*RipRate)
@@ -4376,11 +4372,11 @@ func TestANoteHeldThroughAHitDoesNotMakeItRing(t *testing.T) {
 	}
 	from, to := (at-1)/RipFrameSec, (at+1)/RipFrameSec
 	held := ripNote{start: int(from), end: int(to), midi: 69}
-	if r := newRingReader(x, nil, 0, RipFrameSec).read(at); !r.keeps() {
-		t.Fatalf("the note's treble read alone stands %.1f dB over the sound before, want it to keep a cymbal", r.db())
+	if r := newRingReader(x, nil, 0, RipFrameSec).read(at); r.db() < 8 {
+		t.Fatalf("the note's treble read alone stands %.1f dB over the sound before, want it well over", r.db())
 	}
-	if r := newRingReader(x, []ripNote{held}, 0, RipFrameSec).read(at); r.keeps() || r.all {
-		t.Errorf("with the note held, the treble's ring stands %.1f dB over %d free bins (all %v): it keeps a cymbal", r.db(), len(r.bins), r.all)
+	if r := newRingReader(x, []ripNote{held}, 0, RipFrameSec).read(at); r.db() > 4 {
+		t.Errorf("with the note held, the treble's ring stands %.1f dB over %d free bins, want under 4", r.db(), len(r.bins))
 	}
 }
 
