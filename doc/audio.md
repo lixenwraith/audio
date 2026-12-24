@@ -735,9 +735,10 @@ the last half window of frames, which runs off the recording's end and clicks
 where it was cut. So what it begins and ends with is laid with its beats and its
 chords, a stream's last bars at its end. What is heard on its first frames keeps
 its nearest step, which can lie a frame or two before the start, and a step is
-stated at the start where it lies before it (`Rip.stepAt`, as `Hits` and `Stages`
-read it), so of what a rip states only the pickup's line and beats lie before 0. What the front end hears before the recording first comes within 80 dB of
-its loudest block, a model's hits in the silence, is dropped first.
+stated at the start where it lies before it (`Rip.stepAt`, as `Stages` reads it,
+and `Hits` where a rip has only its bars), so of what a rip states only the pickup's
+line and beats lie before 0. What the front end hears before the recording first comes
+within 80 dB of its loudest block, a model's hits in the silence, is dropped first.
 
 The key is named once the bars are (`keyOver`). Its scale is the one whose tones
 hold the most of the chroma summed over the recording, less what lies outside
@@ -995,9 +996,10 @@ loads: a probe importing the package read the package's init at 130 to 180 µs a
 628 allocations, then 11 to 20 µs and 12 (`GODEBUG=inittrace=1`, medians of 15
 alternating runs), and links no regexp unless it parses, 301 KB less.
 
-`MatchHits` lays the hits on the rip's own (`Rip.Hits`, each step placed on its
-beats) under the stretch and offset that match most, each within half a step, or
-timed as they stand: a groove matches as well a whole number of beats off.
+`MatchHits` lays the hits on the rip's own (`Rip.Hits`, each where it was heard, or
+a step placed on its beats where a rip has only its bars) under the stretch and
+offset that match most, each within half a step, or timed as they stand: a groove
+matches as well a whole number of beats off.
 `MatchStruck` lays strikes so by their time alone, whatever drum either side names,
 over instants (`Instants`): a strike and those within a gap of an instant's first are
 one, so what is struck together counts once and a roll does not.
@@ -1052,8 +1054,9 @@ why the strikes refused the strike nearest it where they lost it, and a twin's
 where a note of its pitch stood there to the end; an added note at the stage
 that last made it; a wrong end of those matched at the first stage that left it
 wrong; a lost hit by what became of the picked hit nearest it within the hits'
-tolerance, dropped at the music's start or outside the bars, on a step another
-holds, laid more than the tolerance off, or none picked.
+tolerance, dropped at the music's start, named a cymbal or none picked, and in a
+rip that has only its bars outside them, on a step another holds or laid more than
+the tolerance off.
 `NoteLevels` reads how loud the recording plays each note given, its first
 harmonics' peak around its onset placed by the agreement's map (`Agreement.At`,
 through the notes the line leading it matched), so the notes heard can be counted by
@@ -1191,11 +1194,12 @@ the trainer's weight on a strike puts one at even odds, the surer of two within
 frame, the surest, or of none (`Drum` -1). No bar holds one, so what a song plays
 stays the drums' hits, and a stream's bars carry none. Where it names a kit's pieces
 (`RipFrames.Pieces`), a piece names a strike and never strikes: a hit of the hihat's
-line is a cymbal's where, within two frames, the cymbal's head is over `cymbal` and
-surer than the hat's (on the line's velocity), and a tom, and a cymbal the line
-leaves, is its head's peak over `tom` or `cymbal` where the struck head's peak over
-`struck` lies within two frames, as hard as `StruckVel` says; the hat's head alone
-writes nothing, and the kick's and the snare's lines are as they were (`pieceHits`).
+line is a cymbal's where, within two frames, the cymbal's head is over `cymbal`, and
+a hihat's and a cymbal's, struck at once, where the hat's is over it too (each on the
+line's velocity), and a tom, and a cymbal the line leaves, is its head's peak over
+`tom` or `cymbal` where the struck head's peak over `struck` lies within two frames,
+as hard as `StruckVel` says; the hat's head alone writes nothing, and the kick's and
+the snare's lines are as they were (`pieceHits`).
 A cymbal keeps the name its head gave it, and is then heard for how it plays
 (`hearCymbals`). Its ring is the power from 2.5 to 11 kHz 30 to 90 ms after it,
 from where its sound rises (`hitStart`), over the 45 ms ending 10 ms before it,
@@ -1462,10 +1466,12 @@ cannot say what is sounding; the first convolution reads every plane at once. M
 only looks back, from the first frame's energy, so a live rip computes it as the
 sound arrives.
 
-A rip also keeps its transcript, every note heard in seconds of the recording
-before the grid (`Rip.Notes`), each note of the melody register with its
-brightness (`RipNote.Bright`): its fundamental's share of its first six
-partials' magnitudes, each partial the peak within 3% of k times the note's
+A rip also keeps its transcript, every note and every drum's hit heard in seconds of
+the recording before the grid (`Rip.Notes`, `Rip.Drums`), so a hit written as MIDI or
+played on recorded sounds stands against the notes as it was struck, where the bars
+lay both on their steps; a stream's bars keep no hits. Each note of the melody
+register has its brightness (`RipNote.Bright`): its fundamental's share of its first
+six partials' magnitudes, each partial the peak within 3% of k times the note's
 frequency at the rip's tuning under a 4096-point window, averaged over the
 note's frames on which no partial of a note under that window, melody or bass,
 falls within that 3%; one is a pure tone and a saw reads about a half. A note

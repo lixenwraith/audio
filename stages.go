@@ -21,7 +21,7 @@ const (
 	StageMusicStart                 // what starts before the music does
 	StageHighest                    // a note over the highest key (RipParams.HighestKey), not written
 	StagePicks                      // a drum's hits picked off its strength
-	StageBars                       // a hit laid on a step of the bars
+	StageBars                       // a hit laid on a step of the bars, or in none; the rip's Drums keep it where it was heard
 	ripStages
 )
 
@@ -333,6 +333,10 @@ func readHits(r *Rip, hg HitsAgreement, tol float64, out StageReading) {
 		case c.Stage == StagePicks:
 			index[k] = len(picks[c.Drum])
 			picks[c.Drum] = append(picks[c.Drum], picked{start: c.Start, at: math.NaN()})
+		case r.Drums != nil && c.Stage == StageBars && c.Why != WhyCymbal: // the bars' own: the hit is given where it was heard
+			if i, ok := index[k]; ok {
+				picks[c.Drum][i].at = c.Start
+			}
 		case c.Kind == RipDropped:
 			if i, ok := index[k]; ok {
 				picks[c.Drum][i].fate = c.Stage.String()

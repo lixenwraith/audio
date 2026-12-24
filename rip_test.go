@@ -4260,8 +4260,8 @@ func TestFramesWithoutTheHeadsDecodeByTheOnsetsAndTheCues(t *testing.T) {
 
 // cymbalFrames are n frames of four beats a bar, forty frames a beat, the kick
 // and the snare on alternate beats, the hihat's line on each of hats, the
-// cymbal's head surer than the hat's on those named, and the struck head on
-// each of those and of own, the cymbal's peaks off the line
+// cymbal's head over its bar and the hat's under it on those named, and the
+// struck head on each of those and of own, the cymbal's peaks off the line
 func cymbalFrames(n int, hats, named, own []int) *RipFrames {
 	const beat = 40
 	f := headFrames(n, beat, beat, 0, 4, 0)
@@ -4285,6 +4285,9 @@ func cymbalFrames(n int, hats, named, own []int) *RipFrames {
 	for _, at := range hats {
 		mark(f.Onset[InstrHihat], at, 0.98)
 		mark(hat, at, 0.9)
+	}
+	for _, at := range named {
+		mark(hat, at, 0.5)
 	}
 	for _, at := range slices.Concat(named, own) {
 		mark(cym, at, 0.97)
@@ -4318,9 +4321,91 @@ func framesBy(a, b, step int) []int {
 	return out
 }
 
+// TestTwoDrumsStruckAtOnceAreBothWritten: a hit of the hihat's line where the
+// cymbal's head and the hat's are both over the cymbal's bar is a hihat and a
+// cymbal at one time and at the line's velocity, one where the hat's is under it
+// the cymbal alone and one where the cymbal's is a hihat alone; the kick, the
+// snare and the toms are as with the hat's head under its bar at every one
+func TestTwoDrumsStruckAtOnceAreBothWritten(t *testing.T) {
+	const n = 1200
+	hats, named := framesBy(0, n, 20), []int{400, 600, 800}
+	rip := func(hat, cym [3]float64) map[InstrumentType][]RipHit {
+		f := cymbalFrames(n, hats, named, nil)
+		for i, at := range named {
+			for k := at - 1; k <= at+1; k++ {
+				f.Pieces[1][k], f.Pieces[2][k] = hat[i], cym[i]
+			}
+		}
+		r, err := framesRip(Ripper{}, f, cymbalTake(n), false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		out := map[InstrumentType][]RipHit{}
+		for _, h := range r.Hits() {
+			out[h.Drum] = append(out[h.Drum], h)
+		}
+		return out
+	}
+	alone := rip([3]float64{0.5, 0.5, 0.5}, [3]float64{0.97, 0.97, 0.97})
+	got := rip([3]float64{0.99, 0.5, 0.99}, [3]float64{0.95, 0.97, 0.8}) // both, the cymbal, the hihat
+	at := func(hs []RipHit) (out []int) {
+		for _, h := range hs {
+			if k := int(math.Round(h.Start / RipFrameSec)); slices.ContainsFunc(named, func(a int) bool { return k-a >= -1 && k-a <= 1 }) {
+				out = append(out, (k+1)/20*20)
+			}
+		}
+		return out
+	}
+	if c := at(got[InstrCymbal]); !slices.Equal(c, []int{400, 600}) || len(got[InstrCymbal]) != 2 {
+		t.Errorf("cymbals at %v of %d, want those at 400 and 600", c, len(got[InstrCymbal]))
+	}
+	if h := at(got[InstrHihat]); !slices.Equal(h, []int{400, 800}) || len(got[InstrHihat]) != len(hats)-1 {
+		t.Errorf("hihats at %v and %d in all, want those at 400 and 800 and %d", h, len(got[InstrHihat]), len(hats)-1)
+	}
+	if c, a := got[InstrCymbal], alone[InstrCymbal]; len(c) > 0 && len(a) > 0 && (c[0].Start != a[0].Start || c[0].Vel != a[0].Vel) {
+		t.Errorf("the cymbal beside a hihat is %v, want it as it is alone, %v", c[0], a[0])
+	}
+	for _, d := range []InstrumentType{InstrKick, InstrSnare, InstrTom} {
+		if !reflect.DeepEqual(got[d], alone[d]) {
+			t.Errorf("a hihat beside a cymbal moved drum %d", d)
+		}
+	}
+}
+
+// TestAHitIsGivenWhereItWasHeard: hits off their steps are given at the frames
+// they were heard on, two that share a step both, while the bars hold them on
+// their steps, one a step; a rip that keeps none (a score, a stream's bars)
+// gives its steps
+func TestAHitIsGivenWhereItWasHeard(t *testing.T) {
+	const n = 1200
+	hats := slices.Concat(framesBy(0, n, 40), []int{606, 613, 727}) // a step is ten frames
+	slices.Sort(hats)
+	r, err := framesRip(Ripper{}, cymbalFrames(n, hats, nil, nil), cymbalTake(n), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	hat := func(r *Rip) (out []float64) {
+		for _, h := range r.Hits() {
+			if h.Drum == InstrHihat {
+				out = append(out, h.Start/RipFrameSec)
+			}
+		}
+		return out
+	}
+	given := hat(r)
+	if near := slices.EqualFunc(given, hats, func(a float64, b int) bool { return math.Abs(a-float64(b)) < 1.01 }); !near {
+		t.Errorf("hats on frames %v, want them where they were struck, %v", given, hats)
+	}
+	steps := *r
+	steps.Drums = nil
+	if s := hat(&steps); len(s) != len(hats)-1 || slices.Equal(s, given) {
+		t.Errorf("the bars hold %d hats, want one of the two that share a step of %d", len(s), len(hats))
+	}
+}
+
 // TestACymbalKeepsTheNameTheHeadsGiveIt: over a hihat's line in eighths the hits
-// the cymbal's head is surer of are cymbals, turn about with hats, in a run or
-// two alone, ringing or not, and no other hit is; every hit keeps its time
+// the cymbal's head alone is over its bar on are cymbals, turn about with hats, in
+// a run or two alone, ringing or not, and no other hit is; every hit keeps its time
 func TestACymbalKeepsTheNameTheHeadsGiveIt(t *testing.T) {
 	const n = 1200
 	hats := framesBy(0, n, 20)

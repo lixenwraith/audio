@@ -676,6 +676,15 @@ that a document now states, and link the document instead.
   to two or three hits, and it rings into its own next stroke. Over ten lists of
   mixes it took eleven cymbals for each false one it stopped, and no lighter brake
   of fifteen paid either; the heads named 0.93 of the strokes right all the while.
+- **One hit of the hihat's line can be two drums'.** A ride is played with the foot
+  on the hihat: where both heads stand over the bar, on one hit of the line in
+  fifteen, both were struck four times in five, and choosing the surer lost one of
+  the two each time.
+- **A hit within half a step is found, however far off it plays.** On the bars'
+  steps 0.6 of the found hits lay within 20 ms of the stroke and on the frames they
+  were heard on 0.97, where the share found moved by 0.02: read the distance too.
+- **What takes a rip's drums away takes `Rip.Drums` too.** An embedder that clears
+  the bars' drums where no drum plays (stapes' `dropDrums`) leaves `Hits` full else.
 - **A note's treble leaks past the lobe left out.** `ringReader` leaves out
   the bins within 44 Hz of every harmonic of a note sounding over its reads,
   up to 11 kHz, but a Hann window's sidelobes fall only 31 dB: a 440 Hz note
