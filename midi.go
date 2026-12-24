@@ -27,29 +27,29 @@ const (
 	midiBendRange    = 2.0    // General MIDI's bend range in semitones until a file sets one
 )
 
-// midiInstruments is each shipped instrument as General MIDI writes and reads it:
-// a drum's keys on the drum channel, the first the one written; a voice's
-// program, written, and the families of eight programs read back as it, so a
-// program no row writes plays on the shipped voice of its family. A tambourine
-// or shaker reads as the hihat. A ride is in the hihat's row and the cymbal's:
-// read as the three lines (MIDIScore.Hits) it is the hihat's, the line the frame
-// model hears it on, and over every drum the cymbal's, a later row winning.
+// midiInstruments is each shipped instrument as General MIDI writes and reads it: a
+// drum's keys, the first the one written; a voice's program, written, and the families
+// of eight programs read back as it. A tambourine or shaker reads as the hihat, a
+// splash or a china as the crash; a ride and its bell as the hihat among the three
+// lines (MIDIScore.Hits) and as their own over every drum, a later row winning.
 var midiInstruments = [InstrumentCount]struct {
 	keys     []byte
 	program  byte
 	families []byte
 }{
-	InstrKick:   {keys: []byte{36, 35}},
-	InstrSnare:  {keys: []byte{38, 40, 37}},                             // head, rim, cross-stick
-	InstrHihat:  {keys: []byte{42, 44, 46, 22, 26, 51, 59, 53, 54, 82}}, // closed, pedal, open, edges, ride, tambourine, shaker
-	InstrClap:   {keys: []byte{39}},
-	InstrTom:    {keys: []byte{47, 45, 48, 50, 43, 41}},               // General MIDI's six toms
-	InstrCymbal: {keys: []byte{51, 59, 53, 49, 57, 55, 52}},           // rides, bell, crashes, splash, china
-	InstrBass:   {program: 32, families: []byte{4}},                   // acoustic bass: the basses
-	InstrPiano:  {program: 0, families: []byte{0, 1, 14}},             // grand piano: pianos, chromatic and pitched percussion
-	InstrPad:    {program: 89, families: []byte{2, 5, 6, 11, 12, 15}}, // warm pad: organs, strings, ensembles, pads, effects
-	InstrLead:   {program: 81, families: []byte{7, 8, 9, 10}},         // sawtooth lead: brass, reeds, pipes, synth leads
-	InstrPluck:  {program: 24, families: []byte{3, 13}},               // nylon guitar: guitars, plucked ethnic
+	InstrKick:     {keys: []byte{36, 35}},
+	InstrSnare:    {keys: []byte{38, 40, 37}},                             // head, rim, cross-stick
+	InstrHihat:    {keys: []byte{42, 44, 46, 22, 26, 51, 59, 53, 54, 82}}, // closed, pedal, open, edges, ride, tambourine, shaker
+	InstrClap:     {keys: []byte{39}},
+	InstrTom:      {keys: []byte{47, 45, 48, 50, 43, 41}}, // General MIDI's six toms
+	InstrCrash:    {keys: []byte{49, 57, 55, 52}},         // crashes, splash, china
+	InstrRide:     {keys: []byte{51, 59}},
+	InstrRideBell: {keys: []byte{53}},
+	InstrBass:     {program: 32, families: []byte{4}},                   // acoustic bass: the basses
+	InstrPiano:    {program: 0, families: []byte{0, 1, 14}},             // grand piano: pianos, chromatic and pitched percussion
+	InstrPad:      {program: 89, families: []byte{2, 5, 6, 11, 12, 15}}, // warm pad: organs, strings, ensembles, pads, effects
+	InstrLead:     {program: 81, families: []byte{7, 8, 9, 10}},         // sawtooth lead: brass, reeds, pipes, synth leads
+	InstrPluck:    {program: 24, families: []byte{3, 13}},               // nylon guitar: guitars, plucked ethnic
 }
 
 // midiFamilies is the program a transcript's line is written on by the family

@@ -676,18 +676,38 @@ that a document now states, and link the document instead.
   to two or three hits, and it rings into its own next stroke. Over ten lists of
   mixes it took eleven cymbals for each false one it stopped, and no lighter brake
   of fifteen paid either; the heads named 0.93 of the strokes right all the while.
+- **One hit of the hihat's line can be two drums'.** A ride is played with the foot
+  on the hihat: where both heads stand over the bar, on one hit of the line in
+  fifteen, both were struck four times in five, and choosing the surer lost one of
+  the two each time.
+- **A hit within half a step is found, however far off it plays.** On the bars'
+  steps 0.6 of the found hits lay within 20 ms of the stroke and on the frames they
+  were heard on 0.97, where the share found moved by 0.02: read the distance too.
+- **What takes a rip's drums away takes `Rip.Drums` too.** An embedder that clears
+  the bars' drums where no drum plays (stapes' `dropDrums`) leaves `Hits` full else.
 - **A note's treble leaks past the lobe left out.** `ringReader` leaves out
   the bins within 44 Hz of every harmonic of a note sounding over its reads,
   up to 11 kHz, but a Hann window's sidelobes fall only 31 dB: a 440 Hz note
   swelling fivefold at a hit read 1.7 dB with them left out and 14 dB without
   (`TestANoteHeldThroughAHitDoesNotMakeItRing`). A test's note louder than that
   against the hit needs a quieter floor, not a wider lobe.
-- **The loudness reads the registered cymbal, rendered every rip.**
-  `bankCymbal` renders the 18 takes of the sound the cymbal plays, so a test
+- **A head that names a cymbal is asked where the cymbal's own head found one.** It
+  strikes nothing: of the hits it calls a crash four in five are one, the rest rides or
+  no cymbal by halves. It clears no false cymbal either: at a false one the surest of the
+  three is over 8/9 in 0.53 of the cases and at a true one in 0.94, so a bar there drops
+  two true cymbals for a false one.
+- **The loudness reads each cymbal's registered sound, rendered every rip.**
+  `bankCymbal` renders the takes of the sound a rip's cymbal plays, so a test
   with none registered moves no velocity, one with a stand-in moves by its
-  level, and stapes, which registers the bank, pays 0.24 s of one core (0.13 s
-  on four) a rip that keeps a cymbal. The keep (`Renders`) is the embedder's,
-  so the rip cannot read it.
+  level, and stapes, which registers the bank, pays 39 ms of one core a rip that
+  keeps a cymbal. The keep (`Renders`) is the embedder's, so the rip cannot read it.
+- **A sound's label is a claim to measure.** The bank's one cymbal was called a ride
+  and lay nearly twice as far from a recorded ride as from a crash.
+- **Takes of one sound differ in length** (`length_walk`), so a file of several cut
+  into equal parts reads the later strokes from their middle: pad each first.
+- **A sine side by side beats one sample after the other.** The plain recurrence was
+  slower than the table (5.6 ns a sample for 3.3), each sample waiting for the last;
+  eight interleaved run in 0.8.
 - **A norm holds a take's peak, so lowering what made it raises the rest.**
   The cymbal's partials at a fifth left its peak where it was and raised its
   wash 0.6 to 0.8 dB over the first half second, 1.9 dB re peak at 50 ms.

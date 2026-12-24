@@ -61,12 +61,14 @@ func (k *kit) ratio() float64 {
 }
 
 var drumSoundNames = [InstrumentCount]string{
-	InstrKick:   "kick",
-	InstrSnare:  "snare",
-	InstrHihat:  "hihat",
-	InstrClap:   "clap",
-	InstrTom:    "tom",
-	InstrCymbal: "cymbal",
+	InstrKick:     "kick",
+	InstrSnare:    "snare",
+	InstrHihat:    "hihat",
+	InstrClap:     "clap",
+	InstrTom:      "tom",
+	InstrCrash:    "crash",
+	InstrRide:     "ride",
+	InstrRideBell: "ridebell",
 }
 
 // buildKit renders the frozen registry into c and the drums' velocity layers into

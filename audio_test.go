@@ -141,6 +141,25 @@ func TestShapingClamp(t *testing.T) {
 	}
 }
 
+// TestACarriedSineKeepsToMathSin: a sine carried in lanes lies within 1e-8 of
+// math.Sin over two seconds, from the lowest pitch to the highest, whole blocks and
+// a short one, and one shorter than its first lanes
+func TestACarriedSineKeepsToMathSin(t *testing.T) {
+	for _, n := range []int{3, turnReset + 40, 2 * AudioSampleRate} {
+		buf := make(floatBuffer, n)
+		for hz := 5.0; hz < nyquist; hz *= 1.09 {
+			inc := hz / float64(AudioSampleRate)
+			turn(buf, inc)
+			for i, v := range buf {
+				_, f := math.Modf(float64(i) * inc)
+				if want := math.Sin(2 * math.Pi * f); math.Abs(v-want) > 1e-8 {
+					t.Fatalf("%.1f Hz, sample %d of %d: %v, want %v", hz, i, n, v, want)
+				}
+			}
+		}
+	}
+}
+
 // TestACarriedDecayKeepsToMathExp: a decay carried as a product, and worked out
 // afresh every fallReset samples, keeps within 1e-12 of math.Exp at every sample
 // of the longest render a sound may make, ten seconds at four times its length.

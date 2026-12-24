@@ -18,7 +18,9 @@ const (
 	InstrHihat      = model.InstrHihat
 	InstrClap       = model.InstrClap
 	InstrTom        = model.InstrTom
-	InstrCymbal     = model.InstrCymbal
+	InstrCrash      = model.InstrCrash
+	InstrRide       = model.InstrRide
+	InstrRideBell   = model.InstrRideBell
 	InstrBass       = model.InstrBass
 	InstrPiano      = model.InstrPiano
 	InstrPad        = model.InstrPad

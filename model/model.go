@@ -17,7 +17,9 @@ const (
 	InstrHihat
 	InstrClap
 	InstrTom
-	InstrCymbal
+	InstrCrash
+	InstrRide
+	InstrRideBell
 	InstrBass
 	InstrPiano
 	InstrPad
@@ -27,9 +29,9 @@ const (
 )
 
 // DrumCount is how many of the instruments are drums, all of them before the first tonal voice
-const DrumCount = InstrCymbal + 1
+const DrumCount = InstrRideBell + 1
 
-var instrumentNames = [...]string{"kick", "snare", "hihat", "clap", "tom", "cymbal", "bass", "piano", "pad", "lead", "pluck"}
+var instrumentNames = [...]string{"kick", "snare", "hihat", "clap", "tom", "crash", "ride", "ridebell", "bass", "piano", "pad", "lead", "pluck"}
 
 func (i InstrumentType) String() string {
 	if i >= 0 && int(i) < len(instrumentNames) {

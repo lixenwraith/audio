@@ -164,10 +164,14 @@ save where what follows could raise that past a quarter of 1e-4 of the sound's
 peak (`tabled`): a modulator's by 2π times its index, a vibrato's by 2π times
 its depth and the turns it sways, a shaper's by its drive, and a clip's without
 bound, as its knee jumps a third of its peak for the least shift across it, so a
-sound clipped anywhere reads `math.Sin` throughout (`liftOf`). A decay's, a
-burst's and an exponential sweep's fall is a product carried from one sample to
-the next and worked out afresh from `math.Exp` every 1,024 samples (`fall`),
-within 1e-12 of it over the longest render a sound may make.
+sound clipped anywhere reads `math.Sin` throughout (`liftOf`). An oscillator's sine
+that holds its frequency reads neither: it is carried from the samples eight and
+sixteen before it, so eight are worked out side by side, and afresh from `math.Sin`
+every 4,096 (`turn`), within 1e-8 of it at any frequency at a quarter of the table's
+cost. A burst's and an exponential sweep's fall is a product carried from one sample
+to the next and worked out afresh from `math.Exp` every 1,024 samples (`fall`), a
+decay's the same falls over each block's own start, within 1e-12 of it over the
+longest render a sound may make.
 
 A sound may be rendered once a velocity (`velocities`, up to four), its variant
 set a layer. A layer's gain follows the velocity to its `vel_gain` power; an
@@ -180,7 +184,9 @@ sound that sets none of these renders once at full velocity, as every sfx does.
 At startup the engine:
 
 1. registers `AudioConfig.BaseSounds` and `BaseVoices`, which an embedder fills
-   from `bank.Sounds` or from documents of its own;
+   from `bank.Sounds` or from documents of its own; `bank.Sounds` leaves out the
+   drums it is given the names of, which are then neither rendered nor heard, as
+   an embedder that plays no cymbal and must start fast names `bank.Cymbals`;
 2. loads the sound document `SoundFS` and `SoundFile` name, with its includes,
    its sounds and voices replacing same-name definitions and a new voice name
    adding an instrument;
@@ -210,9 +216,15 @@ each once the one begun before it is done, so an engine started behind a
 at launch while it fetches a linked scenario, and a process that keeps one starts
 each later engine on the takes the first rendered.
 
-The kit's takes, its six drums at each velocity and six strokes a velocity,
-render in 0.25 s of one core, three quarters of it the cymbal's 18 takes, where
-they took 0.70 s before falls were carried and sines read from the table. Six
+The kit's takes render in 116 ms of one core, 70 of it the cymbals' (crash 31, ride
+29, its bell 10; kick 8, snare 13, hihat 13, clap 5, tom 7), and an engine is in at
+133 ms on one processor, at 55 without the cymbals. With one cymbal of 2 s in 18
+takes, and every steady sine read from the table, the same core in the same minute
+took 263 ms for the kit, 208 of it the cymbal's, and 318 for the engine. Carried
+sines, one buffer a take for all its layers and decays by blocks halve a take's cost
+and move no sample by over 1e-5 of its peak; the rest is six takes of the crash and
+twelve of the ride, each as long as it is heard. Before that they
+took 0.70 s, and 0.25 s once falls were carried and sines read from the table. Six
 strokes at full strength took, before and after, in ms: kick 13.7 and 3.4, snare
 16.4 and 5.8, hihat 6.0 and 5.0, clap 2.5 and 1.7, tom 11.5 and 2.6, cymbal 185
 and 63. A voice's eight notes, C2 to C5 by the octave at 0.4 and 0.8, held half
@@ -502,10 +514,12 @@ felt. The snare is its (0,1) mode split in two by the coupled heads and three
 upper modes under the stick's crack and the wires, a soft stroke ringing
 shorter. The hihat is six square partials and noise through the plates' band,
 choked as they close, the clap four noise bursts a few milliseconds apart and
-then the room. The cymbal is a ride: four bands of noise, the higher the shorter,
-the stick's tick, and 17 partials at unrelated pitches, three pairs beating, a
+then the room. The crash is four bands of noise, the higher the shorter, the
+stick's tick, and 17 partials at unrelated pitches, three pairs beating, a
 few dB over the wash, as a recorded cymbal's stand over it at no fixed pitch and
-louder ones at the same pitches every hit whistle. A hit its step cuts (`length`)
+louder ones at the same pitches every hit whistle; it rings two seconds and fades
+over the last third of one. The ride is a stick's click 20 dB over a thin wash gone
+within a second, and its bell a few clear partials that ring half of one. A hit its step cuts (`length`)
 keeps its first 20 ms whole, then falls 40 dB more over its length than over its
 sound's own, so it rings its length as the sound rings its own (`hitCut`). A drum plays the sound of its own name unless `SetKit` binds it
 to another, a struck sound (§5) as any, live and in `RenderLines` alike, as a
@@ -522,13 +536,29 @@ hihat   -12/-22/-41 .. -10/-20/-40 6250..7540 Iowa mf, ff -10/-26/-38, -9/-24/-2
 clap     -6/-16/-46               2280..2530  four players' claps -1..-14/-14..-31     1480..2650
 ```
 
-The cymbal's partials stand 3 to 6 dB over the wash about them at a fifth of the
-gains they had, where they stood 12 to 19 (46 ms from 30 ms after the stroke, a
-partial's bin over the median bin within 250 Hz, the mean of six strokes). Its
-takes normalized to their peak as before, its first half second's RMS at 0.3,
-0.6 and 1.0 is -35.6, -29.5 and -25.0 dB (-36.2, -30.2 and -25.7 before), its
-levels re peak at 50/100/250 ms -11.8/-12.9/-15.5 (-13.7/-14.8/-16.3), and its
-peak -20.9, -14.9 and -10.5 dB as before.
+The three cymbals stand against E-GMD's (CC BY 4.0, 43 electronic kits), strokes
+that stand clear: the levels of eight bands from 400 Hz to 18 kHz at the stroke and
+50 to 600 ms after it, the median of 26 crashes, 100 rides and 79 bells. The sound
+here called the crash was the bank's one cymbal and called a ride: it misses a
+recorded crash by 5.8 dB in the mean, a ride by 10.6 and a bell by 10.1. The ride
+misses a ride by 2.4 (a crash by 5.3) and the bell a bell by 2.0 (a ride by 5.3).
+4 to 14 kHz, dB under the stroke's peak, bank and recorded:
+
+```
+           250 ms      400 ms      800 ms      1.2 s       1.8 s
+crash       5 / 8       7 / 7      14 / 16     19 / 22     31 / 31
+ride       19 / 17     24 / 21     38 / 36
+bell       20 / 22     29 / 27
+```
+
+Beside a hihat struck as hard a recorded crash's first 100 ms stand 4.7 dB higher, a
+ride's 2.2 and a bell's 1.5, the median over 37, 144 and 51 takes; the bank's 2.9,
+1.5 and 1.5. Levels re peak at 50/100/250 ms and the first half second's RMS at full
+velocity: crash -13/-14/-16 and -26 dB (-12/-13/-15 and -25 as the one cymbal, six
+strokes for three), ride -22/-24/-30 and -30, bell -22/-25/-33 and -31. The crash's
+partials stand 2 to 8 dB over the wash about them and the ride's 5 to 8 (46 ms from
+30 ms after the stroke, a partial's bin over the median bin within 250 Hz, the mean
+of its strokes).
 
 Tempo is clamped to 40–200 BPM, the floor low enough for a 3/8 or a slow 4/4
 at its own tempo (the rip tracks beats in 80–200 and names a bar's tempo
@@ -600,11 +630,12 @@ as it (pianos, chromatic and pitched percussion the piano, basses the bass,
 guitars and plucked strings the pluck, organs, strings, ensembles, pads and
 effects the pad, brass, reeds, pipes and synth leads the lead), so a program no
 row writes plays on its family's voice. A tom is written on the low-mid tom (47)
-and read from General MIDI's six, a cymbal written on the ride (51) and read from
-the rides, the bell, the crashes, the splash and the china; a ride stays in the
-hihat's row too, so read as the three lines (`MIDIScore.Hits`) it is the hihat's,
-the line the frame model hears it on, and over every drum (`MIDIScore.Song`) the
-cymbal's, the later row winning (`midiDrum`). A voice a document added is written on
+and read from General MIDI's six, a crash on 49 and read from both crashes, the
+splash and the china, a ride on 51 and read from both rides, its bell on 53; a ride
+and its bell stay in the hihat's row too, so read as the three lines
+(`MIDIScore.Hits`) they are the hihat's, the line the frame model hears them on, and
+over every drum (`MIDIScore.Song`) their own, the later row winning (`midiDrum`). A
+voice a document added is written on
 the program of the shipped voice nearest it, its wave first, then its genes
 (`midiProgram`). A transcript's line is written on the program of the family that
 names it (`midiFamilies`): a piano's the grand piano, a guitar's the nylon guitar,
@@ -735,9 +766,10 @@ the last half window of frames, which runs off the recording's end and clicks
 where it was cut. So what it begins and ends with is laid with its beats and its
 chords, a stream's last bars at its end. What is heard on its first frames keeps
 its nearest step, which can lie a frame or two before the start, and a step is
-stated at the start where it lies before it (`Rip.stepAt`, as `Hits` and `Stages`
-read it), so of what a rip states only the pickup's line and beats lie before 0. What the front end hears before the recording first comes within 80 dB of
-its loudest block, a model's hits in the silence, is dropped first.
+stated at the start where it lies before it (`Rip.stepAt`, as `Stages` reads it,
+and `Hits` where a rip has only its bars), so of what a rip states only the pickup's
+line and beats lie before 0. What the front end hears before the recording first comes
+within 80 dB of its loudest block, a model's hits in the silence, is dropped first.
 
 The key is named once the bars are (`keyOver`). Its scale is the one whose tones
 hold the most of the chroma summed over the recording, less what lies outside
@@ -995,9 +1027,10 @@ loads: a probe importing the package read the package's init at 130 to 180 µs a
 628 allocations, then 11 to 20 µs and 12 (`GODEBUG=inittrace=1`, medians of 15
 alternating runs), and links no regexp unless it parses, 301 KB less.
 
-`MatchHits` lays the hits on the rip's own (`Rip.Hits`, each step placed on its
-beats) under the stretch and offset that match most, each within half a step, or
-timed as they stand: a groove matches as well a whole number of beats off.
+`MatchHits` lays the hits on the rip's own (`Rip.Hits`, each where it was heard, or
+a step placed on its beats where a rip has only its bars) under the stretch and
+offset that match most, each within half a step, or timed as they stand: a groove
+matches as well a whole number of beats off.
 `MatchStruck` lays strikes so by their time alone, whatever drum either side names,
 over instants (`Instants`): a strike and those within a gap of an instant's first are
 one, so what is struck together counts once and a roll does not.
@@ -1052,8 +1085,9 @@ why the strikes refused the strike nearest it where they lost it, and a twin's
 where a note of its pitch stood there to the end; an added note at the stage
 that last made it; a wrong end of those matched at the first stage that left it
 wrong; a lost hit by what became of the picked hit nearest it within the hits'
-tolerance, dropped at the music's start or outside the bars, on a step another
-holds, laid more than the tolerance off, or none picked.
+tolerance, dropped at the music's start, named a cymbal or none picked, and in a
+rip that has only its bars outside them, on a step another holds or laid more than
+the tolerance off.
 `NoteLevels` reads how loud the recording plays each note given, its first
 harmonics' peak around its onset placed by the agreement's map (`Agreement.At`,
 through the notes the line leading it matched), so the notes heard can be counted by
@@ -1120,7 +1154,9 @@ Every head added since those twelve is optional, its decoder running without it,
 as the two of what is struck of no pitch are (`HeadStruck`, `HeadStruckVel`,
 which a model gives both of or neither) and the three of a kit's pieces, a tom, a
 hat and a cymbal, named as the trainer names them (`HeadTom`, `HeadHat`,
-`HeadCymbal`, all three or none; `RipFrames.Pieces`, in `RipPieces`' order).
+`HeadCymbal`, all three or none; `RipFrames.Pieces`, in `RipPieces`' order), and
+which cymbal it is, a crash, a ride or the ride's bell (`HeadCrash`, `HeadRide`,
+`HeadBell`, all three or none; `RipFrames.Cymbals`, in `RipCymbals`' order).
 `FrontEnd.Gives` says whether a head is read, as frames kept before it was lack it.
 From strikes both registers' notes start where a pitch is struck, as hard
 as it was, and last while
@@ -1191,11 +1227,12 @@ the trainer's weight on a strike puts one at even odds, the surer of two within
 frame, the surest, or of none (`Drum` -1). No bar holds one, so what a song plays
 stays the drums' hits, and a stream's bars carry none. Where it names a kit's pieces
 (`RipFrames.Pieces`), a piece names a strike and never strikes: a hit of the hihat's
-line is a cymbal's where, within two frames, the cymbal's head is over `cymbal` and
-surer than the hat's (on the line's velocity), and a tom, and a cymbal the line
-leaves, is its head's peak over `tom` or `cymbal` where the struck head's peak over
-`struck` lies within two frames, as hard as `StruckVel` says; the hat's head alone
-writes nothing, and the kick's and the snare's lines are as they were (`pieceHits`).
+line is a cymbal's where, within two frames, the cymbal's head is over `cymbal`, and
+a hihat's and a cymbal's, struck at once, where the hat's is over it too (each on the
+line's velocity), and a tom, and a cymbal the line leaves, is its head's peak over
+`tom` or `cymbal` where the struck head's peak over `struck` lies within two frames,
+as hard as `StruckVel` says; the hat's head alone writes nothing, and the kick's and
+the snare's lines are as they were (`pieceHits`).
 A cymbal keeps the name its head gave it, and is then heard for how it plays
 (`hearCymbals`). Its ring is the power from 2.5 to 11 kHz 30 to 90 ms after it,
 from where its sound rises (`hitStart`), over the 45 ms ending 10 ms before it,
@@ -1205,19 +1242,26 @@ read in the bins no harmonic of a note sounding over the three windows lies with
 rather than taken off, as the accounting's levels stop at 16 harmonics under
 6 kHz on 93 ms frames. Every hit keeps its time. A cymbal's hit plays whole
 where its ring stands over the sound before it at all, and is otherwise a short
-strike, its sound cut to 0.2 s, the bank cymbal's tenth (`RipHit.Length`, a step's
+strike, its sound cut to 0.2 s (`RipHit.Length`, a step's
 `length`); and as loud as heard, its velocity moved down 12 dB at most and never
 up: a ringing hit's by the power it adds at 30 to 90 ms as a share of the
 recording's mean power, against what the registered cymbal adds there at its
 velocity as a share of a song's a rip plays at 16 dB under full scale; a short
 hit's by the same over its first 20 ms, the median over those no other drum lands
-within 45 ms of, where there are four, else none moves, nor any where no cymbal is
-registered. Reading the registered cymbal's 18 takes costs 0.24 s of one core
-(0.13 s on four) a rip that keeps a cymbal.
+within 45 ms of, where there are four, else none moves, nor any whose drum has no
+sound registered. Reading the registered ride's twelve takes costs 39 ms of one core a
+rip that keeps a cymbal, where the one cymbal's 18 of 2 s cost 204, and the crash's six
+as much again where one is named.
+Which cymbal it is written as, the surest of the three heads that say so within two
+frames says: a crash, else a ride, its bell with it; a ride, as nineteen in twenty are,
+where no head says. On E-GMD's test players, under a guitar, a singer or a band, three
+rows learned on a trained frame model, every other weight held, named 0.77 of 871
+crashes one, and 0.81 of what they called a crash was one, the rest a ride or, as often,
+no cymbal; a bell they called a ride in 0.96, so none is written as a bell.
 `tom` and `cymbal` start at the trainer's half-sure, as `struck` does, until a fit
 sets them; a bar holds the toms and cymbals beside the three (`RipBar.Drums`, a lane
 a drum, `DrumCount`), a rip's beat lays them as tracks (`Rip.Pattern`), the bank's
-`tom` and `cymbal` play them, and `MatchHits` reads hits drum by drum over every drum. A
+`tom` and `ride` play them, and `MatchHits` reads hits drum by drum over every drum. A
 stream's bars name no piece, as its rip keeps no strike: its hihat's line keeps
 every hit the line's head heard and no tom or cymbal is laid; its `Final` names and
 hears them as the file's rip does. A register's voice is the mean of the frames' genes over its
@@ -1462,10 +1506,12 @@ cannot say what is sounding; the first convolution reads every plane at once. M
 only looks back, from the first frame's energy, so a live rip computes it as the
 sound arrives.
 
-A rip also keeps its transcript, every note heard in seconds of the recording
-before the grid (`Rip.Notes`), each note of the melody register with its
-brightness (`RipNote.Bright`): its fundamental's share of its first six
-partials' magnitudes, each partial the peak within 3% of k times the note's
+A rip also keeps its transcript, every note and every drum's hit heard in seconds of
+the recording before the grid (`Rip.Notes`, `Rip.Drums`), so a hit written as MIDI or
+played on recorded sounds stands against the notes as it was struck, where the bars
+lay both on their steps; a stream's bars keep no hits. Each note of the melody
+register has its brightness (`RipNote.Bright`): its fundamental's share of its first
+six partials' magnitudes, each partial the peak within 3% of k times the note's
 frequency at the rip's tuning under a 4096-point window, averaged over the
 note's frames on which no partial of a note under that window, melody or bass,
 falls within that 3%; one is a pure tone and a saw reads about a half. A note

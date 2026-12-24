@@ -42,19 +42,6 @@ times at one pressure, to set its strokes' spread (the Sonor set has one take a
 pressure); and the analysis reading the natural kit's kick, ringing at 52 Hz, as
 bass, which a model trained on the new corpus is to be benched against.
 
-### Review the cymbal's takes for their render time
-
-- Priority: P2
-- Affected files: `bank/drums.toml`, `rip.go`, `sound_render.go`
-
-The cymbal's 18 takes (six variants at three velocities, 2 s and 22 layers
-each) are three quarters of the kit's render, 0.25 s of one core
-([Audio §5](audio.md#5-sounds-and-sound-effects)), and a rip that keeps a cymbal
-renders them again to read how loud its hits play, 0.24 s of one core
-([Audio §9](audio.md#9-ripping-a-recording)). A start that renders behind
-`Start` hides the wait but spends the time. To review: fewer variants or
-velocity layers, and what of the strokes' spread each cut loses.
-
 ### Fit a struck sound nearer the bank's kick and snare
 
 - Priority: P3
@@ -206,9 +193,11 @@ it. What it leaves, in order:
   strikes (`pieceHits`), read by stapes on E-GMD's test takes by the five drums and on
   every kind beside the three lines; they go with this item's date where not. Left:
   their bars (`tom`, `cymbal`) fitted by piece on truth and read back by kind.
-- **A kit of pieces in the engine**: a tom and a cymbal are drums of the engine's
-  (`InstrTom`, `InstrCymbal`), the bank's `tom` and `cymbal` their sounds, written on
-  General MIDI's low-mid tom and ride and laid in a ripped song's beat. Left: their
+- **A kit of pieces in the engine**: a tom, a crash, a ride and its bell are drums of
+  the engine's (`InstrTom`, `InstrCrash`, `InstrRide`, `InstrRideBell`), each its sound
+  in the bank and its key in General MIDI; a rip lays a tom's hits and a cymbal's, a crash
+  or a ride where a model's heads say which (`HeadCrash`). Left: a ride's bell, which no
+  model has told from its bow, and their
   tone matched to a recording, as the three lines' is (`Song`'s kit), where a
   cymbal's hit is read only short or ringing and how loud, and a cymbal's
   ring past the 2 s a sound's render budget allows; read by a take's song rendered and
@@ -230,6 +219,25 @@ guitar no note over it and every other note as before, and on recordings no fit
 saw no labeled note lost; it goes by 31 January 2027 where no installed set names
 one. Left open: a rule by a note's own family inside a mix, where the recording's
 kind says nothing of the line.
+
+### Hold a key once at a time on a line
+
+- Priority: P2
+- Affected files: `streams.go`, `midi.go` (`WriteMIDI`)
+
+A line of a transcript can strike a key that still sounds on it, 1,420 times in the
+transcripts of 904 recordings. A MIDI note-off names no note, so a reader pairs the
+two notes' ends exchanged. The smallest close: a note that meets its own key sounding
+on its line ends the one before it there, or goes to another line, no other note moved.
+
+### Write no track for a line with no note
+
+- Priority: P3
+- Affected files: `midi.go` (`WriteMIDI`)
+
+The bass's track is written whatever it holds, so 501 of those 904 transcripts carry
+one with no note. A line with none is to write no track, the others' channels as they
+are.
 
 ### Walk the notes that start together in an order of their own
 

@@ -69,6 +69,33 @@ func (f fall) at(j int, e float64) float64 {
 	return e
 }
 
+// turnLanes is how many samples apart a carried sine reads itself, so as many
+// are worked out side by side, none waiting for the one before it, and turnReset
+// the samples it runs before it is worked out afresh from math.Sin
+const turnLanes, turnReset = 8, 4096
+
+// turn fills buf with sin(2π·inc·i), a sine of inc turns a sample, i from 0: each
+// sample is carried from the two turnLanes and twice turnLanes before it, as
+// sin(a+b) = 2·cos(b)·sin(a) - sin(a-b), within 1e-8 of math.Sin at any frequency
+func turn(buf floatBuffer, inc float64) {
+	k := 2 * math.Cos(2*math.Pi*inc*turnLanes)
+	for at := 0; at < len(buf); at += turnReset {
+		b := buf[at:min(at+turnReset, len(buf))]
+		for i := range min(2*turnLanes, len(b)) {
+			_, f := math.Modf(float64(at+i) * inc)
+			b[i] = math.Sin(2 * math.Pi * f)
+		}
+		if len(b) <= 2*turnLanes {
+			continue
+		}
+		far := b[:len(b)-2*turnLanes]
+		near, out := b[turnLanes:][:len(far)], b[2*turnLanes:][:len(far)]
+		for i, v := range far {
+			out[i] = k*near[i] - v
+		}
+	}
+}
+
 // applyDecayEnvelope applies a linear attack, then a fall of decayRate samples
 // to 1/e
 func applyDecayEnvelope(buf floatBuffer, attackSec float64, decayRate float64) {
@@ -76,11 +103,24 @@ func applyDecayEnvelope(buf floatBuffer, attackSec float64, decayRate float64) {
 	for i := range min(attack, len(buf)) {
 		buf[i] *= float64(i) / float64(attack)
 	}
-	f, e := newFall(decayRate), 0.0
-	for i := attack; i < len(buf); i++ {
-		e = f.at(i-attack, e)
-		buf[i] *= e
+	if attack >= len(buf) {
+		return
+	}
+	// a block's falls once, each block's own start worked out afresh over them, so
+	// no sample waits for the one before it
+	var falls [fallReset]float64
+	f, e, rest := newFall(decayRate), 0.0, buf[attack:]
+	for j := range min(fallReset, len(rest)) {
+		e = f.at(j, e)
+		falls[j] = e
 		e *= f.step
+	}
+	for at := 0; at < len(rest); at += fallReset {
+		b := rest[at:min(at+fallReset, len(rest))]
+		g := math.Exp(-float64(at) / f.tau)
+		for i, v := range falls[:len(b)] {
+			b[i] *= g * v
+		}
 	}
 }
 

@@ -8,9 +8,10 @@ import (
 )
 
 // TestARipsStagesAreItsOwn: what a rip's stages made, dropped and moved,
-// replayed, is its notes to their ends and its hits where its bars lay them,
-// through the strikes and the accounting and through the analysis's path, and
-// a rip that keeps them decodes what one that does not decodes
+// replayed, is its notes to their ends and its hits where they were heard, and
+// what its bars lay, one a step, is what the bars' stage laid, through the
+// strikes and the accounting and through the analysis's path, and a rip that
+// keeps them decodes what one that does not decodes
 func TestARipsStagesAreItsOwn(t *testing.T) {
 	ae, slots := startLoopEngine(t)
 	buf, err := ae.RenderMusic(slots, 176, Meter{}, 4, DefaultRootNote, ScalePhrygian, nil, 1)
@@ -38,6 +39,7 @@ func TestARipsStagesAreItsOwn(t *testing.T) {
 		}
 		var notes, laid, ran []string
 		hits := map[[2]float64]float64{}
+		steps := 0
 		for _, ch := range r.Stages {
 			ran = append(ran, ch.Stage.String())
 			note := fmt.Sprintf("%.4f %d", ch.Start, ch.MIDI)
@@ -52,11 +54,13 @@ func TestARipsStagesAreItsOwn(t *testing.T) {
 					notes = append(notes, fmt.Sprintf("%s %.4f", note, ch.End))
 				}
 			case ch.Stage == StagePicks:
-				hits[k] = -1
+				hits[k] = ch.Start
+			case ch.Stage == StageBars && ch.Why != WhyCymbal: // the bars' own
+				if ch.Kind == RipMoved {
+					steps++
+				}
 			case ch.Kind == RipDropped:
 				delete(hits, k)
-			case ch.Kind == RipMoved:
-				hits[k] = ch.End
 			}
 		}
 		for k, at := range hits {
@@ -68,6 +72,10 @@ func TestARipsStagesAreItsOwn(t *testing.T) {
 		}
 		for _, h := range r.Hits() {
 			wantHits = append(wantHits, fmt.Sprintf("%.4f %d", h.Start, h.Drum))
+		}
+		barred := *r
+		if barred.Drums = nil; len(barred.Hits()) != steps {
+			t.Errorf("%s: the bars hold %d hits, and their stage laid %d", name, len(barred.Hits()), steps)
 		}
 		for _, l := range [][]string{notes, want, laid, wantHits} {
 			slices.Sort(l)

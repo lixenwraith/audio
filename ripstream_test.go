@@ -651,13 +651,11 @@ func headLines(r *Rip) (lines []int) {
 	return lines
 }
 
-// TestAKitsPieceNamesAStrikeAndStrikesNone: on frames of four beats a bar whose
-// lines strike a kick, a snare and a hihat, a tom's peak where the struck head
-// strikes is a tom and one where it does not is none, the hat's peak alone is
-// nothing, a hihat hit the cymbal's head is surer of than the hat's is a cymbal at
-// the line's velocity, one the hat's is surer of stays, and a cymbal's peak the
-// line leaves where the struck head strikes is one; the kick and snare as without.
-// A stream's bars name none, and its Final names them as the file's rip does.
+// TestAKitsPieceNamesAStrikeAndStrikesNone: a tom's peak, or a cymbal's the line
+// leaves, is one where the struck head strikes, the hat's alone is nothing, and a
+// hihat's hit is a cymbal's, both drums' or its own by the heads over the bar, at the
+// line's velocity; the kick and snare are as without. A stream's bars name none, and
+// its Final names them as the file's rip does.
 func TestAKitsPieceNamesAStrikeAndStrikesNone(t *testing.T) {
 	const n, beat = 1200, 40
 	frames := func(pieces bool) *RipFrames {
@@ -692,7 +690,9 @@ func TestAKitsPieceNamesAStrikeAndStrikesNone(t *testing.T) {
 		mark(hat, 600, 0.3)
 		mark(cym, 600, 0.97) // the line's, surer than the hat: a cymbal
 		mark(hat, 640, 0.99)
-		mark(cym, 640, 0.95) // the line's, the hat surer: stays
+		mark(cym, 640, 0.95) // the line's, both over the bar: a hihat and a cymbal
+		mark(hat, 800, 0.99)
+		mark(cym, 800, 0.8)  // the line's, the cymbal under its bar: stays
 		mark(cym, 700, 0.98) // struck, no line: a cymbal
 		return f
 	}
@@ -727,10 +727,13 @@ func TestAKitsPieceNamesAStrikeAndStrikesNone(t *testing.T) {
 	if toms := with[InstrTom]; len(toms) != 1 || !slices.ContainsFunc(toms, func(h RipHit) bool { return math.Abs(h.Start-410*RipFrameSec) < 2*RipFrameSec && h.Vel == 0.7 }) {
 		t.Errorf("toms %v, want one at frame 410, as hard as the struck head says", toms)
 	}
-	cyms := with[InstrCymbal]
+	cyms := with[InstrRide]
 	hat, _ := near(without[InstrHihat], 600)
-	if c, ok := near(cyms, 600); len(cyms) != 2 || !ok || c.Vel != hat.Vel {
-		t.Errorf("cymbals %v, want two: the hihat's at frame 600 at its velocity %g, and one at 700", cyms, hat.Vel)
+	if c, ok := near(cyms, 600); len(cyms) != 3 || !ok || c.Vel != hat.Vel {
+		t.Errorf("cymbals %v, want three: the hihat's at frame 600 at its velocity %g, and those at 640 and 700", cyms, hat.Vel)
+	}
+	if _, ok := near(cyms, 640); !ok {
+		t.Errorf("cymbals %v, want one beside the hihat at frame 640", cyms)
 	}
 	if _, ok := near(cyms, 700); !ok {
 		t.Errorf("cymbals %v, want one at frame 700", cyms)
