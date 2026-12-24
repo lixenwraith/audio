@@ -1026,12 +1026,20 @@ that a document now states, and link the document instead.
   candidate dump is replayed on that dump before any set is regraded: the first
   implementation let 6/8 challenge 4/4 where the fit had only consulted it as a
   name.
-- **A glide's rule has the grid's number and the head's, and no third.** Two
-  readings are one frequency when they lie nearer than half a cell by more
-  than their stated errors, a multiplier of one. A margin swept until a set
-  scores well is what the rule exists to avoid: an over-confident head shows
-  in the trainer's held-out line, the share of readings within the stated
-  error, and is mended there.
+- **Whether two cells name one sound has the grid's number and the head's, and no
+  third.** Two readings are one frequency when they lie nearer than half a cell
+  by more than their stated errors, a multiplier of one (`oneFrequency`). A
+  margin swept until a set scores well is what the rule exists to avoid: an
+  over-confident head shows in the trainer's held-out line, the share of readings
+  within the stated error, and is mended there.
+- **A stated error says how well a pitch is read, not how far it wanders.** It is
+  1 to 3 cents over half a second and 10 to 20 over a tenth, so a rest held to it
+  alone passed over a long sung note and took the tenth of a second on the next
+  key: 136 of 1,225 sung notes over a guitar and a kit were lost so, a semitone
+  off or in the note before. Hence `ripStill`, `ripSlide`, `ripStep` and `ripSure`,
+  chosen on recordings no reading decides among the settings the glides' tests
+  pass. With no speed limit, and every strike starting its note, a seventh more
+  notes came right, but a slide the next strike cuts short was a note of its own.
 - **A stage that reads a note's pitch off the recording reads a followed
   sound cell by cell.** The decoder may place a note at a pitch its sound only
   reaches later (a scoop), and the accounting dropped such a note for having
@@ -1045,6 +1053,12 @@ that a document now states, and link the document instead.
   wide on a rendered glide; `glided` reads each end where the sound stands
   over `MinNote`, by the head's own errors, and the one frame only where it is
   still moving.
+- **A notes model often marks one start by two sure strikes, 35 to 46 ms apart.**
+  Of 2,111 such pairs on four lists of mixes 61 were nobody's note. A bass's first
+  is the one on its label and the surer, a guitar's and a piano's the second: hence
+  the surer of the two starts the note (`until`), and a strike that made no note
+  bars none after it (`strikes`). With the first ended by the second, too short, and
+  the second refused within `StrikeGap` of it, 591 notes were lost, half a bass's.
 - **The strikes hold a struck note `MinNote` whether or not its cell sounds.**
   A scoop leaves its first cell inside that wait, so the follower treats a
   cell that does not sound there as lost, to hand over, and not as the note's

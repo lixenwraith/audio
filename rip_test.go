@@ -922,6 +922,56 @@ func TestANoteStruckAgainWithItsFrequencyUnbrokenIsOne(t *testing.T) {
 	}
 }
 
+// TestAPitchStruckTwiceAtOnceIsOneNote: a pitch surely struck twice within
+// MinNote is one note, from the surer strike, whichever came first.
+func TestAPitchStruckTwiceAtOnceIsOneNote(t *testing.T) {
+	for _, c := range [...]struct {
+		first, second float32
+		want          int
+	}{{0.98, 0.97, 10}, {0.96, 0.99, 13}} {
+		f := glideFrames(sung(120, 10, 6000, 60), 5)
+		f.Strike[10*RipPitches+60-RipMinMIDI], f.Strike[13*RipPitches+60-RipMinMIDI] = c.first, c.second
+		if got, _ := heardNotes(f); !slices.Equal(got, [][3]int{{60, c.want, 60}}) {
+			t.Errorf("struck at %v and three frames on at %v: notes (midi, start, end) %v, want one of 60 from frame %d", c.first, c.second, got, c.want)
+		}
+	}
+}
+
+// TestAWaveringNoteKeepsItsPitch: a note sung sharp whose pitch wanders by more
+// than the errors stated for it rests all the same: the edge of its sway, which
+// the next cell holds for MinNote, neither names it nor is a note.
+func TestAWaveringNoteKeepsItsPitch(t *testing.T) {
+	f := glideFrames(sung(120, 10, 6022, 10, 6036, 50, 6066, 51, 6066, 60, 6036, 61, 6022, 90), 2)
+	f.Strike[10*RipPitches+60-RipMinMIDI] = 0.99
+	if got, notes := heardNotes(f); !slices.Equal(got, [][3]int{{60, 10, 90}}) || notes[0].bend != 0 {
+		t.Errorf("notes (midi, start, end) %v, want one of 60 unbent", got)
+	}
+}
+
+// TestAStepSungUnbrokenIsTwoNotes: a sound that steps a semitone up without a
+// break and wanders there by more than the errors stated for it is two notes, the
+// second struck too softly to start one by itself; and a step of less, which a
+// lean could be, is two where the second is surely struck and else one, of the
+// pitch it rests on longest.
+func TestAStepSungUnbrokenIsTwoNotes(t *testing.T) {
+	f := glideFrames(sung(120, 10, 5805, 40, 5905, 43, 5925, 90), 2)
+	f.Strike[10*RipPitches+58-RipMinMIDI], f.Strike[42*RipPitches+59-RipMinMIDI] = 0.99, 0.85
+	if got, _ := heardNotes(f); !slices.Equal(got, [][3]int{{58, 10, 42}, {59, 42, 90}}) {
+		t.Errorf("a semitone: notes (midi, start, end) %v, want 58 and 59 from frame 42", got)
+	}
+	for _, second := range []float32{0.85, 0.93} {
+		f := glideFrames(sung(120, 10, 5940, 40, 6010, 43, 6010, 90), 2)
+		f.Strike[10*RipPitches+59-RipMinMIDI], f.Strike[42*RipPitches+60-RipMinMIDI] = 0.99, second
+		want := [][3]int{{60, 10, 90}}
+		if second > ripSure {
+			want = [][3]int{{59, 10, 42}, {60, 42, 90}}
+		}
+		if got, _ := heardNotes(f); !slices.Equal(got, want) {
+			t.Errorf("a lean, the next pitch struck at %v: notes (midi, start, end) %v, want %v", second, got, want)
+		}
+	}
+}
+
 // TestACellNamingTheSoundBesideItIsNoNote: a sound near the edge of its cell
 // lights the next one too, and a note struck softly there, naming the frequency
 // the sound's own cell names, is no note.

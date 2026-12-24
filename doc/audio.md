@@ -1166,8 +1166,10 @@ the notes a pedal leaves ringing; a low note's strike must clear the surer
 `StrikeLow`, as every attack rings a body's or a room's low mode (a guitar's at
 about 104 Hz, whatever the note); a strike starts none when its pitch never
 sounds, when it is a stronger strike's partial in the register, or within
-`StrikeGap` of the pitch's last, and one under `StrikeAgain`, or under a strike a
-tone either side, leaves the pitch's sounding note ringing. The bass line's own
+`StrikeGap` of the start of the pitch's last note, and one under `StrikeAgain`, or
+under a strike a tone either side, leaves the pitch's sounding note ringing. A
+pitch surely struck twice within `MinNote`, as a notes model often marks one start,
+is one note, from the surer strike. The bass line's own
 notes stay only where no strike sounds, for 0.15 s at least and at 0.8 of the
 register's reference (`lines`), as a plain bass is struck softly. A note's velocity
 is the head's moved by the loudness of the second around it against the recording's
@@ -1304,15 +1306,23 @@ above, and each note's sound is then followed frame by frame:
   sounding, or when its reading sits surely outside the cell and the next
   names the same frequency. It ends at a release, where its reading surely
   jumped, at a cell another sound holds, and at a sure strike in the cell it
-  enters: one over `StrikeAgain` and no weaker than its neighbors'.
+  enters: one over `StrikeAgain` and no weaker than its neighbors', or one over
+  0.92 whatever is struck beside it (`ripSure`).
 - **What it takes in.** A note the strikes made along its way that no sure
   strike started is the sound itself and goes into it, as does a note in a
   neighboring cell whose reading names the frequency the sound's cell names.
   So a note struck again a cell over with its frequency unbroken is one note.
-- **A step that lands.** The followed sound is cut where it rests half a cell
-  or more from where it last rested (`parted`; a rest is `MinNote` of frames
-  whose halves agree within their stated errors). A legato step is two notes;
-  a glide that runs on through the boundary is one.
+- **A rest.** `MinNote` of frames or more in one cell rest where their halves lie
+  nearer each other than a slide puts them: within 45 cents (`ripStill`), under
+  the half cell a slide straight across one leaves between them, moving under 400
+  cents a second (`ripSlide`); or where they agree within their stated errors. A
+  note sung or bowed wanders by more than those, 1 to 3 cents over half a second,
+  and rests all the same.
+- **A step that lands.** The followed sound is cut where it rests 80 cents or more
+  from where it last rested, the errors stated for both counted in (`parted`,
+  `ripStep`): under the semitone a step sung or bowed loosely moves, over what one
+  note leans and sways. A legato step is two notes; a glide that runs on through
+  the boundary is one.
 - **The note.** It takes the pitch of its longest rest, or of its first cell
   where it never rests, and `Bend` and `BendAt` say how far it ends from that
   pitch and from where it last stood on it. Its start and its end are read
