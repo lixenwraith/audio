@@ -138,7 +138,8 @@ that a document now states, and link the document instead.
   `qemu-aarch64-static` runs that snapshot in a container in minutes. vmath
   v0.5.0's table, amd64's entries written out, moved 14 renders there, the
   stand-in's sounds and its drum patterns, their levels the same to the
-  hundredth of a dB, and none on amd64.
+  hundredth of a dB, and none on amd64. v0.7.0's table and `SinLerp`, all this
+  module calls of it, are v0.5.0's: what it made faster moves nothing here.
 - A rewrite of a bank's macros is checked below the engine too: both files
   parsed and expanded (`macro.Set.Define`, `Expand`) to trees
   `reflect.DeepEqual` holds equal. What an expansion spends of the budget is
