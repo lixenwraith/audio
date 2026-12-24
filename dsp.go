@@ -9,7 +9,8 @@ import (
 )
 
 // fft is an in-place iterative radix-2 transform of re and im, whose length is a
-// power of two.
+// power of two. Its stages run two at a time, so each value is read and written
+// once for both: the same products and sums, and so the same bits.
 func fft(re, im []float64) {
 	n := len(re)
 	if n < 2 {
@@ -21,30 +22,65 @@ func fft(re, im []float64) {
 		re[i], re[j] = re[j], re[i]
 		im[i], im[j] = im[j], im[i]
 	}
-	for s, size := 0, 2; size <= n; s, size = s+1, size<<1 {
-		half := size >> 1
-		wr, wi := p.stages[s][0], p.stages[s][1]
-		for start := 0; start < n; start += size {
-			ar, ai := re[start:start+half], im[start:start+half]
-			br, bi := re[start+half:start+size], im[start+half:start+size]
-			for k, cr := range wr {
-				ci := wi[k]
-				tr := br[k]*cr - bi[k]*ci
-				ti := br[k]*ci + bi[k]*cr
-				br[k], bi[k] = ar[k]-tr, ai[k]-ti
-				ar[k], ai[k] = ar[k]+tr, ai[k]+ti
+	stages := p.stages
+	if p.lone { // the first stage alone, whose twiddle is 1 + 0i: a product by 0 sets a zero's sign
+		for at := 0; at+2 <= n; at += 2 {
+			r, m := (*[2]float64)(re[at:]), (*[2]float64)(im[at:])
+			tr, ti := r[1]-m[1]*0, r[1]*0+m[1]
+			r[0], r[1], m[0], m[1] = r[0]+tr, r[0]-tr, m[0]+ti, m[0]-ti
+		}
+	} else { // the first two, whose twiddles are 1 + 0i but the second's far one
+		w := stages[0][0]
+		for at := 0; at+4 <= n; at += 4 {
+			r, m := (*[4]float64)(re[at:]), (*[4]float64)(im[at:])
+			tr, ti := r[1]-m[1]*0, r[1]*0+m[1]
+			ur, ui := r[3]-m[3]*0, r[3]*0+m[3]
+			br, bi, ar, ai := r[0]-tr, m[0]-ti, r[0]+tr, m[0]+ti
+			dr, di, cr, ci := r[2]-ur, m[2]-ui, r[2]+ur, m[2]+ui
+			tr, ti = cr-ci*0, cr*0+ci
+			ur, ui = dr*w.farR-di*w.farI, dr*w.farI+di*w.farR
+			r[0], r[1], r[2], r[3] = ar+tr, br+ur, ar-tr, br-ur
+			m[0], m[1], m[2], m[3] = ai+ti, bi+ui, ai-ti, bi-ui
+		}
+		stages = stages[1:]
+	}
+	for _, two := range stages {
+		h := len(two)
+		for at := 0; at < n; at += 4 * h {
+			r, m := re[at:at+4*h], im[at:at+4*h]
+			r0, r1, r2, r3 := r[:h], r[h:][:h], r[2*h:][:h], r[3*h:][:h]
+			m0, m1, m2, m3 := m[:h], m[h:][:h], m[2*h:][:h], m[3*h:][:h]
+			for k := range two {
+				w := &two[k]
+				// the first stage's two butterflies
+				br, bi, dr, di := r1[k], m1[k], r3[k], m3[k]
+				tr, ti := br*w.r-bi*w.i, br*w.i+bi*w.r
+				ur, ui := dr*w.r-di*w.i, dr*w.i+di*w.r
+				ar, ai, cr, ci := r0[k], m0[k], r2[k], m2[k]
+				br, bi, ar, ai = ar-tr, ai-ti, ar+tr, ai+ti
+				dr, di, cr, ci = cr-ur, ci-ui, cr+ur, ci+ui
+				// the second's, whose blocks are twice as long
+				tr, ti = cr*w.nearR-ci*w.nearI, cr*w.nearI+ci*w.nearR
+				ur, ui = dr*w.farR-di*w.farI, dr*w.farI+di*w.farR
+				r0[k], m0[k], r2[k], m2[k] = ar+tr, ai+ti, ar-tr, ai-ti
+				r1[k], m1[k], r3[k], m3[k] = br+ur, bi+ui, br-ur, bi-ui
 			}
 		}
 	}
 }
 
 // fftPlan is what fft reads for one length: the pairs its bit reversal swaps,
-// and each stage's twiddles as the recurrence gives them from 1, which every
-// block of the stage once ran again, so a transform is the same to the bit
+// whether a stage runs alone before the pairs of stages, and each pair's
+// twiddles as the recurrence gives a stage's from 1
 type fftPlan struct {
 	swaps  []int32
-	stages [][2][]float64
+	lone   bool
+	stages [][]fftTwiddles
 }
+
+// fftTwiddles are what two stages turn the k-th value of a quarter block by: the
+// first stage's, the same for both its halves, and the second's near and far half's
+type fftTwiddles struct{ r, i, nearR, nearI, farR, farI float64 }
 
 // fftPlans holds a plan for each length transformed, by its log2: some 20
 // bytes a point, made by the first transform of that length
@@ -55,7 +91,7 @@ func fftPlanOf(n int) *fftPlan {
 	if p := slot.Load(); p != nil {
 		return p
 	}
-	p := &fftPlan{}
+	p := &fftPlan{lone: bits.TrailingZeros(uint(n))%2 == 1}
 	for i, j := 1, 0; i < n; i++ {
 		bit := n >> 1
 		for ; j&bit != 0; bit >>= 1 {
@@ -66,19 +102,33 @@ func fftPlanOf(n int) *fftPlan {
 			p.swaps = append(p.swaps, int32(i), int32(j))
 		}
 	}
-	for size := 2; size <= n; size <<= 1 {
-		ang := -2 * math.Pi / float64(size)
-		wr, wi := math.Cos(ang), math.Sin(ang)
-		t := [2][]float64{make([]float64, size/2), make([]float64, size/2)}
-		cr, ci := 1.0, 0.0
-		for k := range size / 2 {
-			t[0][k], t[1][k] = cr, ci
-			cr, ci = cr*wr-ci*wi, cr*wi+ci*wr
+	h := 1
+	if p.lone {
+		h = 2
+	}
+	for ; 4*h <= n; h *= 4 {
+		two, near := make([]fftTwiddles, h), twiddles(2*h)
+		for k, w := range twiddles(h) {
+			two[k] = fftTwiddles{w[0], w[1], near[k][0], near[k][1], near[h+k][0], near[h+k][1]}
 		}
-		p.stages = append(p.stages, t)
+		p.stages = append(p.stages, two)
 	}
 	slot.Store(p)
 	return p
+}
+
+// twiddles are the h of a stage whose blocks are twice as long, as the
+// recurrence gives them from 1
+func twiddles(h int) [][2]float64 {
+	t := make([][2]float64, h)
+	ang := -math.Pi / float64(h)
+	wr, wi := math.Cos(ang), math.Sin(ang)
+	cr, ci := 1.0, 0.0
+	for k := range t {
+		t[k] = [2]float64{cr, ci}
+		cr, ci = cr*wr-ci*wi, cr*wi+ci*wr
+	}
+	return t
 }
 
 // spectrogram hands visit each frame's magnitude spectrum, n/2+1 bins, under a

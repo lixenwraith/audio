@@ -138,7 +138,8 @@ that a document now states, and link the document instead.
   `qemu-aarch64-static` runs that snapshot in a container in minutes. vmath
   v0.5.0's table, amd64's entries written out, moved 14 renders there, the
   stand-in's sounds and its drum patterns, their levels the same to the
-  hundredth of a dB, and none on amd64.
+  hundredth of a dB, and none on amd64. v0.7.0's table and `SinLerp`, all this
+  module calls of it, are v0.5.0's: what it made faster moves nothing here.
 - A rewrite of a bank's macros is checked below the engine too: both files
   parsed and expanded (`macro.Set.Define`, `Expand`) to trees
   `reflect.DeepEqual` holds equal. What an expansion spends of the budget is
@@ -174,6 +175,16 @@ that a document now states, and link the document instead.
   7e-10 of `math.Tanh`, 1.6 times as fast in a loop of its own) made the pad and
   the lead no faster: in `Sample` the drive's tanh is not what holds a sample
   back.
+- An idle voice costs what asking it costs: every sample of every player asked
+  its 16 tonal voices and 16 drum voices whether they sound, a load each from a
+  struct of its own, and that was 23% of the snapshot's renders: 1,085 ms of one
+  core, and 832 where a sample asks the sounding ones alone (`PatternPlayer.gather`).
+  Those are added up in the pools' order, or the sum's last bits move.
+- What a loop of butterflies costs beside its arithmetic is slicing: a pass of
+  blocks of four through the general loop took a tenth of a transform more than
+  one over `*[4]float64`, and a butterfly in a function of its own is not inlined
+  (cost 151 of a budget of 80). `-gcflags=-d=ssa/check_bce/debug=1` says which
+  bounds are still checked.
 - A micro-benchmark that multiplies one buffer in place again and again reaches
   subnormals, and the modal loop ran 31 times slower on them: copy a fresh
   buffer each turn, or turn a phasor of length one. The bank's modal notes,

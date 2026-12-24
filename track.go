@@ -26,6 +26,11 @@ type PatternPlayer struct {
 	tonal         [MaxPolyphony]*TonalVoice
 	stealStrategy VoiceStealStrategy
 
+	// what sounds, in the pools' order (gather): the drums by their pairs, whose
+	// two add up first
+	hits  []*[2]*DrumVoice
+	notes []*TonalVoice
+
 	// fixed-size micro-timing scheduler; allocation-free
 	pend  [MaxPendingTrigs]pendingTrig
 	pendN int
@@ -33,7 +38,8 @@ type PatternPlayer struct {
 }
 
 func NewPatternPlayer(k *kit) *PatternPlayer {
-	p := &PatternPlayer{mask: ^uint32(0), stealStrategy: StealLowest, kit: k}
+	p := &PatternPlayer{mask: ^uint32(0), stealStrategy: StealLowest, kit: k,
+		hits: make([]*[2]*DrumVoice, 0, DrumCount), notes: make([]*TonalVoice, 0, MaxPolyphony)}
 	for i := range DrumCount {
 		p.drums[i][0] = NewDrumVoice(k, i)
 		p.drums[i][1] = NewDrumVoice(k, i)
@@ -115,6 +121,22 @@ func (p *PatternPlayer) fire(note VoiceParams) {
 	p.trigger(note)
 }
 
+// gather lists what sounds, as a voice starts and once one has ended, so that a
+// sample asks no idle voice; in the pools' order, so it adds up to the same bits
+func (p *PatternPlayer) gather() {
+	p.hits, p.notes = p.hits[:0], p.notes[:0]
+	for i := range DrumCount {
+		if d := &p.drums[i]; d[0].Active() || d[1].Active() {
+			p.hits = append(p.hits, d)
+		}
+	}
+	for _, v := range p.tonal {
+		if v.Active() {
+			p.notes = append(p.notes, v)
+		}
+	}
+}
+
 func (p *PatternPlayer) triggerDrum(note VoiceParams) {
 	instr := note.Instrument
 	idx := p.drumRR[instr] & 1
@@ -124,6 +146,7 @@ func (p *PatternPlayer) triggerDrum(note VoiceParams) {
 	}
 	p.drums[instr][idx].Trigger(note)
 	p.drumRR[instr] = (idx + 1) & 1
+	p.gather()
 }
 
 // TriggerNoteMIDI triggers a tonal note directly, as an external request does
@@ -139,6 +162,7 @@ func (p *PatternPlayer) trigger(note VoiceParams) {
 	v.Trigger(note)
 	p.serial++
 	v.serial = p.serial // age stamp, survives Trigger
+	p.gather()
 }
 
 func (p *PatternPlayer) allocateVoice(note int) *TonalVoice {
@@ -209,13 +233,17 @@ func (p *PatternPlayer) Sample() float64 {
 	}
 
 	var sum float64
-	for i := range DrumCount {
-		sum += p.drums[i][0].Sample() + p.drums[i][1].Sample()
+	ended := false
+	for _, d := range p.hits {
+		sum += d[0].Sample() + d[1].Sample()
+		ended = ended || !d[0].Active() && !d[1].Active()
 	}
-	for _, v := range p.tonal {
-		if v.Active() {
-			sum += v.Sample()
-		}
+	for _, v := range p.notes {
+		sum += v.Sample()
+		ended = ended || !v.Active()
+	}
+	if ended {
+		p.gather()
 	}
 	return sum
 }
@@ -248,6 +276,7 @@ func (p *PatternPlayer) Reset() {
 	for _, v := range p.tonal {
 		v.Reset()
 	}
+	p.gather()
 }
 
 // refresh re-resolves the pattern pointer after a registry replacement, leaving

@@ -7,6 +7,7 @@ import (
 	"io"
 	"math"
 	"math/cmplx"
+	"math/rand/v2"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -2634,6 +2635,52 @@ func TestVoiceVibratoAndVowel(t *testing.T) {
 	wide.VibratoCents = 200
 	if ValidateVoice(&bad) == nil || ValidateVoice(&wide) == nil || ValidateVoice(&vowel) != nil || ValidateVoice(&wobble) != nil {
 		t.Errorf("validation: vowel y %v, 200 cents %v, a vowel %v, a vibrato %v", ValidateVoice(&bad), ValidateVoice(&wide), ValidateVoice(&vowel), ValidateVoice(&wobble))
+	}
+}
+
+// TestAPlayerAsksOnlyWhatSounds: a player's sample is every voice of its pools
+// added up, to the bit, as hits and notes start out of the pools' order, end and
+// are stolen, and after a reset
+func TestAPlayerAsksOnlyWhatSounds(t *testing.T) {
+	rng := rand.New(rand.NewPCG(1, 2))
+	k := &kit{voices: make([]*VoiceDef, InstrLead+1), tuning: 1}
+	k.voices[InstrLead] = &VoiceDef{Name: "short", Wave: "saw", Attack: 0.001, Decay: 0.01, Sustain: 0.5, Release: 0.004}
+	for i := range DrumCount {
+		buf := make(floatBuffer, 300+200*int(i))
+		for j := range buf {
+			buf[j] = rng.Float64() - 0.5
+		}
+		k.takes[i] = drumTakes{vel: []float64{1}, layers: [][]floatBuffer{{buf}}}
+	}
+	asked, every := NewPatternPlayer(k), NewPatternPlayer(k)
+	most := 0
+	for at := range 20000 {
+		if rng.IntN(60) == 0 {
+			note := VoiceParams{Note: 40 + rng.IntN(40), Velocity: 0.2 + 0.8*rng.Float64(), Duration: 1 + rng.IntN(2000), Instrument: InstrLead}
+			if rng.IntN(3) == 0 {
+				note.Instrument = InstrumentType(rng.IntN(int(DrumCount)))
+			}
+			asked.fire(note)
+			every.fire(note)
+		}
+		if at == 15000 {
+			asked.Reset()
+			every.Reset()
+		}
+		var want float64
+		for i := range DrumCount {
+			want += every.drums[i][0].Sample() + every.drums[i][1].Sample()
+		}
+		for _, v := range every.tonal {
+			want += v.Sample()
+		}
+		if got := asked.Sample(); got != want {
+			t.Fatalf("sample %d is %v, every voice's together %v", at, got, want)
+		}
+		most = max(most, len(asked.notes))
+	}
+	if most != MaxPolyphony {
+		t.Errorf("%d notes sounded at once at the most, want every voice's, so that one was stolen", most)
 	}
 }
 

@@ -1479,12 +1479,15 @@ frame t once sample t·256 + 33,233 is in (`RipBandsAhead`, 1.51 s past its
 center, the last its longest window reads), the whole's frames bit for bit.
 
 A transform reads a plan the first of its length makes (`fftPlan`, some 20
-bytes a point): the pairs its bit reversal swaps, and each stage's twiddles, the
-recurrence's own values, which every block of a stage once ran again for itself,
-so the bits are the same. On a 4-core 2.1 GHz Xeon a transform of 4,096 points
-took 87 µs and takes 69, `BandFrames` of 8 s 260 ms and 228, and `BenchmarkRip`'s
-unjudged rip 1,029 ms and 946 (medians of 5, 10 and 6 runs, the last two
-alternating the builds).
+bytes a point): the pairs its bit reversal swaps, and its stages' twiddles, the
+recurrence's own values. The stages run two at a time, so a value is read and
+written once for both, by the products and sums of one stage after another: the
+bits are the same, but where a build fuses a product into a sum (arm64,
+`GOAMD64=v3`), whose last ones move, by 1.5e-15 of the transform's rms at most.
+On one 5.5 GHz core, one stage at a time and two, a transform of 4,096 points
+takes 29.5 and 20.0 µs, `BandFrames` of 8 s 101 and 78 ms, an ear through both
+models 48 and 46 ms a second heard, and `BenchmarkRip`'s unjudged rip 462 and 413
+ms (the least of 6 runs, then the middle of 7, the builds by turns).
 
 What they resolve, as tests on sines and a saw voice pin it: a steady tone at
 each key from A0 to C8 reads its stack's fundamental channel highest at its own
