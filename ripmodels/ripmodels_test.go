@@ -474,6 +474,60 @@ func withPieces(cfg transformer.Config) transformer.Config {
 	return cfg
 }
 
+// withCymbals is a frame model's config with the trainer's heads of which cymbal is
+// struck after withPieces'
+func withCymbals(cfg transformer.Config) transformer.Config {
+	cfg = withPieces(cfg)
+	for _, name := range cymbalHeads {
+		cfg.Outputs = append(cfg.Outputs, transformer.Head{Name: name, Size: 1})
+	}
+	return cfg
+}
+
+// TestWhichCymbalIsReadIntoTheFrames: a frame model with the three heads of which
+// cymbal gives each frame the sigmoid of each, and every other field the frames of
+// the model without them hold, which say none
+func TestWhichCymbalIsReadIntoTheFrames(t *testing.T) {
+	var heard []*audio.RipFrames
+	x, _ := struck(2)
+	var full transformer.Config
+	for i, c := range []transformer.Config{withPieces(FrameSpec()), withCymbals(FrameSpec())} {
+		c.Dim, c.Heads, c.Layers, c.FFN, c.Window = 16, 2, 1, 32, 8
+		m, _ := transformer.NewRandom(c, 1)
+		fe, err := New(m)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, name := range cymbalHeads {
+			if fe.Gives(name) != (i == 1) {
+				t.Errorf("a model with the cymbals %v: Gives(%s) %v", i == 1, name, !(i == 1))
+			}
+		}
+		f, err := fe.Hear(x, audio.RipRate, audio.DefaultRipParams())
+		if err != nil {
+			t.Fatal(err)
+		}
+		heard, full = append(heard, f), c
+	}
+	m, _ := transformer.NewRandom(full, 1)
+	out := m.Forward(planes(m, inputs(audio.BandFrames(x, audio.RipRate), false)))
+	for k, name := range cymbalHeads {
+		if heard[0].Cymbals[k] != nil || len(heard[1].Cymbals[k]) != len(out) {
+			t.Fatalf("%s: %d values without the heads, %d with them over %d frames", name, len(heard[0].Cymbals[k]), len(heard[1].Cymbals[k]), len(out))
+		}
+		for i, o := range out {
+			if heard[1].Cymbals[k][i] != sigmoid(m.Slice(o, name)[0]) {
+				t.Fatalf("%s at frame %d: %g", name, i, heard[1].Cymbals[k][i])
+			}
+		}
+	}
+	rest := *heard[1]
+	rest.Cymbals = heard[0].Cymbals
+	if !reflect.DeepEqual(&rest, heard[0]) {
+		t.Error("which cymbal moved another field of the frames")
+	}
+}
+
 // TestAKitsPiecesAreReadIntoTheFrames: a frame model with a kit's three pieces
 // gives each frame the sigmoid of each, and every other field the frames of the
 // model without them hold, which hold no piece
@@ -527,10 +581,10 @@ func TestAKitsPiecesAreReadIntoTheFrames(t *testing.T) {
 }
 
 // TestASetOfHeadsIsReadFromOneModelOrNone: a frame model that gives what is
-// struck, or a kit's pieces, in part, or a head of either of another size, is
-// refused by the head it lacks
+// struck, a kit's pieces or which cymbal in part, or a head of any of another size,
+// is refused by the head it lacks
 func TestASetOfHeadsIsReadFromOneModelOrNone(t *testing.T) {
-	full := withPieces(FrameSpec())
+	full := withCymbals(FrameSpec())
 	full.Dim, full.Heads, full.Layers, full.FFN, full.Window = 16, 2, 1, 32, 8
 	spec := len(FrameSpec().Outputs)
 	for i := spec; i < len(full.Outputs); i++ {

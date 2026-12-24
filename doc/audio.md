@@ -1154,7 +1154,9 @@ Every head added since those twelve is optional, its decoder running without it,
 as the two of what is struck of no pitch are (`HeadStruck`, `HeadStruckVel`,
 which a model gives both of or neither) and the three of a kit's pieces, a tom, a
 hat and a cymbal, named as the trainer names them (`HeadTom`, `HeadHat`,
-`HeadCymbal`, all three or none; `RipFrames.Pieces`, in `RipPieces`' order).
+`HeadCymbal`, all three or none; `RipFrames.Pieces`, in `RipPieces`' order), and
+which cymbal it is, a crash, a ride or the ride's bell (`HeadCrash`, `HeadRide`,
+`HeadBell`, all three or none; `RipFrames.Cymbals`, in `RipCymbals`' order).
 `FrontEnd.Gives` says whether a head is read, as frames kept before it was lack it.
 From strikes both registers' notes start where a pitch is struck, as hard
 as it was, and last while
@@ -1246,11 +1248,16 @@ up: a ringing hit's by the power it adds at 30 to 90 ms as a share of the
 recording's mean power, against what the registered cymbal adds there at its
 velocity as a share of a song's a rip plays at 16 dB under full scale; a short
 hit's by the same over its first 20 ms, the median over those no other drum lands
-within 45 ms of, where there are four, else none moves, nor any where no ride is
-registered: a rip's cymbal is written a ride (`InstrRide`), as nineteen in twenty
-are, since the head that names it says a cymbal and not which. Reading the
-registered ride's twelve takes costs 39 ms of one core a rip that keeps a cymbal, where
-the one cymbal's 18 of 2 s cost 204.
+within 45 ms of, where there are four, else none moves, nor any whose drum has no
+sound registered. Reading the registered ride's twelve takes costs 39 ms of one core a
+rip that keeps a cymbal, where the one cymbal's 18 of 2 s cost 204, and the crash's six
+as much again where one is named.
+Which cymbal it is written as, the surest of the three heads that say so within two
+frames says: a crash, else a ride, its bell with it; a ride, as nineteen in twenty are,
+where no head says. On E-GMD's test players, under a guitar, a singer or a band, three
+rows learned on a trained frame model, every other weight held, named 0.77 of 871
+crashes one, and 0.81 of what they called a crash was one, the rest a ride or, as often,
+no cymbal; a bell they called a ride in 0.96, so none is written as a bell.
 `tom` and `cymbal` start at the trainer's half-sure, as `struck` does, until a fit
 sets them; a bar holds the toms and cymbals beside the three (`RipBar.Drums`, a lane
 a drum, `DrumCount`), a rip's beat lays them as tracks (`Rip.Pattern`), the bank's

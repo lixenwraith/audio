@@ -691,8 +691,13 @@ that a document now states, and link the document instead.
   swelling fivefold at a hit read 1.7 dB with them left out and 14 dB without
   (`TestANoteHeldThroughAHitDoesNotMakeItRing`). A test's note louder than that
   against the hit needs a quieter floor, not a wider lobe.
-- **The loudness reads the registered ride, rendered every rip.**
-  `bankCymbal` renders the twelve takes of the sound a rip's cymbal plays, so a test
+- **A head that names a cymbal is asked where the cymbal's own head found one.** It
+  strikes nothing: of the hits it calls a crash four in five are one, the rest rides or
+  no cymbal by halves. It clears no false cymbal either: at a false one the surest of the
+  three is over 8/9 in 0.53 of the cases and at a true one in 0.94, so a bar there drops
+  two true cymbals for a false one.
+- **The loudness reads each cymbal's registered sound, rendered every rip.**
+  `bankCymbal` renders the takes of the sound a rip's cymbal plays, so a test
   with none registered moves no velocity, one with a stand-in moves by its
   level, and stapes, which registers the bank, pays 39 ms of one core a rip that
   keeps a cymbal. The keep (`Renders`) is the embedder's, so the rip cannot read it.

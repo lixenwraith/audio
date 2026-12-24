@@ -4321,6 +4321,46 @@ func framesBy(a, b, step int) []int {
 	return out
 }
 
+// TestACymbalIsNamedByItsSurestHead: where a front end tells the cymbals apart a
+// cymbal's hit, the line's or one of its own, is a crash where the crash's head is
+// the surest within two frames and a ride else, a bell's too; every one keeps the
+// time, the velocity and the length it has where none is told, a ride's
+func TestACymbalIsNamedByItsSurestHead(t *testing.T) {
+	const n = 1200
+	hats, named, own := framesBy(0, n, 20), []int{400, 600, 800, 900}, []int{1010}
+	rip := func(told bool) []RipHit {
+		f := cymbalFrames(n, hats, named, own)
+		if told {
+			for k := range f.Cymbals {
+				f.Cymbals[k] = slices.Repeat([]float64{0.01}, n)
+			}
+			for at, v := range map[int][3]float64{400: {0.9, 0.3, 0.1}, 600: {0.4, 0.8, 0.1}, 800: {0.4, 0.3, 0.9}, 901: {0.7, 0.2, 0.1}, 1010: {0.6, 0.5, 0.2}} {
+				for k := range v {
+					f.Cymbals[k][at] = v[k]
+				}
+			}
+		}
+		r, err := framesRip(Ripper{}, f, cymbalTake(n, 400, 600), false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return slices.DeleteFunc(r.Hits(), func(h RipHit) bool { return h.Drum < InstrCrash })
+	}
+	want := []InstrumentType{InstrCrash, InstrRide, InstrRide, InstrCrash, InstrCrash}
+	got, plain := rip(true), rip(false)
+	if len(got) != len(want) || len(plain) != len(want) {
+		t.Fatalf("cymbals %v, and with none told %v; want %d", got, plain, len(want))
+	}
+	for i, h := range got {
+		if h.Drum != want[i] || plain[i].Drum != InstrRide {
+			t.Errorf("the cymbal at %.2f s is a %s, and with none told a %s; want a %s and a ride", h.Start, h.Drum, plain[i].Drum, want[i])
+		}
+		if h.Drum = InstrRide; h != plain[i] {
+			t.Errorf("%v with the cymbals told apart, %v without", h, plain[i])
+		}
+	}
+}
+
 // TestTwoDrumsStruckAtOnceAreBothWritten: a hit of the hihat's line where the
 // cymbal's head and the hat's are both over the cymbal's bar is a hihat and a
 // cymbal at one time and at the line's velocity, one where the hat's is under it
@@ -4538,15 +4578,21 @@ func TestAShortAndARingingCymbalArePlayedApart(t *testing.T) {
 	}
 }
 
-// TestACymbalPlaysAsLoudAsHeard: lone crashes struck in a recording at a gain
-// of the registered cymbal's own take move from the line's velocity by that
-// gain over the recording's mean power against a rip's song's, a ringing one
-// by its ring and short ones by their strokes' median where four are read, down
-// 12 dB at most and never up; three short ones keep the line's velocity
+// TestACymbalPlaysAsLoudAsHeard: lone rides, or crashes where one is told, struck at a
+// gain of their registered sound's own take move from the line's velocity by that gain
+// over the recording's mean power against a rip's song's, a ringing one by its ring and
+// short ones by their strokes' median where four are read, down 12 dB at most and never
+// up; three short ones keep the line's velocity
 func TestACymbalPlaysAsLoudAsHeard(t *testing.T) {
+	for _, drum := range []InstrumentType{InstrRide, InstrCrash} {
+		cymbalLoudness(t, drum)
+	}
+}
+
+func cymbalLoudness(t *testing.T, drum InstrumentType) {
 	ResetRegistries()
 	t.Cleanup(ResetRegistries)
-	cym := &SoundDef{Name: "ride", Duration: 1, Norm: 0.8, Variants: 1, Layer: []Layer{
+	cym := &SoundDef{Name: drum.String(), Duration: 1, Norm: 0.8, Variants: 1, Layer: []Layer{
 		{Source: Source{Kind: "noise"}, Chain: []Proc{{Kind: "hp", Freq: 3000}, {Kind: "decay", Tau: 0.3}}}}}
 	if _, err := RegisterSound(cym); err != nil {
 		t.Fatal(err)
@@ -4584,13 +4630,17 @@ func TestACymbalPlaysAsLoudAsHeard(t *testing.T) {
 			mean += v * v / float64(len(x))
 		}
 		moved := min(max(c.gain+10*math.Log10(math.Pow(10, ripPlays/10)/mean), cymbalFloor), 0)
-		r, err := framesRip(Ripper{}, cymbalFrames(n, framesBy(20, n, 40), append(slices.Clone(c.shorts), ring), nil), x, false)
+		f := cymbalFrames(n, framesBy(20, n, 40), append(slices.Clone(c.shorts), ring), nil)
+		if drum == InstrCrash {
+			f.Cymbals = [len(RipCymbals)][]float64{slices.Repeat([]float64{0.9}, n), slices.Repeat([]float64{0.1}, n), slices.Repeat([]float64{0.1}, n)}
+		}
+		r, err := framesRip(Ripper{}, f, x, false)
 		if err != nil {
 			t.Fatal(err)
 		}
 		var vels []float64
 		for _, h := range r.Hits() {
-			if h.Drum == InstrRide {
+			if h.Drum == drum {
 				vels = append(vels, h.Vel)
 			}
 		}
@@ -4600,7 +4650,7 @@ func TestACymbalPlaysAsLoudAsHeard(t *testing.T) {
 				want = moved
 			}
 			if len(vels) != len(c.shorts)+1 || math.Abs(20*math.Log10(v)-want) > 0.5 {
-				t.Errorf("take at %+g dB, %d short: velocities %v, want %.3f for those moved", c.gain, len(c.shorts), vels, math.Pow(10, moved/20))
+				t.Errorf("%s at %+g dB, %d short: velocities %v, want %.3f for those moved", drum, c.gain, len(c.shorts), vels, math.Pow(10, moved/20))
 				break
 			}
 		}

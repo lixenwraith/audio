@@ -195,8 +195,9 @@ it. What it leaves, in order:
   their bars (`tom`, `cymbal`) fitted by piece on truth and read back by kind.
 - **A kit of pieces in the engine**: a tom, a crash, a ride and its bell are drums of
   the engine's (`InstrTom`, `InstrCrash`, `InstrRide`, `InstrRideBell`), each its sound
-  in the bank and its key in General MIDI; a rip lays a tom's hits and a cymbal's, every
-  one as a ride until a model says which it is. Left: that, by heads of their own, and their
+  in the bank and its key in General MIDI; a rip lays a tom's hits and a cymbal's, a crash
+  or a ride where a model's heads say which (`HeadCrash`). Left: a ride's bell, which no
+  model has told from its bow, and their
   tone matched to a recording, as the three lines' is (`Song`'s kit), where a
   cymbal's hit is read only short or ringing and how loud, and a cymbal's
   ring past the 2 s a sound's render budget allows; read by a take's song rendered and

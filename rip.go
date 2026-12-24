@@ -505,8 +505,12 @@ var RipFamilies = [...]string{"piano", "guitar", "voice", "bass", "strings", "wi
 
 // RipPieces are the kit's pieces a front end may say are struck beside the drums'
 // three lines, by the drum a rip writes each as: a tom, the hihat and a cymbal,
-// which a rip writes a ride, as nineteen in twenty are
+// a ride, as nineteen in twenty are, where nothing says which (RipCymbals)
 var RipPieces = [...]InstrumentType{InstrTom, InstrHihat, InstrRide}
+
+// RipCymbals are the cymbals a front end may tell apart beside the piece's own
+// head, by the drum each is: a crash, a ride and the ride's bell
+var RipCymbals = [...]InstrumentType{InstrCrash, InstrRide, InstrRideBell}
 
 // RipVoiceCells is how many of a frame's pitches a front end tells the voice of,
 // its most salient
@@ -554,6 +558,8 @@ type RipFrames struct {
 	Struck, StruckVel []float64
 	// Pieces is how surely each of RipPieces is struck at each frame; nil as Beat is
 	Pieces [len(RipPieces)][]float64
+	// Cymbals is how surely each of RipCymbals is struck at each frame; nil as Beat is
+	Cymbals [len(RipCymbals)][]float64
 	// Spectrum is the recording's mel bands at each frame, frames × RipMelBands,
 	// each band's energy as MelStream gives it: a stream's whose Ripper asks, else nil
 	Spectrum []float32
@@ -613,6 +619,9 @@ func (f *RipFrames) fields(visit func(field any, per int)) {
 	visit(&f.StruckVel, 1)
 	for k := range f.Pieces {
 		visit(&f.Pieces[k], 1)
+	}
+	for k := range f.Cymbals {
+		visit(&f.Cymbals[k], 1)
 	}
 	visit(&f.Spectrum, RipMelBands)
 	for b := range f.bands {
@@ -1259,8 +1268,8 @@ func (g ripGrid) lay(f *RipFrames, x []float64, ev ripEvents, bpm float64, shift
 		heard(InstrTom, h.frame, h.strength, 0)
 	}
 	for _, h := range ev.pieces.laid {
-		g.hit(r, InstrRide, h.frame, h.vel, h.length)
-		heard(InstrRide, h.frame, h.vel, h.length)
+		g.hit(r, h.drum, h.frame, h.vel, h.length)
+		heard(h.drum, h.frame, h.vel, h.length)
 	}
 	slices.SortStableFunc(r.Drums, func(a, b RipHit) int { return cmpFloat(a.Start, b.Start) })
 	for _, n := range slices.Concat(ev.melody, ev.bass) {
@@ -3438,16 +3447,19 @@ func (f *RipFrames) struck(hits [InstrClap][]ripHit, from int, p RipParams) []Ri
 // ripPieces are a kit's pieces as pieceHits names them: which of the hihat's
 // hits are a cymbal's, and the toms' and the other cymbals' hits, those struck
 // with a hihat among them, a hit's strength as hard as the line or the struck
-// head says there; and laid, every cymbal's hit as heard (hearCymbals), in time
+// head says there; which cymbal is struck about a frame; and laid, every cymbal's
+// hit as heard (hearCymbals), in time
 type ripPieces struct {
 	cymbal        []bool // by the hihat's hits, in their order
 	toms, cymbals []ripHit
+	which         func(frame int) InstrumentType
 	laid          []ripStroke
 }
 
-// ripStroke is a cymbal's hit as a rip lays it: its frame, velocity and length,
-// 0 its whole sound
+// ripStroke is a cymbal's hit as a rip lays it: its drum, frame, velocity and
+// length, 0 its whole sound
 type ripStroke struct {
+	drum        InstrumentType
 	frame       int
 	vel, length float64
 }
@@ -3477,7 +3489,14 @@ func (f *RipFrames) pieceHits(hits [InstrClap][]ripHit, from int, p RipParams) r
 	for _, h := range pickHits(f.Struck, gap, RipParams{OnsetMin: p.Struck}, f.Hop, 1) {
 		near(h.frame, func(u int) { strike[u] = h.frame })
 	}
-	var out ripPieces
+	// a bell is written a ride: no model has told the two apart
+	out := ripPieces{which: func(t int) InstrumentType {
+		crash, ride, bell := f.Cymbals[0], f.Cymbals[1], f.Cymbals[2]
+		if crash != nil && top(crash, t) > max(top(ride, t), top(bell, t)) {
+			return InstrCrash
+		}
+		return InstrRide
+	}}
 	line := make([]bool, n)
 	loud := lineLoud(hits, [InstrClap]float64{})[InstrHihat]
 	for _, h := range hits[InstrHihat] {
@@ -3521,12 +3540,13 @@ const (
 )
 
 // ripPieceHit is a hit of the hihat's line or a cymbal of the kit's own as
-// hearCymbals reads it: its velocity, the line's or the struck head's, and
-// whether it is a cymbal's
+// hearCymbals reads it: its velocity, the line's or the struck head's, whether it
+// is a cymbal's, and which
 type ripPieceHit struct {
 	frame  int
 	vel    float64
 	cymbal bool
+	drum   InstrumentType
 	read   *ringRead
 }
 
@@ -3541,10 +3561,10 @@ func (ev *ripEvents) hearCymbals(x []float64, hop, tuning float64) {
 	loud := lineLoud(ev.hits, [InstrClap]float64{})[InstrHihat]
 	var hs []ripPieceHit
 	for i, h := range ev.hits[InstrHihat] {
-		hs = append(hs, ripPieceHit{frame: h.frame, vel: hitVel(h.strength, loud), cymbal: pc.cymbal[i]})
+		hs = append(hs, ripPieceHit{frame: h.frame, vel: hitVel(h.strength, loud), cymbal: pc.cymbal[i], drum: pc.which(h.frame)})
 	}
 	for _, h := range pc.cymbals {
-		hs = append(hs, ripPieceHit{frame: h.frame, vel: h.strength, cymbal: true})
+		hs = append(hs, ripPieceHit{frame: h.frame, vel: h.strength, cymbal: true, drum: pc.which(h.frame)})
 	}
 	slices.SortStableFunc(hs, func(a, b ripPieceHit) int { return a.frame - b.frame })
 	at := make([]float64, len(hs))
@@ -3568,7 +3588,7 @@ func (ev *ripEvents) hearCymbals(x []float64, hop, tuning float64) {
 		if read(i).rings() {
 			length = 0
 		}
-		pc.laid = append(pc.laid, ripStroke{h.frame, h.vel * math.Pow(10, db[i]/20), length})
+		pc.laid = append(pc.laid, ripStroke{h.drum, h.frame, h.vel * math.Pow(10, db[i]/20), length})
 	}
 }
 
@@ -3703,11 +3723,11 @@ func (rd *ringRead) db() float64 { return 10 * math.Log10((rd.ring+1e-30)/(rd.be
 // rings reports a ring over the sound before at all: the hit plays whole
 func (rd *ringRead) rings() bool { return rd.db() > 0 }
 
-// loudness is the dB each cymbal's hit moves by, cymbalFloor to none:
-// the treble it adds, its ring's where it rings, as a share of the recording's
-// mean power, against what the registered cymbal adds there at its velocity as
-// a share of a rip's song's; a short hit's the median of the stroke's over those
-// no other drum lands within loneHit of, others in seconds, where loneFewest are
+// loudness is the dB each cymbal's hit moves by, cymbalFloor to none: the treble it
+// adds, its ring's where it rings, as a share of the recording's mean power, against
+// what its drum's registered sound adds there at its velocity as a share of a rip's
+// song's, none where none is registered; a short hit's the median over those no other
+// drum lands within loneHit of, others in seconds, where loneFewest are
 func (r *ringReader) loudness(hs []ripPieceHit, read func(int) *ringRead, others, at []float64) []float64 {
 	db := make([]float64, len(hs))
 	var mean float64
@@ -3717,15 +3737,20 @@ func (r *ringReader) loudness(hs []ripPieceHit, read func(int) *ringRead, others
 	if mean == 0 {
 		return db
 	}
-	ref := r.bankCymbal()
-	if ref == nil {
-		return db
-	}
+	refs := map[InstrumentType]*cymbalRef{}
 	clamp := func(v float64) float64 { return min(max(v, cymbalFloor), 0) }
 	var short []int
 	var strokes []float64
 	for i, h := range hs {
 		if !h.cymbal {
+			continue
+		}
+		ref, ok := refs[h.drum]
+		if !ok {
+			ref = r.bankCymbal(h.drum)
+			refs[h.drum] = ref
+		}
+		if ref == nil {
 			continue
 		}
 		rd := read(i)
@@ -3755,10 +3780,10 @@ type cymbalRef struct {
 	stroke, ring [][]float64
 }
 
-// bankCymbal reads the treble of the registered ride, the sound a rip's cymbal
-// plays; nil where none is registered
-func (r *ringReader) bankCymbal() *cymbalRef {
-	d := SoundDefByName(drumSoundNames[InstrRide])
+// bankCymbal reads the treble of a cymbal's registered sound, which a rip's hit on
+// it plays; nil where none is registered
+func (r *ringReader) bankCymbal(drum InstrumentType) *cymbalRef {
+	d := SoundDefByName(drumSoundNames[drum])
 	if d == nil {
 		return nil
 	}

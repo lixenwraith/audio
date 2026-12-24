@@ -55,10 +55,19 @@ const (
 	HeadTom    = "tom"
 	HeadHat    = "hat"
 	HeadCymbal = "cymbal"
+	// A frame model's after those, which cymbal is struck at this frame: the
+	// trainer's CYMBALS; a file has all three or none
+	HeadCrash = "crash"
+	HeadRide  = "ride"
+	HeadBell  = "bell"
 )
 
-// pieceHeads are the heads of a kit's pieces in audio.RipPieces' order
-var pieceHeads = [len(audio.RipPieces)]string{HeadTom, HeadHat, HeadCymbal}
+// pieceHeads are the heads of a kit's pieces in audio.RipPieces' order, and
+// cymbalHeads those of its cymbals in audio.RipCymbals'
+var (
+	pieceHeads  = [len(audio.RipPieces)]string{HeadTom, HeadHat, HeadCymbal}
+	cymbalHeads = [len(audio.RipCymbals)]string{HeadCrash, HeadRide, HeadBell}
+)
 
 // Layout names the constant a weight file states the layout of the frames it was
 // built for by, audio.RipLayout: a file of another layout, or of none, is refused
@@ -140,6 +149,9 @@ var heads = []head{
 	{name: HeadTom, frame: 1, with: "a kit's pieces"},
 	{name: HeadHat, frame: 1, with: "a kit's pieces"},
 	{name: HeadCymbal, frame: 1, with: "a kit's pieces"},
+	{name: HeadCrash, frame: 1, with: "which cymbal"},
+	{name: HeadRide, frame: 1, with: "which cymbal"},
+	{name: HeadBell, frame: 1, with: "which cymbal"},
 	{name: HeadCents, per: 2, stack: true}, // a probe's notes model has none, and rips as its start did
 	{name: HeadPitchFamily, per: len(audio.RipFamilies) - 1, stack: true, notesCore: true},
 	{name: HeadPitchWave, per: len(audio.VoiceWaves), stack: true, notesCore: true},
@@ -405,7 +417,7 @@ func (fe *FrontEnd) Hear(x []float64, rate int, _ audio.RipParams) (*audio.RipFr
 	}
 	f := fe.hear(x, lift)
 	wg.Wait()
-	f.Onset, f.Struck, f.StruckVel, f.Pieces = whole.Onset, whole.Struck, whole.StruckVel, whole.Pieces
+	f.Onset, f.Struck, f.StruckVel, f.Pieces, f.Cymbals = whole.Onset, whole.Struck, whole.StruckVel, whole.Pieces, whole.Cymbals
 	return f, nil
 }
 
@@ -481,6 +493,11 @@ func (fe *FrontEnd) frames(n int) *audio.RipFrames {
 			f.Pieces[k] = make([]float64, 0, n)
 		}
 	}
+	if _, ok := fe.from[HeadCrash]; ok {
+		for k := range f.Cymbals {
+			f.Cymbals[k] = make([]float64, 0, n)
+		}
+	}
 	if _, ok := fe.from[HeadCents]; ok {
 		f.Cents, f.CentsError = make([]float32, 0, n*rg.Len()), make([]float32, 0, n*rg.Len())
 	}
@@ -490,11 +507,11 @@ func (fe *FrontEnd) frames(n int) *audio.RipFrames {
 	return f
 }
 
-// readInto appends to f the frames each model's outputs say, each head read from
-// the model that gives it: the onset and drum scores as strengths, the pitch
-// scores as salience and chroma, the wave scores and voice genes, and where a
-// model gives them the strikes, releases, velocities, family shares, beat,
-// downbeat, what is struck, a kit's pieces, cents and what plays each pitch
+// readInto appends to f the frames each model's outputs say, each head read from the
+// model that gives it: the onset and drum scores as strengths, the pitch scores as
+// salience and chroma, the wave scores and voice genes, and where a model gives them
+// the strikes, releases, velocities, family shares, beat, downbeat, what is struck, a
+// kit's pieces, which cymbal, cents and what plays each pitch
 func (fe *FrontEnd) readInto(f *audio.RipFrames, outs [][][]float32) {
 	// head is a head's scores at frame t; nil for none
 	head := func(name string, t int) []float32 {
@@ -510,6 +527,7 @@ func (fe *FrontEnd) readInto(f *audio.RipFrames, outs [][][]float32) {
 	}{{HeadStrike, &f.Strike}, {HeadRelease, &f.Release}, {HeadVelocity, &f.Velocity}}
 	_, struck := fe.from[HeadStruck]
 	_, pieces := fe.from[HeadTom]
+	_, which := fe.from[HeadCrash]
 	_, cents := fe.from[HeadCents]
 	_, told := fe.from[HeadPitchFamily]
 	if _, ok := fe.from[HeadSure]; ok && n > 0 {
@@ -550,6 +568,11 @@ func (fe *FrontEnd) readInto(f *audio.RipFrames, outs [][][]float32) {
 		if pieces {
 			for k, name := range pieceHeads {
 				f.Pieces[k] = append(f.Pieces[k], sigmoid(head(name, t)[0]))
+			}
+		}
+		if which {
+			for k, name := range cymbalHeads {
+				f.Cymbals[k] = append(f.Cymbals[k], sigmoid(head(name, t)[0]))
 			}
 		}
 		if cents {
