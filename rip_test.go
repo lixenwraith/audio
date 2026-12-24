@@ -4356,13 +4356,13 @@ func TestTwoDrumsStruckAtOnceAreBothWritten(t *testing.T) {
 		}
 		return out
 	}
-	if c := at(got[InstrCymbal]); !slices.Equal(c, []int{400, 600}) || len(got[InstrCymbal]) != 2 {
-		t.Errorf("cymbals at %v of %d, want those at 400 and 600", c, len(got[InstrCymbal]))
+	if c := at(got[InstrRide]); !slices.Equal(c, []int{400, 600}) || len(got[InstrRide]) != 2 {
+		t.Errorf("cymbals at %v of %d, want those at 400 and 600", c, len(got[InstrRide]))
 	}
 	if h := at(got[InstrHihat]); !slices.Equal(h, []int{400, 800}) || len(got[InstrHihat]) != len(hats)-1 {
 		t.Errorf("hihats at %v and %d in all, want those at 400 and 800 and %d", h, len(got[InstrHihat]), len(hats)-1)
 	}
-	if c, a := got[InstrCymbal], alone[InstrCymbal]; len(c) > 0 && len(a) > 0 && (c[0].Start != a[0].Start || c[0].Vel != a[0].Vel) {
+	if c, a := got[InstrRide], alone[InstrRide]; len(c) > 0 && len(a) > 0 && (c[0].Start != a[0].Start || c[0].Vel != a[0].Vel) {
 		t.Errorf("the cymbal beside a hihat is %v, want it as it is alone, %v", c[0], a[0])
 	}
 	for _, d := range []InstrumentType{InstrKick, InstrSnare, InstrTom} {
@@ -4426,7 +4426,7 @@ func TestACymbalKeepsTheNameTheHeadsGiveIt(t *testing.T) {
 		line := 0
 		for _, h := range r.Hits() {
 			switch h.Drum {
-			case InstrCymbal:
+			case InstrRide:
 				cymbals = append(cymbals, int(math.Round(h.Start/RipFrameSec)))
 			case InstrHihat:
 				line++
@@ -4478,7 +4478,7 @@ func TestAShortAndARingingCymbalArePlayedApart(t *testing.T) {
 	}
 	var lengths []float64
 	for _, h := range r.Hits() {
-		if h.Drum == InstrCymbal {
+		if h.Drum == InstrRide {
 			lengths = append(lengths, h.Length)
 		}
 	}
@@ -4494,14 +4494,14 @@ func TestAShortAndARingingCymbalArePlayedApart(t *testing.T) {
 	if err != nil || !reflect.DeepEqual(doc.Pattern, pats) {
 		t.Fatalf("the song's patterns came back as %v (%v)", doc.Pattern, err)
 	}
-	bar := slices.IndexFunc(r.Bars, func(b RipBar) bool { return len(b.Drums[InstrCymbal]) == 2 })
+	bar := slices.IndexFunc(r.Bars, func(b RipBar) bool { return len(b.Drums[InstrRide]) == 2 })
 	whole := r.Bars[bar]
-	whole.Drums[InstrCymbal] = []Step{{Pos: whole.Drums[InstrCymbal][0].Pos, Vel: 1}, {Pos: whole.Drums[InstrCymbal][1].Pos, Vel: 1}}
+	whole.Drums[InstrRide] = []Step{{Pos: whole.Drums[InstrRide][0].Pos, Vel: 1}, {Pos: whole.Drums[InstrRide][1].Pos, Vel: 1}}
 	if BarDistance(&r.Bars[bar], &whole) == 0 {
 		t.Error("a bar whose crash is cut is the same as one whose crashes both ring")
 	}
 	ae := startNullEngine(t, func(c *AudioConfig) {
-		c.BaseSounds = append(c.BaseSounds, &SoundDef{Name: "cymbal", Duration: 1, Norm: 0.8, Layer: []Layer{
+		c.BaseSounds = append(c.BaseSounds, &SoundDef{Name: "ride", Duration: 1, Norm: 0.8, Layer: []Layer{
 			{Source: Source{Kind: "noise"}, Chain: []Proc{{Kind: "hp", Freq: 3000}, {Kind: "decay", Tau: 0.3}}}}})
 	})
 	for _, d := range doc.Pattern {
@@ -4519,13 +4519,13 @@ func TestAShortAndARingingCymbalArePlayedApart(t *testing.T) {
 		t.Fatal(err)
 	}
 	heads := back.Heads()
-	out, err := ae.RenderBars(tl, heads, back.Root, back.ScaleID(), back.Chords, 1, []InstrumentType{InstrCymbal})
+	out, err := ae.RenderBars(tl, heads, back.Root, back.ScaleID(), back.Chords, 1, []InstrumentType{InstrRide})
 	if err != nil {
 		t.Fatal(err)
 	}
 	beats := BeatStarts(heads)
 	var tail []float64
-	for _, s := range r.Bars[bar].Drums[InstrCymbal] {
+	for _, s := range r.Bars[bar].Drums[InstrRide] {
 		at := beats[bar*r.Meter.Beats()+s.Pos/r.Meter.Beat()] + s.Pos%r.Meter.Beat()*SamplesPerStep(heads[bar].Tempo(s.Pos/r.Meter.Beat()))
 		var e float64
 		for _, v := range out[at+AudioSampleRate*3/10 : at+AudioSampleRate*8/10] {
@@ -4546,7 +4546,7 @@ func TestAShortAndARingingCymbalArePlayedApart(t *testing.T) {
 func TestACymbalPlaysAsLoudAsHeard(t *testing.T) {
 	ResetRegistries()
 	t.Cleanup(ResetRegistries)
-	cym := &SoundDef{Name: "cymbal", Duration: 1, Norm: 0.8, Variants: 1, Layer: []Layer{
+	cym := &SoundDef{Name: "ride", Duration: 1, Norm: 0.8, Variants: 1, Layer: []Layer{
 		{Source: Source{Kind: "noise"}, Chain: []Proc{{Kind: "hp", Freq: 3000}, {Kind: "decay", Tau: 0.3}}}}}
 	if _, err := RegisterSound(cym); err != nil {
 		t.Fatal(err)
@@ -4590,7 +4590,7 @@ func TestACymbalPlaysAsLoudAsHeard(t *testing.T) {
 		}
 		var vels []float64
 		for _, h := range r.Hits() {
-			if h.Drum == InstrCymbal {
+			if h.Drum == InstrRide {
 				vels = append(vels, h.Vel)
 			}
 		}

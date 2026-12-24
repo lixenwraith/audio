@@ -42,19 +42,6 @@ times at one pressure, to set its strokes' spread (the Sonor set has one take a
 pressure); and the analysis reading the natural kit's kick, ringing at 52 Hz, as
 bass, which a model trained on the new corpus is to be benched against.
 
-### Review the cymbal's takes for their render time
-
-- Priority: P2
-- Affected files: `bank/drums.toml`, `rip.go`, `sound_render.go`
-
-The cymbal's 18 takes (six variants at three velocities, 2 s and 22 layers
-each) are three quarters of the kit's render, 0.25 s of one core
-([Audio §5](audio.md#5-sounds-and-sound-effects)), and a rip that keeps a cymbal
-renders them again to read how loud its hits play, 0.24 s of one core
-([Audio §9](audio.md#9-ripping-a-recording)). A start that renders behind
-`Start` hides the wait but spends the time. To review: fewer variants or
-velocity layers, and what of the strokes' spread each cut loses.
-
 ### Fit a struck sound nearer the bank's kick and snare
 
 - Priority: P3
@@ -206,9 +193,10 @@ it. What it leaves, in order:
   strikes (`pieceHits`), read by stapes on E-GMD's test takes by the five drums and on
   every kind beside the three lines; they go with this item's date where not. Left:
   their bars (`tom`, `cymbal`) fitted by piece on truth and read back by kind.
-- **A kit of pieces in the engine**: a tom and a cymbal are drums of the engine's
-  (`InstrTom`, `InstrCymbal`), the bank's `tom` and `cymbal` their sounds, written on
-  General MIDI's low-mid tom and ride and laid in a ripped song's beat. Left: their
+- **A kit of pieces in the engine**: a tom, a crash, a ride and its bell are drums of
+  the engine's (`InstrTom`, `InstrCrash`, `InstrRide`, `InstrRideBell`), each its sound
+  in the bank and its key in General MIDI; a rip lays a tom's hits and a cymbal's, every
+  one as a ride until a model says which it is. Left: that, by heads of their own, and their
   tone matched to a recording, as the three lines' is (`Song`'s kit), where a
   cymbal's hit is read only short or ringing and how loud, and a cymbal's
   ring past the 2 s a sound's render budget allows; read by a take's song rendered and

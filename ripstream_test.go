@@ -727,7 +727,7 @@ func TestAKitsPieceNamesAStrikeAndStrikesNone(t *testing.T) {
 	if toms := with[InstrTom]; len(toms) != 1 || !slices.ContainsFunc(toms, func(h RipHit) bool { return math.Abs(h.Start-410*RipFrameSec) < 2*RipFrameSec && h.Vel == 0.7 }) {
 		t.Errorf("toms %v, want one at frame 410, as hard as the struck head says", toms)
 	}
-	cyms := with[InstrCymbal]
+	cyms := with[InstrRide]
 	hat, _ := near(without[InstrHihat], 600)
 	if c, ok := near(cyms, 600); len(cyms) != 3 || !ok || c.Vel != hat.Vel {
 		t.Errorf("cymbals %v, want three: the hihat's at frame 600 at its velocity %g, and those at 640 and 700", cyms, hat.Vel)

@@ -265,7 +265,7 @@ func lookup(pats ...*PatternDef) func(string) *PatternDef {
 
 // TestPatternRoundTripsThroughMIDI: a pattern written as MIDI and loaded back
 // holds the same notes, velocities and lengths, a note past its bar's end and a
-// pitch off the key among them, a tom and a cymbal among its drums, and the file
+// pitch off the key among them, a tom and the three cymbals among its drums, and the file
 // says nothing it could not keep
 func TestPatternRoundTripsThroughMIDI(t *testing.T) {
 	p := &PatternDef{Name: "tune", Steps: 64, Role: "melody", Track: []TrackDef{
@@ -276,7 +276,9 @@ func TestPatternRoundTripsThroughMIDI(t *testing.T) {
 		{Instr: "hihat", Event: []StepDef{{Pos: 2, Vel: 0.3}, {Pos: 6, Vel: 0.35}, {Pos: 50, Vel: 0.4}}},
 		{Instr: "clap", Event: []StepDef{{Pos: 24, Vel: 0.5}}},
 		{Instr: "tom", Event: []StepDef{{Pos: 44, Vel: 0.7}, {Pos: 46, Vel: 0.65}}},
-		{Instr: "cymbal", Event: []StepDef{{Pos: 0, Vel: 0.9}, {Pos: 32, Vel: 0.6}}},
+		{Instr: "crash", Event: []StepDef{{Pos: 0, Vel: 0.9}, {Pos: 32, Vel: 0.6}}},
+		{Instr: "ride", Event: []StepDef{{Pos: 4, Vel: 0.5}, {Pos: 8, Vel: 0.55}}},
+		{Instr: "ridebell", Event: []StepDef{{Pos: 12, Vel: 0.7}}},
 	}}
 	var b bytes.Buffer
 	if err := WritePatternMIDI(&b, p, 120, 45, ScaleMinor, nil); err != nil {
@@ -617,7 +619,7 @@ func TestMIDIWritesAnAddedVoiceOnItsNearest(t *testing.T) {
 // General MIDI's low-mid tom and ride; read as the three lines the ride is the
 // hihat's and the tom a strike of no line, and over every drum each its own
 func TestAKitsPiecesAreWrittenOnTheirKeys(t *testing.T) {
-	hits := []RipHit{{Start: 0.5, Drum: InstrKick, Vel: 1}, {Start: 1, Drum: InstrTom, Vel: 0.7}, {Start: 1.5, Drum: InstrCymbal, Vel: 0.8}, {Start: 2, Drum: InstrHihat, Vel: 0.5}}
+	hits := []RipHit{{Start: 0.5, Drum: InstrKick, Vel: 1}, {Start: 1, Drum: InstrTom, Vel: 0.7}, {Start: 1.5, Drum: InstrRide, Vel: 0.8}, {Start: 2, Drum: InstrHihat, Vel: 0.5}}
 	var b bytes.Buffer
 	if err := WriteMIDI(&b, nil, nil, hits, 120, Meter{}); err != nil {
 		t.Fatal(err)
@@ -644,24 +646,45 @@ func TestAKitsPiecesAreWrittenOnTheirKeys(t *testing.T) {
 		}
 	}
 	slices.Sort(drums)
-	if want := []string{"cymbal", "hihat", "kick", "tom"}; !slices.Equal(slices.Compact(drums), want) {
+	if want := []string{"hihat", "kick", "ride", "tom"}; !slices.Equal(slices.Compact(drums), want) {
 		t.Errorf("the song's drums %q, want %q", drums, want)
 	}
 }
 
+// TestACymbalsKeyNamesWhichItIs: over every drum General MIDI's crashes, splash
+// and china are the crash, its two rides the ride and its ride bell the ride's
+// bell, each written on its first key; read as the three lines a ride and its bell
+// are the hihat's and a crash no line's
+func TestACymbalsKeyNamesWhichItIs(t *testing.T) {
+	for d, keys := range map[InstrumentType][]byte{InstrCrash: {49, 57, 55, 52}, InstrRide: {51, 59}, InstrRideBell: {53}} {
+		if k := midiInstruments[d].keys[0]; k != keys[0] {
+			t.Errorf("a %s is written on key %d, want %d", d, k, keys[0])
+		}
+		line := InstrHihat
+		if d == InstrCrash {
+			line = -1
+		}
+		for _, k := range keys {
+			if all, three := midiDrum(k, DrumCount), midiDrum(k, InstrClap); all != d || three != line {
+				t.Errorf("key %d reads as %s, and as the three lines %s; want %s and %s", k, all, three, d, line)
+			}
+		}
+	}
+}
+
 // TestARipsPatternCarriesItsPieces: a rip's beat over its bars holds a tom's and
-// a cymbal's track beside the three lines'
+// a ride's track beside the three lines'
 func TestARipsPatternCarriesItsPieces(t *testing.T) {
 	r := &Rip{BPM: 120, Meter: Meter{4, 4}, Bars: make([]RipBar, 1)}
 	r.Bars[0].Drums[InstrKick] = []Step{{Pos: 0, Vel: 1}}
 	r.Bars[0].Drums[InstrTom] = []Step{{Pos: 12, Vel: 0.7}}
-	r.Bars[0].Drums[InstrCymbal] = []Step{{Pos: 0, Vel: 0.8}, {Pos: 8, Vel: 0.6}}
+	r.Bars[0].Drums[InstrRide] = []Step{{Pos: 0, Vel: 0.8}, {Pos: 8, Vel: 0.6}}
 	p := r.Pattern("beat", "r", RipBeat, 0, 1)
 	var got []string
 	for _, tr := range p.Track {
 		got = append(got, fmt.Sprintf("%s %d", tr.Instr, len(tr.Event)))
 	}
-	if want := []string{"kick 1", "tom 1", "cymbal 2"}; !slices.Equal(got, want) {
+	if want := []string{"kick 1", "tom 1", "ride 2"}; !slices.Equal(got, want) {
 		t.Errorf("tracks %q, want %q", got, want)
 	}
 }

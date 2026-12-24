@@ -691,12 +691,18 @@ that a document now states, and link the document instead.
   swelling fivefold at a hit read 1.7 dB with them left out and 14 dB without
   (`TestANoteHeldThroughAHitDoesNotMakeItRing`). A test's note louder than that
   against the hit needs a quieter floor, not a wider lobe.
-- **The loudness reads the registered cymbal, rendered every rip.**
-  `bankCymbal` renders the 18 takes of the sound the cymbal plays, so a test
+- **The loudness reads the registered ride, rendered every rip.**
+  `bankCymbal` renders the twelve takes of the sound a rip's cymbal plays, so a test
   with none registered moves no velocity, one with a stand-in moves by its
-  level, and stapes, which registers the bank, pays 0.24 s of one core (0.13 s
-  on four) a rip that keeps a cymbal. The keep (`Renders`) is the embedder's,
-  so the rip cannot read it.
+  level, and stapes, which registers the bank, pays 39 ms of one core a rip that
+  keeps a cymbal. The keep (`Renders`) is the embedder's, so the rip cannot read it.
+- **A sound's label is a claim to measure.** The bank's one cymbal was called a ride
+  and lay nearly twice as far from a recorded ride as from a crash.
+- **Takes of one sound differ in length** (`length_walk`), so a file of several cut
+  into equal parts reads the later strokes from their middle: pad each first.
+- **A sine side by side beats one sample after the other.** The plain recurrence was
+  slower than the table (5.6 ns a sample for 3.3), each sample waiting for the last;
+  eight interleaved run in 0.8.
 - **A norm holds a take's peak, so lowering what made it raises the rest.**
   The cymbal's partials at a fifth left its peak where it was and raised its
   wash 0.6 to 0.8 dB over the first half second, 1.9 dB re peak at 50 ms.

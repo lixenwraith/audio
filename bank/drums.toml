@@ -1,6 +1,6 @@
 # Percussion. Names bind to InstrumentType in kit.go; overriding "kick" in user
 # TOML replaces the kit piece. Each piece is rendered once per velocity layer
-# (velocities), six strokes a layer: a hit plays the stroke of the layer nearest
+# (velocities), three or six strokes a layer: a hit plays the stroke of the layer nearest
 # its velocity at its velocity's level, so a harder hit is brighter as well as
 # louder. vel_gain, vel_track and stroke say how a part follows the velocity and
 # where on the head a stroke lands. Figures against recordings: doc/audio.md §7.
@@ -243,14 +243,15 @@ source = { kind = "noise" }
 chain = [{ kind = "decay", tau = 0.004 }, { kind = "bp", freq = 2500, q = 0.9, vel_track = 0.5 }]
 
 [[sound]]
-name = "cymbal"
-desc = "a ride: unrelated partials, some close enough to beat, and a wash whose higher bands die first, the stick's tick"
+name = "crash"
+desc = "a crash: a wash whose higher bands die first and unrelated partials in it, some close enough to beat, the stick's tick"
 duration = 2.0
 norm = 0.3
-variants = 6
-velocities = [0.3, 0.6, 1.0]
+variants = 3
+velocities = [0.5, 1.0]
 pitch_walk = 0.005
 length_walk = 0.06
+chain = [{ kind = "ar", release = 0.3 }]
 # each layer ends near 39 dB under its start (four and a half of its decays) or at 2 s, the render under the engine's
 # budget of 2^26 sample-ops a sound
 # the wash: four bands of noise, the higher the shorter, so the ring darkens as it fades; the top a high-pass, as
@@ -362,3 +363,167 @@ vel_gain = 1.0
 length = 0.02
 source = { kind = "noise" }
 chain = [{ kind = "decay", tau = 0.003 }, { kind = "bp", freq = 4500, q = 0.9, vel_track = 0.3 }]
+
+# The ride and its bell are as long as a recorded one is heard, a second and less, their bands' levels and falls set
+# against recorded ones (doc/audio.md §7), each layer gone or faded by the end
+[[sound]]
+name = "ride"
+desc = "a ride on its bow: the stick's click over a thin wash gone within a second, its partials barely over it"
+duration = 1.0
+norm = 0.49
+variants = 6
+velocities = [0.5, 1.0]
+pitch_walk = 0.005
+length_walk = 0.06
+chain = [{ kind = "ar", release = 0.15 }]
+# the wash: the plate's body, then four bands, the higher the shorter
+[[sound.layer]]
+gain = 0.22
+length = 1
+source = { kind = "noise" }
+chain = [{ kind = "decay", attack = 0.001, tau = 0.33 }, { kind = "bp", freq = 620, q = 0.6 }]
+[[sound.layer]]
+gain = 0.129
+length = 1
+source = { kind = "noise" }
+chain = [{ kind = "decay", attack = 0.001, tau = 0.33 }, { kind = "bp", freq = 3900, q = 2.0 }]
+[[sound.layer]]
+gain = 0.0612
+length = 1
+source = { kind = "noise" }
+chain = [{ kind = "decay", attack = 0.001, tau = 0.33 }, { kind = "bp", freq = 6000, q = 1.9 }]
+[[sound.layer]]
+gain = 0.323
+length = 0.918
+source = { kind = "noise" }
+chain = [{ kind = "decay", attack = 0.001, tau = 0.2 }, { kind = "bp", freq = 8600, q = 2.2 }]
+[[sound.layer]]
+gain = 0.0042
+length = 1
+source = { kind = "noise" }
+chain = [{ kind = "decay", attack = 0.001, tau = 0.316 }, { kind = "hp", freq = 10900, q = 1.0 }]
+# the stick, a hundredth of a second
+[[sound.layer]]
+gain = 0.0463
+length = 0.06
+source = { kind = "noise" }
+chain = [{ kind = "decay", attack = 0.0005, tau = 0.009 }, { kind = "bp", freq = 1100, q = 0.5 }]
+[[sound.layer]]
+gain = 1.26
+length = 0.06
+source = { kind = "noise" }
+chain = [{ kind = "decay", attack = 0.0005, tau = 0.009 }, { kind = "bp", freq = 5800, q = 1.0 }]
+[[sound.layer]]
+gain = 0.395
+length = 0.06
+source = { kind = "noise" }
+chain = [{ kind = "decay", attack = 0.0005, tau = 0.009 }, { kind = "hp", freq = 8800, q = 0.8 }]
+# the partials, held near the wash, as louder ones at the same pitches every hit whistle
+[[sound.layer]]
+gain = 0.00897
+length = 1
+source = { kind = "osc", wave = "sine", freq = 3341 }
+chain = [{ kind = "decay", attack = 0.001, tau = 0.42 }]
+[[sound.layer]]
+gain = 0.00885
+length = 1
+source = { kind = "osc", wave = "sine", freq = 4427 }
+chain = [{ kind = "decay", attack = 0.001, tau = 0.36 }]
+[[sound.layer]]
+gain = 0.00656
+length = 1
+source = { kind = "osc", wave = "sine", freq = 5309 }
+chain = [{ kind = "decay", attack = 0.001, tau = 0.3 }]
+[[sound.layer]]
+gain = 0.0111
+length = 1
+source = { kind = "osc", wave = "sine", freq = 6187 }
+chain = [{ kind = "decay", attack = 0.001, tau = 0.24 }]
+[[sound.layer]]
+gain = 0.00715
+length = 0.92
+source = { kind = "osc", wave = "sine", freq = 7351 }
+chain = [{ kind = "decay", attack = 0.001, tau = 0.2 }]
+
+[[sound]]
+name = "ridebell"
+desc = "a ride on its bell: a few clear partials that ring half a second, the stick's click, little wash"
+duration = 0.7
+norm = 0.54
+variants = 3
+velocities = [0.5, 1.0]
+pitch_walk = 0.005
+length_walk = 0.06
+chain = [{ kind = "ar", release = 0.1 }]
+[[sound.layer]]
+gain = 0.208
+length = 0.7
+source = { kind = "noise" }
+chain = [{ kind = "decay", attack = 0.001, tau = 0.231 }, { kind = "bp", freq = 620, q = 0.6 }]
+[[sound.layer]]
+gain = 0.0706
+length = 0.7
+source = { kind = "noise" }
+chain = [{ kind = "decay", attack = 0.001, tau = 0.231 }, { kind = "bp", freq = 3800, q = 2.0 }]
+[[sound.layer]]
+gain = 0.134
+length = 0.7
+source = { kind = "noise" }
+chain = [{ kind = "decay", attack = 0.001, tau = 0.214 }, { kind = "bp", freq = 6000, q = 1.9 }]
+[[sound.layer]]
+gain = 0.263
+length = 0.673
+source = { kind = "noise" }
+chain = [{ kind = "decay", attack = 0.001, tau = 0.146 }, { kind = "bp", freq = 8600, q = 2.2 }]
+[[sound.layer]]
+gain = 0.079
+length = 0.278
+source = { kind = "noise" }
+chain = [{ kind = "decay", attack = 0.001, tau = 0.0605 }, { kind = "hp", freq = 10900, q = 1.0 }]
+# the stick
+[[sound.layer]]
+gain = 0.54
+length = 0.06
+source = { kind = "noise" }
+chain = [{ kind = "decay", attack = 0.0005, tau = 0.009 }, { kind = "bp", freq = 1300, q = 0.5 }]
+[[sound.layer]]
+gain = 1.03
+length = 0.06
+source = { kind = "noise" }
+chain = [{ kind = "decay", attack = 0.0005, tau = 0.009 }, { kind = "bp", freq = 4300, q = 0.9 }]
+[[sound.layer]]
+gain = 0.556
+length = 0.06
+source = { kind = "noise" }
+chain = [{ kind = "decay", attack = 0.0005, tau = 0.009 }, { kind = "hp", freq = 7600, q = 0.8 }]
+# the bell's partials, which its pitch is heard by
+[[sound.layer]]
+gain = 0.02
+length = 0.7
+source = { kind = "osc", wave = "sine", freq = 1183 }
+chain = [{ kind = "decay", attack = 0.001, tau = 0.2 }]
+[[sound.layer]]
+gain = 0.035
+length = 0.7
+source = { kind = "osc", wave = "sine", freq = 2090 }
+chain = [{ kind = "decay", attack = 0.001, tau = 0.2 }]
+[[sound.layer]]
+gain = 0.1
+length = 0.7
+source = { kind = "osc", wave = "sine", freq = 3412 }
+chain = [{ kind = "decay", attack = 0.001, tau = 0.17 }]
+[[sound.layer]]
+gain = 0.1
+length = 0.69
+source = { kind = "osc", wave = "sine", freq = 4310 }
+chain = [{ kind = "decay", attack = 0.001, tau = 0.15 }]
+[[sound.layer]]
+gain = 0.05
+length = 0.598
+source = { kind = "osc", wave = "sine", freq = 5733 }
+chain = [{ kind = "decay", attack = 0.001, tau = 0.13 }]
+[[sound.layer]]
+gain = 0.04
+length = 0.506
+source = { kind = "osc", wave = "sine", freq = 7010 }
+chain = [{ kind = "decay", attack = 0.001, tau = 0.11 }]

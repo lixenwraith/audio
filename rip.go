@@ -504,8 +504,9 @@ func (r RipRange) Holds(midi int) bool { return midi >= r.Min && midi < r.Max }
 var RipFamilies = [...]string{"piano", "guitar", "voice", "bass", "strings", "winds", "synth", "drums", "unknown"}
 
 // RipPieces are the kit's pieces a front end may say are struck beside the drums'
-// three lines, by the drum a rip writes each as: a tom, the hihat and a cymbal
-var RipPieces = [...]InstrumentType{InstrTom, InstrHihat, InstrCymbal}
+// three lines, by the drum a rip writes each as: a tom, the hihat and a cymbal,
+// which a rip writes a ride, as nineteen in twenty are
+var RipPieces = [...]InstrumentType{InstrTom, InstrHihat, InstrRide}
 
 // RipVoiceCells is how many of a frame's pitches a front end tells the voice of,
 // its most salient
@@ -1258,8 +1259,8 @@ func (g ripGrid) lay(f *RipFrames, x []float64, ev ripEvents, bpm float64, shift
 		heard(InstrTom, h.frame, h.strength, 0)
 	}
 	for _, h := range ev.pieces.laid {
-		g.hit(r, InstrCymbal, h.frame, h.vel, h.length)
-		heard(InstrCymbal, h.frame, h.vel, h.length)
+		g.hit(r, InstrRide, h.frame, h.vel, h.length)
+		heard(InstrRide, h.frame, h.vel, h.length)
 	}
 	slices.SortStableFunc(r.Drums, func(a, b RipHit) int { return cmpFloat(a.Start, b.Start) })
 	for _, n := range slices.Concat(ev.melody, ev.bass) {
@@ -3754,9 +3755,10 @@ type cymbalRef struct {
 	stroke, ring [][]float64
 }
 
-// bankCymbal reads the registered cymbal's treble; nil where none is registered
+// bankCymbal reads the treble of the registered ride, the sound a rip's cymbal
+// plays; nil where none is registered
 func (r *ringReader) bankCymbal() *cymbalRef {
-	d := SoundDefByName(drumSoundNames[InstrCymbal])
+	d := SoundDefByName(drumSoundNames[InstrRide])
 	if d == nil {
 		return nil
 	}

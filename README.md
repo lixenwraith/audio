@@ -47,7 +47,7 @@ stapes, the authoring tool, runs over this engine alone.
 
 ```go
 sounds, err := audio.LoadSoundsFS(own, "sfx.toml") // the embedder's sound effects
-played, err := bank.Sounds()                      // the instruments, registered after them
+played, err := bank.Sounds()                      // the instruments, registered after them; bank.Sounds(bank.Cymbals()...) without its long sounds
 patterns, err := audio.LoadPatternsTOML(music)    // its music as written: what SavePatternFile saves it over
 
 var keep audio.Renders // the process's: a later engine starts on the takes it holds

@@ -358,6 +358,7 @@ func renderSound(d *SoundDef, v variance, rng *rand.Rand) floatBuffer {
 	}
 	named := make(map[string]floatBuffer, len(d.Layer))
 	lift := liftOf(d, v)
+	scratch := make(floatBuffer, total) // every layer's but a named one's, which later layers read
 
 	for i := range d.Layer {
 		l := &d.Layer[i]
@@ -369,11 +370,13 @@ func renderSound(d *SoundDef, v variance, rng *rand.Rand) floatBuffer {
 		if n <= 0 {
 			continue
 		}
-		buf := renderSource(&l.Source, n, v, ts, lift, rng, named)
-		applyChain(buf, l.Chain, v, ts, lift)
+		buf := scratch[:n]
 		if l.Name != "" {
+			buf = make(floatBuffer, n)
 			named[l.Name] = buf // aliased read-only by mixAt and later refs
 		}
+		renderSource(buf, &l.Source, v, ts, lift, rng, named)
+		applyChain(buf, l.Chain, v, ts, lift)
 		mixAt(busOf(master, buses, l.Bus), buf, off, gainOf(l.Gain)*v.respond(l.VelGain, l.Stroke))
 	}
 
@@ -459,8 +462,12 @@ func busOrder(d *SoundDef) []int {
 	return order
 }
 
-func renderSource(s *Source, n int, v variance, ts, lift float64, rng *rand.Rand, named map[string]floatBuffer) floatBuffer {
-	buf := make(floatBuffer, n)
+// renderSource renders a layer's source into buf, whatever it held
+func renderSource(buf floatBuffer, s *Source, v variance, ts, lift float64, rng *rand.Rand, named map[string]floatBuffer) {
+	switch s.Kind {
+	case "impulse", "burst", "ref", "silence":
+		clear(buf) // which these leave as it is between what they write
+	}
 	switch s.Kind {
 	case "osc":
 		f := s.Freq * v.pitch * v.respond(s.VelTrack, 0)
@@ -497,17 +504,29 @@ func renderSource(s *Source, n int, v variance, ts, lift float64, rng *rand.Rand
 		copy(buf, named[s.Ref])
 	case "silence":
 	}
-	return buf
 }
 
-// renderOsc generates one partial. f0 == f1 is a static oscillator; otherwise
-// the frequency glides, linearly or along end + (start-end)*exp(-k*t).
-// Vibrato multiplies the instantaneous frequency, so partials expressed as
-// separate layers share one modulation. A sine's miss grows by lift on the way
-// out; a vibrato's adds up in the phase too, over 2π·depth times the turns at
-// the top frequency, and a wave with an edge moves a whole step for any shift
+// renderOsc generates one partial, static where f0 == f1, else gliding, linearly or
+// along end + (start-end)*exp(-k*t); vibrato multiplies the frequency, so partials of
+// separate layers share one modulation. A steady sine is carried (turn); one that
+// moves reads the table, its miss growing by lift, under a vibrato by 2π·depth times
+// the turns at the top frequency too; a wave with an edge moves a whole step for any shift
 func renderOsc(buf floatBuffer, wave int, f0, f1 float64, curve string, k float64, vib *LFO, lift float64, rng *rand.Rand) {
 	sr := float64(AudioSampleRate)
+	if f0 == f1 && vib == nil {
+		if wave == waveSine {
+			turn(buf, f0/sr)
+			return
+		}
+		phase, inc := 0.0, f0/sr
+		for i := range buf {
+			buf[i] = waveSample(wave, phase, rng)
+			if phase += inc; phase >= 1 {
+				phase -= 1
+			}
+		}
+		return
+	}
 	n := float64(len(buf))
 	if k <= 0 {
 		k = 8
@@ -530,7 +549,7 @@ func renderOsc(buf floatBuffer, wave int, f0, f1 float64, curve string, k float6
 		var f float64
 		switch {
 		case f0 == f1:
-			f = f0
+			f = f0 // under a vibrato
 		case exp:
 			g = glide.at(i, g)
 			f = f1 + (f0-f1)*g
@@ -699,8 +718,9 @@ func mixAt(dst, src floatBuffer, off int, g float64) {
 		return
 	}
 	n := min(len(src), len(dst)-off)
-	for i := range n {
-		dst[off+i] += src[i] * g
+	dst = dst[off:][:n]
+	for i, v := range src[:n] {
+		dst[i] += v * g
 	}
 }
 
