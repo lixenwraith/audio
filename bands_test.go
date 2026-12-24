@@ -2,10 +2,34 @@ package audio
 
 import (
 	"math"
+	"math/cmplx"
 	"math/rand/v2"
 	"slices"
 	"testing"
 )
+
+// TestATransformIsTheSumsItStandsFor: fft is the discrete Fourier sum, bin by bin,
+// at every length its stages pair up over, an odd count of them and an even one
+func TestATransformIsTheSumsItStandsFor(t *testing.T) {
+	rng := rand.New(rand.NewPCG(1, 2))
+	for n := 1; n <= 512; n <<= 1 {
+		re, im, x := make([]float64, n), make([]float64, n), make([]complex128, n)
+		for i := range n {
+			re[i], im[i] = rng.NormFloat64(), rng.NormFloat64()
+			x[i] = complex(re[i], im[i])
+		}
+		fft(re, im)
+		for k := range n {
+			var want complex128
+			for i, v := range x {
+				want += v * cmplx.Rect(1, -2*math.Pi*float64(i*k%n)/float64(n))
+			}
+			if d := cmplx.Abs(complex(re[k], im[k]) - want); d > 1e-12*float64(n) {
+				t.Fatalf("%d points: bin %d lies %.2g from its sum", n, k, d)
+			}
+		}
+	}
+}
 
 // TestABandStreamGivesBandFramesWhateverTheBlocks: in blocks of one sample, of
 // seven, of a thousand, of a second and of random sizes, a stream gives frame t

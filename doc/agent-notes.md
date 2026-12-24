@@ -175,6 +175,11 @@ that a document now states, and link the document instead.
   7e-10 of `math.Tanh`, 1.6 times as fast in a loop of its own) made the pad and
   the lead no faster: in `Sample` the drive's tanh is not what holds a sample
   back.
+- What a loop of butterflies costs beside its arithmetic is slicing: a pass of
+  blocks of four through the general loop took a tenth of a transform more than
+  one over `*[4]float64`, and a butterfly in a function of its own is not inlined
+  (cost 151 of a budget of 80). `-gcflags=-d=ssa/check_bce/debug=1` says which
+  bounds are still checked.
 - A micro-benchmark that multiplies one buffer in place again and again reaches
   subnormals, and the modal loop ran 31 times slower on them: copy a fresh
   buffer each turn, or turn a phasor of length one. The bank's modal notes,
