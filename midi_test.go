@@ -656,6 +656,31 @@ func TestALineWithNoNoteIsWrittenNoTrack(t *testing.T) {
 	}
 }
 
+// TestAKeyIsHeldOnceAtATimeOnItsLine: a transcript's note that strikes a key its line
+// still holds ends the note before it there, whichever would have ended first, so each
+// reads back with an end of its own; another line's note on that key is left as it was,
+// and two notes of a line on one tick are one, the louder's velocity over the longer
+func TestAKeyIsHeldOnceAtATimeOnItsLine(t *testing.T) {
+	note := func(line int, start, end float64, midi int, vel float64) RipNote {
+		return RipNote{Start: start, End: end, MIDI: midi, Vel: vel, Line: line}
+	}
+	in := []RipNote{note(0, 0, 3, 60, 0.5), note(1, 0.5, 2.5, 60, 0.5), note(0, 1, 2, 60, 0.5), note(0, 4, 6, 64, 0.5), note(0, 5, 7, 64, 0.5), note(0, 8, 8.5, 67, 0.9), note(0, 8, 9, 67, 0.4)}
+	want := []RipNote{note(0, 0, 1, 60, 0.5), note(1, 0.5, 2.5, 60, 0.5), note(0, 1, 2, 60, 0.5), note(0, 4, 5, 64, 0.5), note(0, 5, 7, 64, 0.5), note(0, 8, 9, 67, 0.9)}
+	var file bytes.Buffer
+	if err := WriteMIDI(&file, in, []RipLine{{Name: "guitar"}, {Name: "piano"}}, nil, 120, Meter{}); err != nil {
+		t.Fatal(err)
+	}
+	m, err := ReadMIDI(&file)
+	if err != nil || len(m.Notes) != len(want) {
+		t.Fatalf("%v, read %+v, want %+v", err, m.Notes, want)
+	}
+	for i, n := range m.Notes {
+		if w := want[i]; n.MIDI != w.MIDI || n.Second != (w.Line == 1) || math.Abs(n.Start-w.Start) > 1e-3 || math.Abs(n.End-w.End) > 1e-3 || math.Abs(n.Vel-w.Vel) > 0.5/127 {
+			t.Errorf("note %d: read %+v, want %+v", i, n, w)
+		}
+	}
+}
+
 // TestAKitsPiecesAreWrittenOnTheirKeys: a rip's tom and cymbal are written on
 // General MIDI's low-mid tom and ride; read as the three lines the ride is the
 // hihat's and the tom a strike of no line, and over every drum each its own

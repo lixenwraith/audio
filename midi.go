@@ -1112,14 +1112,15 @@ func WriteMIDI(w io.Writer, notes []RipNote, lines []RipLine, hits []RipHit, bpm
 		}
 		evs := []midiEvent{midiMeta(0, 0x03, []byte(names[l])...), midiProgramAt(channel(l), program)}
 		slices.SortStableFunc(line, func(a, b midiPlayed) int { return cmp.Compare(a.on, b.on) })
-		var reach float64
+		var once []midiPlayed
+		held, reach := map[byte]int{}, 0.0
 		for _, n := range line {
-			reach = max(reach, math.Abs(n.bend))
+			once, reach = midiAdd(once, held, n), max(reach, math.Abs(n.bend))
 		}
 		if reach > 0 {
-			evs = append(evs, midiBends(channel(l), reach, line)...)
+			evs = append(evs, midiBends(channel(l), reach, once)...)
 		}
-		tracks = append(tracks, append(evs, midiNotes(channel(l), line)...))
+		tracks = append(tracks, append(evs, midiNotes(channel(l), once)...))
 	}
 	struck := []midiEvent{midiMeta(0, 0x03, []byte("drums")...)}
 	for _, h := range hits {
@@ -1297,17 +1298,7 @@ func WriteSongMIDI(w io.Writer, d *SongDef, pattern func(string) *PatternDef) er
 							n.off = tick + int64(max(e.Dur, 1)*perStep)
 							n.end, n.bend, n.bendAt = n.off, e.Bend, e.BendAt
 						}
-						// a key sounding again ends its note before, as a reader pairs a
-						// note-off with the earliest of its key; on one tick, once, the louder
-						if i, ok := held[ln][n.key]; ok && ns[i].off > tick {
-							if ns[i].on == tick {
-								ns[i].vel, ns[i].off = max(ns[i].vel, n.vel), max(ns[i].off, n.off)
-								continue
-							}
-							ns[i].off = tick
-						}
-						held[ln][n.key] = len(ns)
-						ns = append(ns, n)
+						ns = midiAdd(ns, held[ln], n)
 					}
 				}
 				notes[ln] = ns
@@ -1366,6 +1357,21 @@ type midiPlayed struct {
 	on, off, end int64
 	key, vel     byte
 	bend, bendAt float64
+}
+
+// midiAdd adds a note to a lane's, given in time: a key struck again ends the note that
+// holds it, as a reader pairs a note-off with the earliest of its key; two on one tick are
+// one, the louder's velocity and the longer's length. held is each key's last note
+func midiAdd(ns []midiPlayed, held map[byte]int, n midiPlayed) []midiPlayed {
+	if i, ok := held[n.key]; ok && ns[i].off > n.on {
+		if ns[i].on == n.on {
+			ns[i].vel, ns[i].off = max(ns[i].vel, n.vel), max(ns[i].off, n.off)
+			return ns
+		}
+		ns[i].off = n.on
+	}
+	held[n.key] = len(ns)
+	return append(ns, n)
 }
 
 // midiNotes is each note's note-on and note-off on channel ch

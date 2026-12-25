@@ -220,16 +220,6 @@ saw no labeled note lost; it goes by 31 January 2027 where no installed set name
 one. Left open: a rule by a note's own family inside a mix, where the recording's
 kind says nothing of the line.
 
-### Hold a key once at a time on a line
-
-- Priority: P2
-- Affected files: `streams.go`, `midi.go` (`WriteMIDI`)
-
-A line of a transcript can strike a key that still sounds on it, 1,420 times in the
-transcripts of 904 recordings. A MIDI note-off names no note, so a reader pairs the
-two notes' ends exchanged. The smallest close: a note that meets its own key sounding
-on its line ends the one before it there, or goes to another line, no other note moved.
-
 ### Walk the notes that start together in an order of their own
 
 - Priority: P2
