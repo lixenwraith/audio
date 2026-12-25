@@ -426,11 +426,10 @@ the meter. A pattern or a song names its meter in its document (`meter =
 pattern's the bar its editor and its MIDI file show. A song's bar may name a
 meter or a tempo of its own at the head of its list (`["2/8", "72bpm",
 "fe_melody_c", ...]`), each holding until a later bar names another
-(`SongDef.Heads`, `BarHead`): a bar a score cuts short, or a played take's
-rubato, which a rip's song writes where a bar's tempo moves three per cent
-from the last named; the sequencer takes them at the bar line as it takes the
-slots (`RenderBars`, and stapes' `song play`), and the MIDI file carries them
-as events there. An offline render's head may give each beat a tempo
+(`SongDef.Heads`, `BarHead`): a bar a score cuts short, or a tempo a rip's song
+takes to keep its recording's time (§9); the sequencer takes them at the bar line
+as it takes the slots (`RenderBars`, and stapes' `song play`), and the MIDI file
+carries them as events there. An offline render's head may give each beat a tempo
 (`BarHead.Beats`), which `RenderBars` sets as the beat's first step fires: a
 tempo that drifts. A beat is its steps of its tempo's whole samples, and
 `BeatStarts` is the sample each starts on. The tempo a player reads is the beat the meter is felt in
@@ -1440,11 +1439,14 @@ dealt to the lines by who plays them (`players`), the registers, which the bars'
 cues read, left as they are: a note's player is the family of its highest share,
 sure or not, and each player heard a line, as many as there are; a note told
 nothing goes to the line of the told note that starts nearest it. A name given now
-and then to notes another plays makes no line (`foldThin`): of the notes told that
-start within 10 s of one, either side, where its family has three or fewer, or 3 %
-or fewer, that line is thin there, and the note goes to the player it was said to
-be next of those not thin there, or, said to be none of them, to their nearest
-note's, a second counting as an octave. A singer's notes stay, as little of a sung
+and then to notes another plays makes no line (`foldThin`). Of the notes told that
+start within 10 s of one, either side, a line is thin there where it holds one, or
+1 %. It is thin too where it holds eight at most, or 8 %, if those take no more than
+8 % of all the notes' time and were said to be its player's by less than 0.7 of their
+sound on average: a part that plays little is named surely, a player who is not there
+is not. The note then goes to the player it was said to be next of those not thin
+there, or, said to be none of them, to their nearest note's, a second counting as an
+octave. A singer's notes stay, as little of a sung
 line is found, and so does a note about which every line is thin. A bass's line is
 the bass, empty where none is heard; every other is a line over it (`Rip.Lines`,
 named by its family), the one the lead rule names first, the melody (by default the
@@ -1547,6 +1549,19 @@ key, a `[[song]]` in the pattern document (`LoadPatternFile`,
 `MarshalPatternFile`, `SavePatternFile`, `ValidateSong`), resolved to a timeline of pattern IDs
 (`Timeline`) that `RenderTimeline` plays offline, the patterns changed at the
 bar lines under the notes still ringing, or one line of it alone (`RenderLines`).
+
+The song keeps the recording's time (`tempos`). Its tempos are whole beats a minute,
+so a bar names one where its own lies 3 % or more from the last named
+(`ripSongTempo`), and where its end would lie more than 30 ms from the recording's bar
+line (`ripSongStray`): the next whole tempo on the other side of the recording's own,
+read over the last eight bars (`ripSongBack`), kept until the song strays the other
+way. So a record between two whole tempos names one in about one bar of ten, and one
+at a whole tempo none. Where a bar's end would still lie past 60 ms it takes the tempo
+that brings that end nearest, and one past the sequencer's 40 to 200 the bound. So the
+song's MIDI file keeps the recording's time at any length, save where no whole tempo
+can: a bar slower than 40 or faster than 200, or one so long that a beat a minute is
+over 0.12 s of it, as of a 12/8 at 48. The engine's play runs ahead of the file by the
+fraction of a sample its steps leave out, 0.36 ms a bar of 4/4 at the most.
 
 The song plays the drums matched to the recording's. The rip reads each drum's
 tone (`Rip.Tone`) over the quarter of its hits with the least sounding before

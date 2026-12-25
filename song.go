@@ -535,6 +535,45 @@ func (r *Rip) Cluster(part RipPart, threshold float64) []int {
 // tempo its song last named before the bar names its own
 const ripSongTempo = 0.03
 
+// A bar of a rip's song that would end more than ripSongStray seconds from the
+// recording's bar line names another tempo, the recording's own read over
+// ripSongBack bars
+const (
+	ripSongStray = 0.03
+	ripSongBack  = 8
+)
+
+// tempos is the whole tempo each of the rip's bars is played at in its song, within
+// MinBPM to MaxBPM. A bar keeps the last one's unless its own moved by ripSongTempo or
+// its end would stray: then it takes the next one on the other side of the recording's
+// own, kept until the song strays the other way, and where twice ripSongStray would
+// still be passed the one that brings this bar's end nearest.
+func (r *Rip) tempos() []int {
+	per, steps := r.Meter.Beats(), 15*float64(r.Meter.Steps()) // a bar's seconds times its tempo
+	out, named, clock := make([]int, len(r.Bars)), r.BPM, 0.0
+	at := func(b int) float64 { return r.Beats[b*per] - r.Beats[0] }
+	for i := range out {
+		if (i+1)*per < len(r.Beats) {
+			own, end := int(math.Round(steps/(at(i+1)-at(i)))), at(i+1)
+			say, off := named, clock+steps/float64(named)-end
+			switch j := max(0, i+1-ripSongBack); {
+			case math.Abs(float64(own-named)) >= ripSongTempo*float64(named):
+				say = own
+			case off > ripSongStray:
+				say = int(math.Floor(steps*float64(i+1-j)/(end-at(j)))) + 1
+			case off < -ripSongStray:
+				say = int(math.Ceil(steps*float64(i+1-j)/(end-at(j)))) - 1
+			}
+			if left := end - clock; left > 0 && math.Abs(steps/float64(say)-left) > 2*ripSongStray {
+				say = min(max(int(math.Round(steps/left)), own*94/100), own*106/100)
+			}
+			named = min(max(say, MinBPM), MaxBPM)
+		}
+		out[i], clock = named, clock+steps/float64(named)
+	}
+	return out
+}
+
 // Song writes the rip as a dictionary and a timeline: per part, a pattern of
 // one bar for every bar that stands for others in assign, named
 // <name>_<part>_<letter> in order of first use, and a song named name playing
@@ -542,15 +581,12 @@ const ripSongTempo = 0.03
 // assigned -1 leaves its slot silent, one standing for no group still plays.
 func (r *Rip) Song(name string, assign [RipParts][]int) ([]*PatternDef, *SongDef) {
 	song := &SongDef{Name: name, BPM: r.BPM, Meter: r.Meter.Doc(), Root: r.Root, Scale: ScaleName(r.Scale), Chords: slices.Clone(r.Progression), Tuning: r.Tuning, Bars: make([][]string, len(r.Bars))}
-	// a bar names its tempo where the recording's bars moved by ripSongTempo from the last named
-	per, named := r.Meter.Beats(), r.BPM
+	named, tempos := r.BPM, r.tempos()
 	for i := range song.Bars {
 		song.Bars[i] = make([]string, MusicSlots)
-		if (i+1)*per < len(r.Beats) {
-			if bpm := int(math.Round(15 * float64(r.Meter.Steps()) / (r.Beats[(i+1)*per] - r.Beats[i*per]))); math.Abs(float64(bpm-named)) >= ripSongTempo*float64(named) && bpm >= MinBPM && bpm <= MaxBPM {
-				song.Bars[i] = append([]string{strconv.Itoa(bpm) + "bpm"}, song.Bars[i]...)
-				named = bpm
-			}
+		if tempos[i] != named {
+			named = tempos[i]
+			song.Bars[i] = append([]string{strconv.Itoa(named) + "bpm"}, song.Bars[i]...)
 		}
 	}
 	for d := range InstrClap {
