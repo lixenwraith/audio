@@ -220,25 +220,6 @@ saw no labeled note lost; it goes by 31 January 2027 where no installed set name
 one. Left open: a rule by a note's own family inside a mix, where the recording's
 kind says nothing of the line.
 
-### Hold a key once at a time on a line
-
-- Priority: P2
-- Affected files: `streams.go`, `midi.go` (`WriteMIDI`)
-
-A line of a transcript can strike a key that still sounds on it, 1,420 times in the
-transcripts of 904 recordings. A MIDI note-off names no note, so a reader pairs the
-two notes' ends exchanged. The smallest close: a note that meets its own key sounding
-on its line ends the one before it there, or goes to another line, no other note moved.
-
-### Write no track for a line with no note
-
-- Priority: P3
-- Affected files: `midi.go` (`WriteMIDI`)
-
-The bass's track is written whatever it holds, so 501 of those 904 transcripts carry
-one with no note. A line with none is to write no track, the others' channels as they
-are.
-
 ### Walk the notes that start together in an order of their own
 
 - Priority: P2
@@ -248,7 +229,7 @@ are.
 one frame as its unstable sort leaves the order the decoders hand them in; a
 note joins the line of the note walked before it with no change of line, so the
 parting follows that order where no cost ties. On stapes' `corpus <dir> 48 8
-aug gen meters` through the analysis, offline and streamed, a walk by pitch at a
+aug meters` through the analysis, offline and streamed, a walk by pitch at a
 shared start parts many rips otherwise, and so does a stable sort. The smallest
 close: an order the notes alone set, chosen by the lines' agreement with the
 corpus labels (`MatchNotes`).
@@ -408,8 +389,9 @@ running engine's cache holds.
 
 What the phrases of vif's bank wanted and a pattern cannot say, a line each:
 
-- a track that plays a struck sound of its own, a tom, a cymbal or an open
-  hat: the kit is four drums, and `SetKit` binds them for the whole engine;
+- a track that plays a struck sound of its own, as an open hat: the kit is
+  eight drums, a tom and three cymbals among them, and `SetKit` binds them for
+  the whole engine;
 - a pattern of vif's bank that names a voice its own sound document adds (a
   bell, a bowed line, an acid voice): `LoadPatternsTOML` resolves instruments
   before those voices are registered, so that bank plays the model's five;

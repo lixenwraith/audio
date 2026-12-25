@@ -2,6 +2,7 @@ package audio
 
 import (
 	"bytes"
+	"encoding/binary"
 	"fmt"
 	"math"
 	"reflect"
@@ -611,6 +612,71 @@ func TestMIDIWritesAnAddedVoiceOnItsNearest(t *testing.T) {
 		}
 		if got := midiProgram(id); got != midiInstruments[c.near].program {
 			t.Errorf("%s written on program %d, want the %s's %d", c.v.Name, got, c.near, midiInstruments[c.near].program)
+		}
+	}
+}
+
+// TestALineWithNoNoteIsWrittenNoTrack: a transcript's file holds a track for each line
+// with a note and for its hits and no other, each line on the channel it has beside the
+// rest, and the tempo and the meter on the first of them, whichever that is
+func TestALineWithNoNoteIsWrittenNoTrack(t *testing.T) {
+	lines := []RipLine{{Name: "voice"}, {Name: "guitar"}, {Name: "piano"}}
+	voice, guitar, piano := RipNote{Start: 1, End: 2, MIDI: 72, Vel: 0.8}, RipNote{Start: 2, End: 3, MIDI: 60, Vel: 0.8, Line: 1}, RipNote{Start: 3, End: 4, MIDI: 64, Vel: 0.8, Line: 2}
+	bass, kick := RipNote{Start: 1, End: 2, MIDI: 40, Vel: 0.8, Bass: true}, []RipHit{{Start: 3, Drum: InstrKick, Vel: 1}}
+	for _, c := range []struct {
+		notes  []RipNote
+		hits   []RipHit
+		tracks int
+		parts  string
+	}{
+		{[]RipNote{voice, guitar, piano, bass}, kick, 5, "voice 1, guitar 2, piano 4, bass 3"},
+		{[]RipNote{voice, guitar, piano}, nil, 3, "voice 1, guitar 2, piano 4"},
+		{[]RipNote{guitar, bass}, nil, 2, "guitar 2, bass 3"},
+		{[]RipNote{piano}, kick, 2, "piano 4"},
+		{nil, kick, 1, ""},
+	} {
+		var file bytes.Buffer
+		if err := WriteMIDI(&file, c.notes, lines, c.hits, 90, Meter{3, 4}); err != nil {
+			t.Fatal(err)
+		}
+		tracks := int(binary.BigEndian.Uint16(file.Bytes()[10:]))
+		m, err := ReadMIDI(&file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var parts []string
+		for _, p := range m.parts {
+			if ch := p.notes[0].ch; ch != midiDrums {
+				parts = append(parts, fmt.Sprintf("%s %d", p.name, ch+1))
+			}
+		}
+		if got := strings.Join(parts, ", "); tracks != c.tracks || got != c.parts || math.Round(m.BPM) != 90 || len(m.meters) != 1 || m.meters[0].num != 3 {
+			t.Errorf("%d track(s), %q at %.0f bpm in %+v, want %d, %q at 90 in 3/4", tracks, got, m.BPM, m.meters, c.tracks, c.parts)
+		}
+	}
+}
+
+// TestAKeyIsHeldOnceAtATimeOnItsLine: a transcript's note that strikes a key its line
+// still holds ends the note before it there, whichever would have ended first, so each
+// reads back with an end of its own; another line's note on that key is left as it was,
+// and two notes of a line on one tick are one, the louder's velocity over the longer
+func TestAKeyIsHeldOnceAtATimeOnItsLine(t *testing.T) {
+	note := func(line int, start, end float64, midi int, vel float64) RipNote {
+		return RipNote{Start: start, End: end, MIDI: midi, Vel: vel, Line: line}
+	}
+	in := []RipNote{note(0, 0, 3, 60, 0.5), note(1, 0.5, 2.5, 60, 0.5), note(0, 1, 2, 60, 0.5), note(0, 4, 6, 64, 0.5), note(0, 5, 7, 64, 0.5), note(0, 8, 8.5, 67, 0.9), note(0, 8, 9, 67, 0.4)}
+	want := []RipNote{note(0, 0, 1, 60, 0.5), note(1, 0.5, 2.5, 60, 0.5), note(0, 1, 2, 60, 0.5), note(0, 4, 5, 64, 0.5), note(0, 5, 7, 64, 0.5), note(0, 8, 9, 67, 0.9)}
+	var file bytes.Buffer
+	if err := WriteMIDI(&file, in, []RipLine{{Name: "guitar"}, {Name: "piano"}}, nil, 120, Meter{}); err != nil {
+		t.Fatal(err)
+	}
+	m, err := ReadMIDI(&file)
+	if err != nil || len(m.Notes) != len(want) {
+		t.Fatalf("%v, read %+v, want %+v", err, m.Notes, want)
+	}
+	for i, n := range m.Notes {
+		if w := want[i]; n.MIDI != w.MIDI || n.Second != (w.Line == 1) || math.Abs(n.Start-w.Start) > 1e-3 || math.Abs(n.End-w.End) > 1e-3 || math.Abs(n.Vel-w.Vel) > 0.5/127 {
+			t.Errorf("note %d: read %+v, want %+v", i, n, w)
 		}
 	}
 }
