@@ -230,15 +230,6 @@ transcripts of 904 recordings. A MIDI note-off names no note, so a reader pairs 
 two notes' ends exchanged. The smallest close: a note that meets its own key sounding
 on its line ends the one before it there, or goes to another line, no other note moved.
 
-### Write no track for a line with no note
-
-- Priority: P3
-- Affected files: `midi.go` (`WriteMIDI`)
-
-The bass's track is written whatever it holds, so 501 of those 904 transcripts carry
-one with no note. A line with none is to write no track, the others' channels as they
-are.
-
 ### Walk the notes that start together in an order of their own
 
 - Priority: P2

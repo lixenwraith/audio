@@ -1054,12 +1054,11 @@ func writeSMF(w io.Writer, tracks [][]midiEvent) error {
 	return err
 }
 
-// WriteMIDI writes a transcript as a Standard MIDI File of type 1 at bpm in meter
-// m: a track a line over the bass of its name (melody and under where lines is
-// nil, a note's by RipNote.Second), the melody's first, and the bass's, each on
-// its family's program (midiFamilies), a glide as pitch bend (midiBends), the
-// tempo and a meter other than 4/4 on the first; the hits as a drums track, a
-// sixteenth each on its key or its line's first. A note reads back within half a tick.
+// WriteMIDI writes a transcript as a type 1 Standard MIDI File at bpm in meter m, the
+// tempo and a meter but 4/4 on its first track: a track a line that holds a note, named
+// (melody and under where lines is nil, by RipNote.Second), the bass's last, on its
+// family's program (midiFamilies), a glide as pitch bend (midiBends); the hits as a drums
+// track, a sixteenth each on its key or its line's first. A note reads back to half a tick.
 func WriteMIDI(w io.Writer, notes []RipNote, lines []RipLine, hits []RipHit, bpm int, m Meter) error {
 	if bpm <= 0 {
 		return fmt.Errorf("midi: tempo %d bpm", bpm)
@@ -1073,7 +1072,6 @@ func WriteMIDI(w io.Writer, notes []RipNote, lines []RipLine, hits []RipHit, bpm
 		names = append(names, l.Name)
 	}
 	names = append(names, ripLineNames[2])
-	tracks := make([][]midiEvent, len(names)+1) // each line, the bass, the drums
 	// the melody's channel 1, the next line's 2, the bass's 3 as ever, the rest from 4
 	channel := func(l int) byte {
 		switch {
@@ -1084,19 +1082,6 @@ func WriteMIDI(w io.Writer, notes []RipNote, lines []RipLine, hits []RipHit, bpm
 		}
 		return byte(l)
 	}
-	for l, name := range names {
-		program, ok := midiFamilies[name]
-		if !ok {
-			program = midiInstruments[InstrLead].program
-		}
-		tracks[l] = []midiEvent{midiMeta(0, 0x03, []byte(name)...), midiProgramAt(channel(l), program)}
-	}
-	tracks[0] = append(tracks[0], midiTempoAt(float64(bpm)))
-	if m.Doc() != "" {
-		tracks[0] = append(tracks[0], midiMeta(0, 0x58, m.midi()...))
-	}
-	drums := len(names)
-	tracks[drums] = []midiEvent{midiMeta(0, 0x03, []byte("drums")...)}
 	perSec := float64(bpm) / 60 * midiDivision
 	played := make([][]midiPlayed, len(names))
 	for _, n := range notes {
@@ -1116,17 +1101,27 @@ func WriteMIDI(w io.Writer, notes []RipNote, lines []RipLine, hits []RipHit, bpm
 		}
 		played[l] = append(played[l], midiPlayed{on: on, off: off, end: off, key: byte(n.MIDI), vel: midiVel(n.Vel), bend: n.Bend, bendAt: n.BendAt})
 	}
+	var tracks [][]midiEvent
 	for l, line := range played {
+		if len(line) == 0 {
+			continue
+		}
+		program, ok := midiFamilies[names[l]]
+		if !ok {
+			program = midiInstruments[InstrLead].program
+		}
+		evs := []midiEvent{midiMeta(0, 0x03, []byte(names[l])...), midiProgramAt(channel(l), program)}
 		slices.SortStableFunc(line, func(a, b midiPlayed) int { return cmp.Compare(a.on, b.on) })
 		var reach float64
 		for _, n := range line {
 			reach = max(reach, math.Abs(n.bend))
 		}
 		if reach > 0 {
-			tracks[l] = append(tracks[l], midiBends(channel(l), reach, line)...)
+			evs = append(evs, midiBends(channel(l), reach, line)...)
 		}
-		tracks[l] = append(tracks[l], midiNotes(channel(l), line)...)
+		tracks = append(tracks, append(evs, midiNotes(channel(l), line)...))
 	}
+	struck := []midiEvent{midiMeta(0, 0x03, []byte("drums")...)}
 	for _, h := range hits {
 		if h.Drum < 0 || h.Drum >= DrumCount || h.Drum == InstrClap || h.Start < 0 {
 			return fmt.Errorf("midi: a hit at %.3fs of drum %d: want a kick, snare, hihat, tom or cymbal at or after 0s", h.Start, h.Drum)
@@ -1138,9 +1133,19 @@ func WriteMIDI(w io.Writer, notes []RipNote, lines []RipLine, hits []RipHit, bpm
 			}
 			key = byte(h.Key)
 		}
-		tracks[drums] = append(tracks[drums], midiNoteOn(on, midiDrums, key, midiVel(h.Vel)), midiNoteOff(on+midiDivision/StepsPerBeat, midiDrums, key))
+		struck = append(struck, midiNoteOn(on, midiDrums, key, midiVel(h.Vel)), midiNoteOff(on+midiDivision/StepsPerBeat, midiDrums, key))
 	}
-	return writeSMF(w, tracks[:drums+min(len(hits), 1)])
+	if len(hits) > 0 {
+		tracks = append(tracks, struck)
+	}
+	if len(tracks) == 0 {
+		tracks = [][]midiEvent{nil}
+	}
+	tracks[0] = append(tracks[0], midiTempoAt(float64(bpm)))
+	if m.Doc() != "" {
+		tracks[0] = append(tracks[0], midiMeta(0, 0x58, m.midi()...))
+	}
+	return writeSMF(w, tracks)
 }
 
 // midi is the meter as a time signature's bytes: its beats, its note's power of

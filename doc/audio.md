@@ -1098,8 +1098,8 @@ starts, the key named as the analysis names it (`keyOver`) over its notes'
 pitch classes, the bars' too, and a note outside
 E1 to C7 dropped; each line plays on the shipped voice its program plays on
 (`MIDIScore.Voices`, through §8's table). `WriteMIDI` writes a transcript the
-other way, a track a line on its family's program and the drums on the drum
-channel at the rip's tempo, a hit on its key or its line's first, a note's glide
+other way, a track a line that holds a note on its family's program and the drums
+on the drum channel at the rip's tempo, a hit on its key or its line's first, a note's glide
 as pitch bend (§8), to correct in a sequencer. The song a rip
 compresses into carries the recording's tuning (`SongDef.Tuning`), and the
 engine plays or renders it there (`AudioEngine.SetTuning`), as a voice fit
