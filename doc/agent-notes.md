@@ -1136,6 +1136,12 @@ that a document now states, and link the document instead.
   time and pitch, took more false names than `foldThin` where a guitar, a bass
   and a piano play, and robbed a wind among a guitar's notes of its own: read a
   rule on lists that hold every player.
+- **A floor under a line's notes is read on a part that plays little.** On lists
+  where every player plays throughout, a rule that takes a line's few notes looks
+  free. On phrases of three to six notes in a band, where the notes model named 68
+  of 100 of a wind's right, a floor of three notes or 3 % left 39; one of eight took
+  more of such parts still, until it asked how surely the notes were named, which
+  parts them from a player who is not there (`rareSure`).
 - **A note refused where the notes are laid moves no other.** A note's
   brightness leaves out a partial another note under its window shares, the
   grid's cues and the notes' lag read every note, and a line's voice is its
@@ -1197,6 +1203,12 @@ that a document now states, and link the document instead.
   `Close`: 8 that did so before thin lines were folded, told another player by
   what the stream heard, and 4 of a line one note over the count in one rip and
   not in the other. The deal is the same (`foldThin`), the notes it counts are not.
+- **A test of a stream's end needs a note that freezes on another line than it
+  ends on.** With every note frozen on its own,
+  `TestRipStreamEndsOnTheOfflinePlayers` passed over a `Close` that deals nothing
+  again, one that writes over the bars given before, and a read without the notes
+  its window let go (`past`). A note alone in reach as its bar freezes, with one
+  of its line to come, is such a scene.
 - **The decoders read a frame's onset strength against the loudest heard, so
   they read a copy.** `decode` renormalizes the analysis's flux at every read
   (`RipStream.flux`); done in place, what `Frames` gives would depend on the

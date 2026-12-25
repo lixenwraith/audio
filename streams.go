@@ -192,14 +192,17 @@ func streams(notes []ripNote, hop float64, lead LeadRule) []ripNote {
 	return notes
 }
 
-// A player's line is thin about a note where it holds no more than thinNotes of
-// the notes told who plays them that start within thinReach seconds of it, or no
-// more than thinShare of them: a name the front end gives now and then to notes
-// another plays.
+// A player's line is thin about a note where it holds one of the notes told who plays
+// them that start within thinReach seconds of it, or thinShare of them; and where it
+// holds rareNotes at most, or rareShare, if those take no more than rareShare of all the
+// notes' time and were said to be its player's by less than rareSure of their sound on
+// average: a name given now and then to another's notes, less surely than to a small part.
 const (
 	thinReach = 10.0
-	thinNotes = 3
-	thinShare = 0.03
+	thinShare = 0.01
+	rareNotes = 8
+	rareShare = 0.08
+	rareSure  = 0.7
 )
 
 // foldThin is each note's family once a line thin about a note has given it to
@@ -215,19 +218,32 @@ func foldThin(notes []ripNote, family []int, hop float64) []int {
 		}
 	}
 	slices.SortFunc(told, func(i, j int) int { return notes[i].start - notes[j].start })
-	var count [len(RipFamilies)]int // each family's notes in reach, those of told[from:upto]
-	from, upto, reach := 0, 0, int(thinReach/hop)
+	var count [len(RipFamilies)]int    // each family's notes in reach, those of told[from:upto]
+	var sounds [len(RipFamilies)]int   // the frames those sound, total every family's
+	var sure [len(RipFamilies)]float64 // the shares of their sound said to be its, summed
+	from, upto, total, reach := 0, 0, 0, int(thinReach/hop)
+	counted := func(i, by int) { // note i comes in reach, by 1, or leaves it, by -1
+		k, long := family[i], max(notes[i].end-notes[i].start, 1)
+		count[k] += by
+		sounds[k] += by * long
+		total += by * long
+		sure[k] += float64(by) * notes[i].said[k]
+	}
 	thin := func(k int) bool {
-		return count[k] <= thinNotes || float64(count[k]) <= thinShare*float64(upto-from)
+		n, all := float64(count[k]), float64(upto-from)
+		if count[k] <= 1 || n <= thinShare*all {
+			return true
+		}
+		return (count[k] <= rareNotes || n <= rareShare*all) && float64(sounds[k]) <= rareShare*float64(total) && sure[k] < rareSure*n
 	}
 	sung, player := slices.Index(RipFamilies[:], "voice"), slices.Clone(family)
 	for _, i := range told {
 		n := notes[i]
 		for ; upto < len(told) && notes[told[upto]].start-n.start <= reach; upto++ {
-			count[family[told[upto]]]++
+			counted(told[upto], 1)
 		}
 		for ; n.start-notes[told[from]].start > reach; from++ {
-			count[family[told[from]]]--
+			counted(told[from], -1)
 		}
 		if family[i] == sung || !thin(family[i]) {
 			continue

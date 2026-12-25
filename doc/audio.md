@@ -1440,11 +1440,14 @@ dealt to the lines by who plays them (`players`), the registers, which the bars'
 cues read, left as they are: a note's player is the family of its highest share,
 sure or not, and each player heard a line, as many as there are; a note told
 nothing goes to the line of the told note that starts nearest it. A name given now
-and then to notes another plays makes no line (`foldThin`): of the notes told that
-start within 10 s of one, either side, where its family has three or fewer, or 3 %
-or fewer, that line is thin there, and the note goes to the player it was said to
-be next of those not thin there, or, said to be none of them, to their nearest
-note's, a second counting as an octave. A singer's notes stay, as little of a sung
+and then to notes another plays makes no line (`foldThin`). Of the notes told that
+start within 10 s of one, either side, a line is thin there where it holds one, or
+1 %. It is thin too where it holds eight at most, or 8 %, if those take no more than
+8 % of all the notes' time and were said to be its player's by less than 0.7 of their
+sound on average: a part that plays little is named surely, a player who is not there
+is not. The note then goes to the player it was said to be next of those not thin
+there, or, said to be none of them, to their nearest note's, a second counting as an
+octave. A singer's notes stay, as little of a sung
 line is found, and so does a note about which every line is thin. A bass's line is
 the bass, empty where none is heard; every other is a line over it (`Rip.Lines`,
 named by its family), the one the lead rule names first, the melody (by default the

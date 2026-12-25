@@ -620,48 +620,112 @@ func said(shares map[string]float64) []float64 {
 	return s
 }
 
+// told is n notes of a pitch, one every so many frames from a frame on, each
+// sounding long frames and said to be played as shares has it
+func told(n, from, every, long, midi int, shares map[string]float64) (out []ripNote) {
+	for i := range n {
+		at := from + i*every
+		out = append(out, ripNote{start: at, end: at + long, midi: midi, strength: 0.5, said: said(shares)})
+	}
+	return out
+}
+
+// thinBand is a guitar's 30 notes and a piano's 20 from a frame on, 20 frames each,
+// every one within thinReach of the others
+func thinBand(from int) []ripNote {
+	return slices.Concat(told(30, from, 25, 20, 50, map[string]float64{"guitar": 0.9}), told(20, from, 40, 20, 70, map[string]float64{"piano": 0.9}))
+}
+
+// blown is a wind's notes, one every 25 frames from a frame on, each sounding long
+// frames and said to be a wind's by its share of sure, a piano's by the rest
+func blown(from, long int, sure ...float64) (out []ripNote) {
+	for i, s := range sure {
+		out = append(out, told(1, from+25*i, 0, long, 80, map[string]float64{"winds": s, "piano": 1 - s})...)
+	}
+	return out
+}
+
+// dealt checks that the notes of end on the line of want, dealt to the players
+// beside others and those a live rip froze before
+func dealt(t *testing.T, what string, of, others, past []ripNote, want string) {
+	t.Helper()
+	_, m, lines := players(nil, slices.Concat(of, others), past, RipFrameSec, LeadSung)
+	if len(m) != len(of)+len(others) {
+		t.Errorf("%s: %d notes of %d", what, len(m), len(of)+len(others))
+	}
+	for _, n := range m[:len(of)] {
+		if got := lines[n.line]; got != want {
+			t.Errorf("%s: the one at frame %d on the %s's line, want the %s's", what, n.start, got, want)
+		}
+	}
+}
+
 // TestAThinLineGivesItsNotesToTheNextPlayer: a wind's three notes among a guitar's
 // and a piano's go to the player they were said to be next of those who play there,
-// or to the nearest note's where they were said to be neither, and so do six of
-// some 250. In reach of the wind's own line, heard now or before a live rip's window,
-// they stay, as a singer's do, and as all do where nobody plays more than three.
+// or to the nearest note's where they were said to be neither. In reach of the
+// wind's own line, heard now or before a live rip's window, they stay, as a
+// singer's do, and as one does where nobody plays more.
 func TestAThinLineGivesItsNotesToTheNextPlayer(t *testing.T) {
-	notes := func(n, from, every, midi int, shares map[string]float64) (out []ripNote) {
-		for i := range n {
-			out = append(out, ripNote{start: from + i*every, end: from + 20 + i*every, midi: midi, strength: 0.5, said: said(shares)})
-		}
-		return out
-	}
-	guitar, wind := map[string]float64{"guitar": 0.9}, map[string]float64{"winds": 0.4, "synth": 0.3, "piano": 0.2, "guitar": 0.1}
-	neither, singer := map[string]float64{"winds": 0.6, "synth": 0.4}, map[string]float64{"voice": 0.5, "piano": 0.4}
-	band := slices.Concat(notes(30, 0, 25, 50, guitar), notes(20, 0, 40, 70, map[string]float64{"piano": 0.9}))
-	reach := int(math.Floor(thinReach / RipFrameSec))
+	wind, neither := map[string]float64{"winds": 0.4, "synth": 0.3, "piano": 0.2, "guitar": 0.1}, map[string]float64{"winds": 0.6, "synth": 0.4}
+	three := func(midi int, shares map[string]float64) []ripNote { return told(3, 0, 200, 20, midi, shares) }
+	band, reach := thinBand(0), int(math.Floor(thinReach/RipFrameSec))
 	for _, c := range []struct {
 		what             string
 		of, others, past []ripNote
 		want             string
 	}{
-		{"a wind's three", notes(3, 0, 200, 80, wind), band, nil, "piano"},
-		{"a wind's three, its line out of reach", notes(3, 0, 200, 80, wind), slices.Concat(band, notes(12, 401+reach, 5, 84, wind)), nil, "piano"},
-		{"three said to be neither, high", notes(3, 0, 200, 80, neither), band, nil, "piano"},
-		{"three said to be neither, low", notes(3, 0, 200, 45, neither), band, nil, "guitar"},
-		{"a wind's six of some 250", notes(6, 0, 100, 80, wind), slices.Repeat(band, 5), nil, "piano"},
-		{"a wind's six of some 50", notes(6, 0, 100, 80, wind), band, nil, "winds"},
-		{"a wind's three in reach of its line", notes(3, 0, 200, 80, wind), slices.Concat(band, notes(4, reach-3, 1, 84, wind)), nil, "winds"},
-		{"a wind's three after its line froze", notes(3, 0, 200, 80, wind), band, notes(4, 400-reach, 1, 84, wind), "winds"},
-		{"a singer's three", notes(3, 0, 200, 80, singer), band, nil, "voice"},
-		{"three where nobody plays more", notes(3, 0, 200, 80, wind), notes(3, 0, 200, 50, guitar), nil, "winds"},
+		{"a wind's three", three(80, wind), band, nil, "piano"},
+		{"a wind's three, its line out of reach", three(80, wind), slices.Concat(band, told(12, 401+reach, 5, 20, 84, wind)), nil, "piano"},
+		{"three said to be neither, high", three(80, neither), band, nil, "piano"},
+		{"three said to be neither, low", three(45, neither), band, nil, "guitar"},
+		{"a wind's three in reach of its line", three(80, wind), slices.Concat(band, told(4, reach-3, 1, 20, 84, wind)), nil, "winds"},
+		{"a wind's three after its line froze", three(80, wind), band, told(4, 400-reach, 1, 20, 84, wind), "winds"},
+		{"a singer's three", three(80, map[string]float64{"voice": 0.5, "piano": 0.4}), band, nil, "voice"},
+		{"one where nobody plays more", told(1, 0, 0, 20, 80, wind), told(1, 0, 0, 20, 50, map[string]float64{"guitar": 0.9}), nil, "winds"},
 	} {
-		_, m, lines := players(nil, slices.Concat(c.of, c.others), c.past, RipFrameSec, LeadSung)
-		if len(m) != len(c.of)+len(c.others) {
-			t.Errorf("%s: %d notes of %d", c.what, len(m), len(c.of)+len(c.others))
-		}
-		for _, n := range m[:len(c.of)] {
-			if got := lines[n.line]; got != c.want {
-				t.Errorf("%s: the one at frame %d on the %s's line, want the %s's", c.what, n.start, got, c.want)
-			}
-		}
+		dealt(t, c.what, c.of, c.others, c.past, c.want)
 	}
+}
+
+// TestALineIsThinByHowManyNotesItHolds: a wind's one note goes to the piano's line
+// however long it sounds and surely it is the wind's, and so do three of some 300,
+// 1%, where two stay, or four of 300. Short and named unsurely, eight go, or 20 of
+// 270, 8%, where nine stay, or 30 of 280.
+func TestALineIsThinByHowManyNotesItHolds(t *testing.T) {
+	for _, c := range []struct {
+		n, bands, long int
+		sure           float64
+		want           string
+	}{
+		{1, 1, 60, 0.95, "piano"}, {2, 1, 60, 0.95, "winds"}, {3, 6, 60, 0.95, "piano"}, {4, 6, 60, 0.95, "winds"},
+		{8, 1, 4, 0.6, "piano"}, {9, 1, 4, 0.6, "winds"}, {20, 5, 4, 0.6, "piano"}, {30, 5, 4, 0.6, "winds"},
+	} {
+		dealt(t, fmt.Sprintf("%d of %d, %.2f a wind's", c.n, c.n+50*c.bands, c.sure), blown(0, c.long, slices.Repeat([]float64{c.sure}, c.n)...), slices.Repeat(thinBand(0), c.bands), nil, c.want)
+	}
+}
+
+// TestALineIsThinByHowLongItSounds: three notes named unsurely go to the piano's
+// line where they hold 8% of the time the notes in reach sound or less, and stay
+// where they hold more; what the wind played long before their reach is not counted.
+func TestALineIsThinByHowLongItSounds(t *testing.T) {
+	unsure := []float64{0.6, 0.6, 0.6}
+	dealt(t, "three of 28 frames, 7.7% of the time", blown(0, 28, unsure...), thinBand(0), nil, "piano")
+	dealt(t, "three of 30, 8.3%", blown(0, 30, unsure...), thinBand(0), nil, "winds")
+	dealt(t, "three of 28, long ones out of reach", blown(2000, 28, unsure...), slices.Concat(blown(0, 90, unsure...), thinBand(2000)), nil, "piano")
+}
+
+// TestALineIsThinByHowSurelyItIsNamed: three short notes go to the piano's line where
+// they were said to be a wind's by less than 0.7 of their sound on average, the surest
+// with them, and stay where by more, the least sure with them; what the wind played
+// surely before their reach is not counted.
+func TestALineIsThinByHowSurelyItIsNamed(t *testing.T) {
+	for _, c := range []struct {
+		sure []float64
+		want string
+	}{{[]float64{0.65, 0.65, 0.65}, "piano"}, {[]float64{0.75, 0.75, 0.75}, "winds"}, {[]float64{0.95, 0.55, 0.55}, "piano"}, {[]float64{0.95, 0.95, 0.55}, "winds"}} {
+		dealt(t, fmt.Sprintf("three said to be a wind's by %v", c.sure), blown(0, 4, c.sure...), thinBand(0), nil, c.want)
+	}
+	dealt(t, "three by 0.65, sure ones out of reach", blown(2000, 4, 0.65, 0.65, 0.65), slices.Concat(blown(0, 4, 0.95, 0.95, 0.95), thinBand(2000)), nil, "piano")
 }
 
 // TestRipKeepsABassLineThatClimbs: a bass line on F3 and G3, above the E3 the
