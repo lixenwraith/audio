@@ -490,9 +490,9 @@ that a document now states, and link the document instead.
   second pass's fragments cost the pad test's melody two hundredths against the
   solo pass, so that guard allows five.
 - The first and second pitch paths swap roles on a held dyad: the louder note
-  changes hands from frame to frame, so each line hears a trill where the
+  changes hands from frame to frame, so each path hears a trill where the
   music holds a chord, and two fitted voices play it as two instruments
-  alternating. Assign concurrent notes to lines by pitch order (`uncross`).
+  alternating. Hence `streams` parts both paths' notes into lines anew.
 - The sequencer's range is 80 to 200 bpm and the tempo decoder folds into it, so
   a piece played under 80 reads at twice its tempo while the same piece sped
   past 80 reads at its own: one piece on two metrical levels. A `Grid` with a
@@ -651,7 +651,7 @@ that a document now states, and link the document instead.
   its loop plays can read wrong against it. Count both, and the bar, which drift
   leaves alone.
 - **A change that must not move the rip is held by a digest of rips.** A scratch
-  program: every WAV of a rendered corpus (stapes' `corpus <dir> 48 8 aug gen
+  program: every WAV of a rendered corpus (stapes' `corpus <dir> 48 8 aug
   meters`) ripped through the analysis and through random weights of `FrameSpec`
   cut to the heads before the change, offline and streamed, each rip's JSON
   hashed. Runs of its rips through the analysis give one digest each, as do runs

@@ -229,7 +229,7 @@ kind says nothing of the line.
 one frame as its unstable sort leaves the order the decoders hand them in; a
 note joins the line of the note walked before it with no change of line, so the
 parting follows that order where no cost ties. On stapes' `corpus <dir> 48 8
-aug gen meters` through the analysis, offline and streamed, a walk by pitch at a
+aug meters` through the analysis, offline and streamed, a walk by pitch at a
 shared start parts many rips otherwise, and so does a stable sort. The smallest
 close: an order the notes alone set, chosen by the lines' agreement with the
 corpus labels (`MatchNotes`).
@@ -389,8 +389,9 @@ running engine's cache holds.
 
 What the phrases of vif's bank wanted and a pattern cannot say, a line each:
 
-- a track that plays a struck sound of its own, a tom, a cymbal or an open
-  hat: the kit is four drums, and `SetKit` binds them for the whole engine;
+- a track that plays a struck sound of its own, as an open hat: the kit is
+  eight drums, a tom and three cymbals among them, and `SetKit` binds them for
+  the whole engine;
 - a pattern of vif's bank that names a voice its own sound document adds (a
   bell, a bowed line, an acid voice): `LoadPatternsTOML` resolves instruments
   before those voices are registered, so that bank plays the model's five;
