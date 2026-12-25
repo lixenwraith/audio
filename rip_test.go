@@ -3549,25 +3549,91 @@ func TestABarPlaysInTheMeterAndTempoItNames(t *testing.T) {
 	}
 }
 
+// paced is a rip at bpm whose bars of 4/4 last secs, each beat on the frame it falls
+// nearest, and pacedSong its song with the tempo each bar names, "" for none
+func paced(bpm int, secs ...float64) *Rip {
+	r, at := &Rip{BPM: bpm, Root: DefaultRootNote, Scale: ScaleMajor, Bars: make([]RipBar, len(secs)), Beats: []float64{0}}, 0.0
+	for _, s := range secs {
+		for j := range BeatsPerBar {
+			r.Beats = append(r.Beats, math.Round((at+s*float64(j+1)/BeatsPerBar)/RipFrameSec)*RipFrameSec)
+		}
+		at += s
+	}
+	return r
+}
+
+func pacedSong(r *Rip) (song *SongDef, words []string) {
+	_, song = r.Song("paced", [RipParts][]int{})
+	for _, bar := range song.Bars {
+		words = append(words, strings.Join(bar[:len(bar)-MusicSlots], " "))
+	}
+	return song, words
+}
+
 // TestARipsSongNamesTheTempoWhereItsBarsMove: a rip whose bars slow by a
 // tenth names the slowed bar's tempo and the recovered one's, and none for a
 // bar within three per cent
 func TestARipsSongNamesTheTempoWhereItsBarsMove(t *testing.T) {
-	r := &Rip{BPM: 120, Root: DefaultRootNote, Scale: ScaleMajor, Bars: make([]RipBar, 4), Beats: make([]float64, 17)}
-	secs := []float64{2, 2.02, 2.2, 2}
-	for b, s := range secs {
-		for j := range 4 {
-			r.Beats[4*b+j+1] = r.Beats[4*b+j] + s/4
-		}
-		r.Bars[b].Bass = []Step{{Pos: 0, Vel: 1}}
-	}
-	_, song := r.Song("rub", [RipParts][]int{nil, nil, {0, 0, 0, 0}})
-	var words []string
-	for _, bar := range song.Bars {
-		words = append(words, strings.Join(bar[:len(bar)-MusicSlots], " "))
-	}
-	if !slices.Equal(words, []string{"", "", "109bpm", "120bpm"}) {
+	if _, words := pacedSong(paced(120, 2, 2.02, 2.2, 2)); !slices.Equal(words, []string{"", "", "109bpm", "120bpm"}) {
 		t.Errorf("bar words %q", words)
+	}
+}
+
+// TestARipsSongHoldsATempoPastTheRangeAtItsBound: a bar of the recording slower than
+// the sequencer plays takes MinBPM in the rip's song and one faster MaxBPM, neither
+// the tempo last named, which lies farther off
+func TestARipsSongHoldsATempoPastTheRangeAtItsBound(t *testing.T) {
+	for _, c := range []struct {
+		bpm, past int
+		want      string
+	}{{44, 36, "40bpm"}, {190, 230, "200bpm"}} {
+		if _, words := pacedSong(paced(c.bpm, 240/float64(c.bpm), 240/float64(c.past))); !slices.Equal(words, []string{"", c.want}) {
+			t.Errorf("a bar at %d after one at %d: bar words %q, want the second's %s", c.past, c.bpm, words, c.want)
+		}
+	}
+}
+
+// TestARipsSongKeepsTheRecordingsTime: each bar at the time its tempo says, a rip's
+// song holds every bar line within twice ripSongStray of the recording's. Between two
+// whole tempos it takes the one on either side by turns, some bars each, at a whole
+// one no bar names any, and where the tempo moves under ripSongTempo a bar names what
+// its line needs.
+func TestARipsSongKeepsTheRecordingsTime(t *testing.T) {
+	const bars = 80
+	for _, c := range []struct {
+		what  string
+		tempo func(bar float64) float64
+		turns []string // the tempos named by turns, any where nil
+		most  int      // bars that name one
+	}{
+		{"between two whole tempos", func(float64) float64 { return 137.2 }, []string{"138bpm", "137bpm"}, bars / 8},
+		{"at a whole tempo", func(float64) float64 { return 137 }, nil, 0},
+		{"where the tempo moves", func(bar float64) float64 { return 120 + 3*math.Sin(bar/3) }, nil, bars},
+	} {
+		var secs []float64
+		for b := range bars {
+			secs = append(secs, 240/c.tempo(float64(b)))
+		}
+		r := paced(int(math.Round(c.tempo(0))), secs...)
+		song, words := pacedSong(r)
+		words = slices.DeleteFunc(words, func(w string) bool { return w == "" })
+		if len(words) > c.most || c.turns != nil && len(words) < 2 {
+			t.Errorf("%s: %d bars of %d name a tempo, want %d at most: %v", c.what, len(words), bars, c.most, words)
+		}
+		for i, w := range words {
+			if c.turns != nil && w != c.turns[i%len(c.turns)] {
+				t.Errorf("%s: the tempos named are %v, want %v by turns", c.what, words, c.turns)
+				break
+			}
+		}
+		line, worst := 0.0, 0.0
+		for b, h := range song.Heads() {
+			line += 240 / float64(h.BPM)
+			worst = math.Max(worst, math.Abs(line-r.Beats[(b+1)*BeatsPerBar]))
+		}
+		if worst > 2*ripSongStray {
+			t.Errorf("%s: a bar line %.0f ms off the recording's", c.what, 1000*worst)
+		}
 	}
 }
 
