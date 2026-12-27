@@ -39,7 +39,7 @@ type RipParams struct {
 	Jump          float64 `toml:"jump"`           // the pitch track's cost per semitone moved
 	Switch        float64 `toml:"switch"`         // its cost of a note starting or ending
 	Retrigger     float64 `toml:"retrigger"`      // the fraction of a note's peak salience it dips under before a rise is a new note
-	MinNote       float64 `toml:"min_note"`       // seconds a note lasts at least
+	MinNote       float64 `toml:"min_note"`       // seconds a note lasts at least, but a piano's or a singer's where MinPiano or MinSung says another
 	SecondVoice   float64 `toml:"second_voice"`   // the strength, against the melody's, a second voice in its register is kept from; 0 hears one; the harness's alone
 	Compress      float64 `toml:"compress"`       // the power the harmonic spectrum is raised to before the salience, under one to flatten the partials saturation piles on a note; one leaves it; the harness's alone
 	Cross         float64 `toml:"cross"`          // what the first melody line pays a frame to be the quieter of the two; the lead changes hands over a longer rest or crossing; the harness's alone
@@ -82,6 +82,11 @@ type RipParams struct {
 	// top where a kind's set names one; 0 writes every key. It is no gene: a
 	// search never moves it
 	HighestKey int `toml:"highest_key,omitempty" json:",omitempty"`
+	// MinPiano and MinSung are the seconds a piano's and a singer's note lasts at
+	// least, where the front end says who plays each pitch; zero holds it to
+	// MinNote, as every other player's
+	MinPiano float64 `toml:"min_piano,omitempty" json:",omitempty"`
+	MinSung  float64 `toml:"min_sung,omitempty" json:",omitempty"`
 }
 
 // ripDrumsPerMinute is the least a drum strikes to be part of the music, ripLineNote
@@ -142,6 +147,8 @@ var ripGenes = []ripGene{
 	{"switch", 0.1, 0.8, func(p *RipParams) *float64 { return &p.Switch }},
 	{"retrigger", 0.2, 0.7, func(p *RipParams) *float64 { return &p.Retrigger }},
 	{"min_note", 0.03, 0.15, func(p *RipParams) *float64 { return &p.MinNote }},
+	{"min_piano", 0, 0.15, func(p *RipParams) *float64 { return &p.MinPiano }},
+	{"min_sung", 0, 0.2, func(p *RipParams) *float64 { return &p.MinSung }},
 	{"second_voice", 0, 0.9, func(p *RipParams) *float64 { return &p.SecondVoice }},
 	{"compress", 0.3, 1, func(p *RipParams) *float64 { return &p.Compress }},
 	{"cross", 0, 0.02, func(p *RipParams) *float64 { return &p.Cross }},
@@ -3998,13 +4005,55 @@ func (r register) renews(t, s int, p RipParams) bool {
 	return r.struck(t, s, p) && float64(f.head(f.Strike, t, r.lo+s)) >= p.StrikeAgain && !f.stronger(t, r.lo+s, f.Pitches().Min, -2, -1, 1, 2)
 }
 
-// until is the frame a note of state s struck at t ends on: after MinNote, where
-// its salience falls under Voicing of the reference or its release peaks over
-// Release, or where a sure strike renews it, past StrikeGap, or within MinNote
-// where it is the surer of the two: a pitch struck twice at once is one note
+// least is the frames a note of pitch midi struck at t lasts at least: MinPiano's
+// or MinSung's where that is set and the front end says a piano or a singer plays
+// the pitch over MinNote of frames from t, MinNote's else
+func (f *RipFrames) least(t, midi int, p RipParams) int {
+	frames := func(s float64) int { return max(int(s/f.Hop), 1) }
+	if p.MinPiano > 0 || p.MinSung > 0 {
+		switch by := f.playedBy(t, midi, frames(p.MinNote)); {
+		case by == "piano" && p.MinPiano > 0:
+			return frames(p.MinPiano)
+		case by == "voice" && p.MinSung > 0:
+			return frames(p.MinSung)
+		}
+	}
+	return frames(p.MinNote)
+}
+
+// playedBy is the family of the highest share in what the front end said plays
+// pitch midi over n frames from t, each frame weighed by the pitch's salience
+// there; "" where it was told of no frame
+func (f *RipFrames) playedBy(t, midi, n int) string {
+	if f.Voices == nil {
+		return ""
+	}
+	names, cell := len(RipFamilies)-1, midi-f.Pitches().Min
+	var said [len(RipFamilies)]float64
+	for u := max(t, 0); u < min(t+n, f.frames()); u++ {
+		k := slices.Index(f.VoiceAt[u*RipVoiceCells:][:RipVoiceCells], uint8(cell))
+		if k < 0 {
+			continue
+		}
+		w := float64(f.Salience[f.cell(u, midi)])
+		for j, b := range f.Voices[(u*RipVoiceCells+k)*RipVoiceSize:][:names] {
+			said[j] += w * float64(b)
+		}
+	}
+	top := slices.Max(said[:names])
+	if top == 0 {
+		return ""
+	}
+	return RipFamilies[slices.Index(said[:names], top)]
+}
+
+// until is the frame a note of state s struck at t ends on: past the shortest it
+// may last (least), where its salience falls under Voicing of the reference or its
+// release peaks over Release, or where a sure strike renews it, past StrikeGap, or
+// within that shortest where it is the surer: a pitch struck twice at once is one note
 func (r register) until(t, s int, p RipParams) int {
 	f := r.f
-	T, short, gap := f.frames(), max(int(p.MinNote/f.Hop), 1), int(p.StrikeGap/f.Hop)
+	T, short, gap := f.frames(), f.least(t, r.lo+s, p), int(p.StrikeGap/f.Hop)
 	surer := func(u int) bool { return f.head(f.Strike, u, r.lo+s) > f.head(f.Strike, t, r.lo+s) }
 	end := t + 1
 	for end < T && !(r.renews(end, s, p) && (end-t < short && surer(end) || end-t >= gap)) &&
@@ -4026,9 +4075,9 @@ func (f *RipFrames) strikes(lo, hi int, p RipParams, tr *ripTrace) []ripNote {
 		}
 		return nil
 	}
-	T, short, gap := f.frames(), max(int(p.MinNote/f.Hop), 1), int(p.StrikeGap/f.Hop)
+	T, gap := f.frames(), int(p.StrikeGap/f.Hop)
 	sounds := func(t, s int) bool {
-		for u := t; u < min(t+short, T); u++ {
+		for u, end := t, min(t+f.least(t, r.lo+s, p), T); u < end; u++ {
 			if r.sal(u, s) >= p.StrikeHold*r.ref {
 				return true
 			}
@@ -4045,7 +4094,7 @@ func (f *RipFrames) strikes(lo, hi int, p RipParams, tr *ripTrace) []ripNote {
 				continue
 			}
 			end := r.until(t, s, p)
-			if end-t >= short {
+			if end-t >= f.least(t, r.lo+s, p) {
 				last = t
 				n := r.note(t, end, s)
 				if f.Velocity != nil {
@@ -4150,7 +4199,7 @@ func (f *RipFrames) stood(a, b, midi int) (cents, err float64) {
 // this one named a frame before (oneFrequency), the note sounds on there, and
 // only a sure strike starts another. A reading that surely jumps ends the note.
 func (r register) glides(notes []ripNote, p RipParams, sure, released func(t, midi int) bool) []ripNote {
-	f, T, short := r.f, r.f.frames(), max(int(p.MinNote/r.f.Hop), 1)
+	f, T := r.f, r.f.frames()
 	voiced := func(t, midi int) bool {
 		return f.Pitches().Holds(midi) && float64(f.Salience[f.cell(t, midi)]) >= p.Voicing*r.ref
 	}
@@ -4272,6 +4321,7 @@ func (r register) glides(notes []ripNote, p RipParams, sure, released func(t, mi
 			}
 			sound = append(sound, ripVisit{midi: to, start: end})
 		}
+		short := f.least(n.start, n.midi, p)
 		for k := range sound {
 			f.rest(&sound[k], short, min(ripStill, ripSlide*f.Hop*float64((sound[k].end-sound[k].start)/2)))
 			held[sound[k].midi] = append(held[sound[k].midi], sound[k])
@@ -4286,7 +4336,7 @@ func (r register) glides(notes []ripNote, p RipParams, sure, released func(t, mi
 // from where the sound last rested, their errors counted, is a step that landed
 // and starts a note; the visits that pass belong to the note they follow,
 // or the first, as its glide and its scoop. Each has the velocity the sound was
-// struck with, and lasts MinNote at least.
+// struck with, and lasts short frames at least.
 func (r register) parted(struck ripNote, sound []ripVisit, short int) []ripNote {
 	var out []ripNote
 	from, last := 0, -1

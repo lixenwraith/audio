@@ -220,6 +220,19 @@ saw no labeled note lost; it goes by 31 January 2027 where no installed set name
 one. Left open: a rule by a note's own family inside a mix, where the recording's
 kind says nothing of the line.
 
+### Give a piano and a singer a shortest note of their own
+
+- Priority: P2
+- Affected files: `rip.go` (`least`, `RipParams.MinPiano`, `RipParams.MinSung`)
+
+A rip holds every player's notes to `min_note` unless its set names a piano's
+shortest or a singer's (`min_piano`, `min_sung`, [Audio
+§9](audio.md#9-ripping-a-recording)). The reading that decides whether they stay is
+stapes' on its lists of mixes, taken the day it holds this version, with sets that
+name 0.0383 and 0.1312: they go by 31 December 2026 where no installed set names
+one. Left open: a piano's ends under strings, which fell by labels that take a
+note's length from the score.
+
 ### Walk the notes that start together in an order of their own
 
 - Priority: P2

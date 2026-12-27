@@ -1001,6 +1001,51 @@ func TestAPitchStruckTwiceAtOnceIsOneNote(t *testing.T) {
 	}
 }
 
+// TestAPianoAndASingerHaveAShortestNoteOfTheirOwn: where a set names them, a note
+// the front end says a piano plays may be shorter than MinNote, and one it says a
+// singer does lasts longer or, as a strike a judge brings back, is none; any other
+// player's is held to MinNote, as is one told nothing and one whose own is 0.
+func TestAPianoAndASingerHaveAShortestNoteOfTheirOwn(t *testing.T) {
+	const at, midi = 100, 60
+	unset := DefaultRipParams() // MinNote is 5 frames, the set's MinPiano 3 and MinSung 11
+	set, err := LoadRipParams([]byte("[rip]\nmin_piano = 0.0383\nmin_sung = 0.1312\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	pianos, singers := set, set
+	pianos.MinSung, singers.MinPiano = 0, 0
+	for _, c := range [...]struct {
+		player              string
+		p                   RipParams
+		sounds, lasts, back int // frames its pitch sounds, those its note has as struck and as a judge brings it back, 0 for none
+	}{{"piano", set, 4, 4, 4}, {"voice", set, 8, 11, 0}, {"guitar", set, 4, 5, 0}, {"guitar", set, 8, 8, 8}, {"", set, 4, 5, 0},
+		{"piano", unset, 4, 5, 0}, {"voice", unset, 8, 8, 8}, {"piano", singers, 4, 5, 0}, {"voice", pianos, 4, 5, 0}} {
+		for _, cents := range []bool{false, true} {
+			f := accFrames(200, []ripNote{{start: 0, end: 200, midi: 67}, {start: at, end: at + c.sounds, midi: midi}}, nil)
+			if cents {
+				f.Cents, f.CentsError = make([]float32, len(f.Salience)), slices.Repeat([]float32{5}, len(f.Salience))
+			}
+			f.VoiceAt, f.Voices = slices.Repeat([]uint8{255}, 200*RipVoiceCells), make([]uint8, 200*RipVoiceCells*RipVoiceSize)
+			for u := range 200 {
+				if k := slices.Index(RipFamilies[:], c.player); k >= 0 {
+					f.VoiceAt[u*RipVoiceCells], f.Voices[u*RipVoiceCells*RipVoiceSize+k] = midi-RipMinMIDI, 255
+				}
+			}
+			want := [][3]int{{67, 0, 200}, {midi, at, at + c.lasts}}
+			if got := played(f.strikes(RipBassTop, RipMaxMIDI, c.p, nil)); !slices.Equal(got, want) {
+				t.Errorf("%q sounding %d frames, min_piano %v, min_sung %v, cents %v: notes (midi, start, end) %v, want %v", c.player, c.sounds, c.p.MinPiano, c.p.MinSung, cents, got, want)
+			}
+			n, back := &accNote{ripNote: ripNote{start: at, midi: midi}}, 0
+			if f.accRuns(n, c.p, [2]float64{0.9, 0.9}) {
+				back = n.end - n.start
+			}
+			if back != c.back {
+				t.Errorf("%q sounding %d frames, min_piano %v, min_sung %v: brought back for %d frames, want %d", c.player, c.sounds, c.p.MinPiano, c.p.MinSung, back, c.back)
+			}
+		}
+	}
+}
+
 // TestAWaveringNoteKeepsItsPitch: a note sung sharp whose pitch wanders by more
 // than the errors stated for it rests all the same: the edge of its sway, which
 // the next cell holds for MinNote, neither names it nor is a note.

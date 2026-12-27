@@ -1078,8 +1078,8 @@ func (f *RipFrames) account(x []float64, p RipParams, ask accAsk, bass, melody [
 }
 
 // accRuns makes a strike a judge brings back the note the decoder reads from a
-// strike there, to its end (register.until), and reports whether it lasts past
-// MinNote: a strike whose pitch sounds no longer is no note
+// strike there, to its end (register.until), and reports whether it lasts past the
+// shortest a note may (least): a strike whose pitch sounds no longer is no note
 func (f *RipFrames) accRuns(n *accNote, p RipParams, refs [2]float64) bool {
 	lo, hi, ref := RipBassTop, f.Pitches().Max, refs[1]
 	if n.midi < RipBassTop {
@@ -1087,7 +1087,7 @@ func (f *RipFrames) accRuns(n *accNote, p RipParams, refs [2]float64) bool {
 	}
 	r := register{f: f, lo: lo, states: hi - lo, reach: hi - lo, ref: ref}
 	end := r.until(n.start, n.midi-lo, p)
-	if end-n.start <= max(int(p.MinNote/f.Hop), 1) {
+	if end-n.start <= f.least(n.start, n.midi, p) {
 		return false
 	}
 	n.ripNote = r.note(n.start, end, n.midi-lo)
