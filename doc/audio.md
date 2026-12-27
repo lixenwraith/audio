@@ -1149,12 +1149,43 @@ margins are among them (`tempo_comb`, `beat_comb_2` to `4`, `beat_cut_2`, `beat_
 were written with, so a document that names none leaves a rip without the
 heads as it was, the joint path's (`joint_move`, `joint_beat`, `joint_line`,
 `joint_margin`) and the grid's choice (`grid_margin`), and the key's
-(`key_bars`, `key_bar`). One is no gene, so no search moves it: `highest_key`,
-the highest MIDI key a note is written at, an instrument's top that a kind of
-sound's set names, none by default. A note over it is heard by every stage, its
-brightness and its line's voice measured with it, and left out where the notes
-are laid on the grid and written, so no other note, step or voice moves.
-`DefaultRipParams` is the hand-set start. The engine grades a set itself:
+(`key_bars`, `key_bar`), and a document that names no shortest note of a piano's
+or a singer's (`min_piano`, `min_sung`, below) holds both to `min_note`. One is no
+gene, so no search moves it: `highest_key`, the highest MIDI key a note is written
+at, an instrument's top that a kind of sound's set names, none by default. A note
+over it is heard by every stage, its brightness and its line's voice measured with
+it, and left out where the notes are laid on the grid and written, so no other
+note, step or voice moves.
+`DefaultRipParams` is the hand-set start.
+
+`min_note` is the shortest a struck note lasts, whoever plays it, but for a piano's
+and a singer's where a set names their own (`min_piano`, `min_sung`; 0, the default,
+names none): one figure held a piano's short notes on past their ends and let a
+singer's false ones, shorter than sung notes are, stand. The player is the
+family of the highest share the notes model says of the pitch over `min_note` of
+frames from its strike, each weighed by the pitch's salience there (`least`,
+`playedBy`); a note told of on none of them is held to `min_note`. What a strike
+starts is written that long at least, and a strike a judge brings back whose pitch
+sounds no longer is none. Through trained models on 29 lists of held-out recordings
+and mixes of them, `min_piano` 0.0383 s and `min_sung` 0.1312 s beside a `min_note`
+of 0.085 s under a kit and 0.074 s without, against the same sets naming neither,
+each difference over the same recordings (`all`: every player's notes):
+
+```
+                                             recordings  neither   both   difference
+a piano alone                    ends right          29    0.601  0.705  +0.103 ± 0.049
+                                 found               29    0.826  0.832  +0.006 ± 0.002
+a piano, a bass and a kit, all   ends right          57    0.647  0.722  +0.075 ± 0.032
+a singer in a band               ends right         153    0.586  0.642  +0.056 ± 0.018
+                                 found              153    0.446  0.432  -0.014 ± 0.009
+a piano under strings            ends right           24    0.443  0.366  -0.077 ± 0.024
+```
+
+The last is the one row of 2,114 worse by over twice its interval, on a set whose
+labels take a note's length from the score; 14 are better, and no other player's
+notes and no drum moves.
+
+The engine grades a set itself:
 `RenderMusic` plays registered patterns offline in a meter, `ExpectedRip` is the
 rip a perfect listener would make of them (`ExpectedRipBars` of a timeline under
 its heads, each note at the step sounding nearest its onset, from `ExpectedEvents`,

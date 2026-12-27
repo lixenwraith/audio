@@ -1083,7 +1083,9 @@ that a document now states, and link the document instead.
 - **The strikes hold a struck note `MinNote` whether or not its cell sounds.**
   A scoop leaves its first cell inside that wait, so the follower treats a
   cell that does not sound there as lost, to hand over, and not as the note's
-  end (`glides`' `wait`).
+  end (`glides`' `wait`). So a longer least (`min_sung`) lengthens a struck note
+  too short for it and drops none but where a surer strike or the recording's end
+  falls inside it; what it drops is a judge's strikes, in `accRuns`.
 - **A reading means something only where its cell sounds.** The head is taught
   where a pitch sounds within a semitone of the cell, so `named` is read at
   voiced frames alone, and a test's hand-built frames need the cell beside a
