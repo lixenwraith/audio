@@ -18,17 +18,17 @@ todo](https://github.com/lixenwraith/vif/blob/main/doc/todo.md#audio).
 - Priority: P2
 - Affected files: `voice.go`, `bank/voices.toml`
 
-The fit ([Audio §7](audio.md#7-music-sequencer)) took the piano and the bass to
-Iowa's notes at pp, mf and ff by their level at 0.25 to 3 s, mel distance and
-brightness. The piano's level by velocity stays the old law by the owner's
-choice (pp 4 dB under mf, ff 2 dB over, where the recordings' spread is 14 and
-12 dB): brightness carries the dynamic. What is left: the piano's lowest
-octave still falls 4 to 6 dB faster than recorded by 3 s; its fundamental gains
-the slow second string only from about C3 up (`bright`'s body rounds the first
-paired partial), so f0's T60 steps from 5 s to 23 s across that semitone; the
-bass's level error is 7 to 8 dB, against Iowa runs whose notes differ by as much;
-and the pad and the lead are measured against main only, by their energy above
-4·f0 and how alike two notes are, never against an instrument.
+Each voice falls as recorded notes do while its key is held ([Audio
+§7](audio.md#7-music-sequencer)). The piano's level by velocity stays the old law by
+the owner's choice (pp 4 dB under mf, ff 2 dB over, where the recordings' spread is
+14 and 12 dB): brightness carries the dynamic. What is left: from about F#4 up the
+pluck falls straight where a string flattens out, 8 dB under a recorded one at 1 s
+and 26 by 2.8 s, as its line has one decay (close: a second, slower string, as the
+modal voices' pair); its ring stops at the 4 s a voice's gene holds, where 5 would
+halve what it is off; the piano's fundamental gains the slow second string only from
+about C3 up (`bright`'s body rounds the first paired partial); and the lead and the
+pad are measured by how they fall, never by their color, and stand for winds,
+singers and bows the bank has no voice for.
 
 ### Bring the drum kit nearer its recordings
 

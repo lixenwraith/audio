@@ -483,8 +483,8 @@ two-point low-pass (`bright` its stretch) and a loss per period derived from
 `ring`, the fundamental's T60 at middle C, set that decay, the low-pass lessened
 where its loss alone would cut a high note short. As in the modal voices,
 `decay_track` shortens it above middle C and lengthens it below (none keeps
-`ring` at every pitch); the pluck's 1.1 is a recorded guitar's slope, its T60
-halving about every octave.
+`ring` at every pitch); the pluck's 4 s, the most a voice's gene holds, and 0.57
+set it halfway between a recorded acoustic guitar and an electric one.
 
 The bass and the piano are modal voices: a string as its partials, each a
 decaying phasor at `k·f0` stretched by the string's inharmonicity, at the
@@ -498,11 +498,43 @@ mf. The lowest partials the body sounds carry a second, slightly detuned string
 whose slower aftersound gives the double decay; both start in phase, and a beat
 that would leave them over a quarter cycle apart where the second overtakes the
 first moves to a quarter, so the hand-over never cancels the partial. A few
-milliseconds of filtered noise are the hammer or finger contact. The piano has a
-grand's stretch, its decay, brightness and dynamics fitted to a recorded piano's
-notes at pp, mf and ff (the University of Iowa samples, C1 to C7); the bass is a
-pizzicato double bass fitted the same way to Iowa's, a thump that falls away
-within a second, its note-off a 45 ms damper.
+milliseconds of filtered noise (`knock`) are the hammer's contact. The piano has a
+grand's stretch, its brightness and dynamics fitted to a recorded piano's notes at
+pp, mf and ff (the University of Iowa samples, C1 to C7); the bass has the color
+of a pizzicato double bass fitted the same way to Iowa's and an electric bass's
+fall, its note-off a 45 ms damper.
+
+How each voice falls while its key is held is fitted to recorded single notes
+(NSynth, CC BY 4.0, struck at 75 and more, and for the bass six CC0 electric basses
+besides), the middle over their instruments an octave: the bass to electric
+basses, the pluck halfway between acoustic and electric guitars, the piano to
+grands, the lead halfway between winds and synth leads; the pad starts and ends as
+bowed strings and singers do. dB under a note's loudest 30 ms at 0.1/0.5/1/2.8 s,
+the middle of six keys an octave at a velocity of 0.8, before the fit, now, and
+recorded:
+
+```
+            before           now              recorded
+bass   F#2  -3/-15/-22/-40   -2/-8/-12/-18    -2/-6/-9/-18
+bass   F#3  -4/-17/-24/-44   -3/-10/-14/-25   -2/-7/-11/-30
+pluck  F#2  -1/-7/-13/-32    -1/-6/-11/-28    -2/-8/-12/-27
+pluck  F#4  -6/-29/-54/-103  -4/-16/-28/-65   -3/-12/-20/-39
+piano  F#3  -1/-10/-15/-23   -1/-9/-13/-25    -1/-8/-12/-27
+piano  F#6  -5/-21/-26/-48   -5/-23/-30/-62   -6/-23/-34/-55
+lead   F#4  -2/-5/-5/-8      -2/-4/-6/-12     -3/-5/-6/-9
+pad    F#4  -15/-2/-5/-4     -4/-4/-5/-4      -9/-7/-6/-6
+```
+
+Over every octave a voice plays and seven times to 2.8 s, in the mean of |dB|, the
+bass came from 11.4 off to 1.6, the pluck from 14.4 to 6.4, the piano from 2.4 to
+1.3 and the lead from 2.1 to 1.5. Peaks stand within 0.7 dB of what they were (the
+pad's within 1.7) and, but for the pad, the first 10 ms within about 1 up to a
+guitar's last fret; the first half second's RMS, C2 to C5 at 0.8, rose as the notes
+stay: bass -18/-18/-18/-18 to -15/-16/-17/-18 dB, pluck -21/-21/-27/-29 to
+-21/-21/-25/-26, lead -17/-19/-19/-18 to -14/-16/-17/-16, the piano and the pad by 1
+at most but the pad's C5 by 2. The bass has no contact noise: its lowest notes sound
+nothing over 2 kHz to cover one, and it was heard as a hiss at every start, 30 dB
+over a recorded line's from 3 kHz up.
 
 The drum kit plays cached sounds: a hit takes the next stroke of the velocity
 layer nearest its velocity and plays it at that velocity, so a harder hit is
