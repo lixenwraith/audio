@@ -326,6 +326,16 @@ that a document now states, and link the document instead.
   is: a bass fit went to a 50 Hz cutoff at Q 0.1, its notes 20 dB down, and
   scored best. Hold a fit's first half second RMS to main's (`RenderNote` over
   a few notes and velocities) before shipping it.
+- Read a voice of detuned oscillators at several keys an octave: a beat of a hertz
+  or less moves one note's level at one moment by 5 dB either way, more than a fit
+  gains. Two sets of keys must share their middle, or a decay that tracks the key
+  reads their distance as noise.
+- Contact noise (`knock`) falls by only 6 dB an octave from 2 kHz: on the bass, whose
+  low notes have no partial up there, it was heard as a hiss at every start at 0.15
+  and still at 0.03. Judge one on a voice's lowest notes, not its middle ones.
+- A voice's genes hold a `ring` of 4 s at most though a document may state 10: a
+  longer one plays as written from the bank and as 4 wherever a voice passes through
+  `Genes`.
 - A modal voice's two strings cancel a partial when the beat leaves them half a
   cycle apart where the slower overtakes the faster: with the piano's genes
   that took the fundamental out of B4 to E5 within half a second, and a refit

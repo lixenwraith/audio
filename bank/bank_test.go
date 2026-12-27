@@ -135,6 +135,39 @@ func TestTheCymbalsRingAsLongAsTheyAreHeard(t *testing.T) {
 	}
 }
 
+// TestAHeldNoteFallsAsRecordedOnesDo: a second after it is struck a held note of the
+// voices that die away stands within 9 dB of where recorded notes do at the middle
+// of their instruments, dB under its loudest 30 ms (doc/audio.md, §7)
+func TestAHeldNoteFallsAsRecordedOnesDo(t *testing.T) {
+	f, err := Sounds()
+	if err != nil {
+		t.Fatal(err)
+	}
+	const window = audio.AudioSampleRate * 3 / 100
+	for _, want := range []struct {
+		voice string
+		key   int
+		db    float64
+	}{{"bass", 42, -9}, {"pluck", 42, -12}, {"pluck", 66, -20}, {"piano", 54, -12}, {"piano", 78, -24}} {
+		v := f.Voice[slices.IndexFunc(f.Voice, func(v *audio.VoiceDef) bool { return v.Name == want.voice })]
+		x := audio.RenderNote(v, want.key, 0.8, 1.1, 0)
+		level := func(at int) float64 {
+			var e float64
+			for _, s := range x[at : at+window] {
+				e += s * s
+			}
+			return 10 * math.Log10(e/window+1e-12)
+		}
+		top := math.Inf(-1)
+		for at := 0; at < audio.AudioSampleRate/2; at += window / 3 {
+			top = max(top, level(at))
+		}
+		if db := level(audio.AudioSampleRate-window/2) - top; math.Abs(db-want.db) > 9 {
+			t.Errorf("%s at key %d: %.0f dB down after a second, recorded ones %.0f", want.voice, want.key, db, want.db)
+		}
+	}
+}
+
 // TestTheBankLeavesOutTheDrumsNamed: Sounds without the cymbals holds every other
 // sound and voice, and a pattern's stroke on one is silent, the rest of it playing
 // as with them; a name the kit has no drum of is refused
