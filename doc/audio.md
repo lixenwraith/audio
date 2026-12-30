@@ -431,8 +431,9 @@ takes to keep its recording's time (§9); the sequencer takes them at the bar li
 as it takes the slots (`RenderBars`, and stapes' `song play`), and the MIDI file
 carries them as events there. An offline render's head may give each beat a tempo
 (`BarHead.Beats`), which `RenderBars` sets as the beat's first step fires: a
-tempo that drifts. A beat is its steps of its tempo's whole samples, and
-`BeatStarts` is the sample each starts on. The tempo a player reads is the beat the meter is felt in
+tempo that drifts. The fraction of a sample a step leaves is the next one's, across a
+change of tempo too, so a song keeps its time at any length, and `BeatStarts` is the
+sample each beat starts on. The tempo a player reads is the beat the meter is felt in
 (`Meter.FeltTempo`): a 3/8 at 73 is eighth 147, a 6/8 at 140 dotted quarter
 93. The music vif ships is 4/4.
 
@@ -1623,8 +1624,7 @@ at a whole tempo none. Where a bar's end would still lie past 60 ms it takes the
 that brings that end nearest, and one past the sequencer's 40 to 200 the bound. So the
 song's MIDI file keeps the recording's time at any length, save where no whole tempo
 can: a bar slower than 40 or faster than 200, or one so long that a beat a minute is
-over 0.12 s of it, as of a 12/8 at 48. The engine's play runs ahead of the file by the
-fraction of a sample its steps leave out, 0.36 ms a bar of 4/4 at the most.
+over 0.12 s of it, as of a 12/8 at 48. The engine plays it in the file's time.
 
 The song plays the drums matched to the recording's. The rip reads each drum's
 tone (`Rip.Tone`) over the quarter of its hits with the least sounding before

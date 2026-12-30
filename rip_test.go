@@ -3465,6 +3465,39 @@ func TestARenderedBarStartsOnItsHead(t *testing.T) {
 	}
 }
 
+// TestASongKeepsItsTime: five minutes at a tempo whose step is no whole number
+// of samples, steady and with a tempo a beat, end within a sample of their exact
+// time, and the last bar's kick sounds as long after its line as the first's
+func TestASongKeepsItsTime(t *testing.T) {
+	ae, _ := startLoopEngine(t)
+	id, err := ae.DefinePattern(&Pattern{Name: "tick", Steps: 16, Tracks: []Track{{Instr: InstrKick, Events: []Step{{Pos: 0, Vel: 1}}}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, beats := range [][]int{nil, {97, 101, 103, 98}} {
+		heads := slices.Repeat([]BarHead{{BPM: 97, Beats: beats}}, 5*97/BeatsPerBar+1)
+		var exact, line float64 // samples: the song's end, and its last bar's line
+		for _, h := range heads {
+			line = exact
+			for b := range BeatsPerBar {
+				exact += AudioSampleRate * 60 / float64(h.Tempo(b))
+			}
+		}
+		timeline := slices.Repeat([][MusicSlots]PatternID{{id, PatternSilence, PatternSilence, PatternSilence}}, len(heads))
+		buf, err := ae.RenderBars(timeline, heads, DefaultRootNote, ScaleMajor, nil, 1, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		sounds := func(from int) int {
+			return from + slices.IndexFunc(buf[from:], func(v float64) bool { return math.Abs(v) > 0.05 })
+		}
+		last := sounds(int(line)-AudioSampleRate/10) - sounds(0)
+		if math.Abs(float64(len(buf))-exact) > 1 || math.Abs(float64(last)-line) > 1 {
+			t.Errorf("beats %v: ends %.1f samples off its time, its last bar's kick %.1f", beats, float64(len(buf))-exact, float64(last)-line)
+		}
+	}
+}
+
 // TestALateStepSoundsWhereItsEventSays: hats late by shares of a step, in bars
 // whose tempo drifts a beat at a time and in a bar of 7/8, read from a document's
 // late and written back to one, each sound on the sample ExpectedEvents gives,

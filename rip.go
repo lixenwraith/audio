@@ -5024,9 +5024,9 @@ func ExpectedEvents(timeline [][MusicSlots]PatternID, heads []BarHead, root int,
 	heads = heads[:min(len(heads), len(timeline))]
 	h := newHarmony()
 	h.set(root, scale, prog)
-	starts := BeatStarts(heads)
+	starts := stepStarts(heads)
 	var out []RipEvent
-	beat, from := 0, 0 // the bar's first beat, and the bar its meter began on, where the patterns count from
+	first, from := 0, 0 // the bar's first step, and the bar its meter began on, where the patterns count from
 	for bar, head := range heads {
 		m := head.Meter
 		if bar > 0 {
@@ -5048,7 +5048,7 @@ func ExpectedEvents(timeline [][MusicSlots]PatternID, heads []BarHead, root int,
 					for step := ((ev.Pos-(bar-from)*m.Steps())%p.Steps + p.Steps) % p.Steps; step < m.Steps(); step += p.Steps {
 						sps := SamplesPerStep(head.Tempo(step / m.Beat()))
 						e := RipEvent{Bar: bar, Step: step, Dur: max(ev.Dur, 1), Instr: tr.Instr, Vel: ev.Vel, Slot: slot, Track: ti}
-						e.At = starts[beat+step/m.Beat()] + step%m.Beat()*sps + LateSamples(ev.Late, sps)
+						e.At = starts[first+step] + LateSamples(ev.Late, sps)
 						e.For = e.Dur * sps
 						if !tr.Instr.IsDrum() {
 							e.MIDI = h.resolve(ev.Deg, ev.Oct, ev.Acc, tr.FollowChord)
@@ -5059,7 +5059,7 @@ func ExpectedEvents(timeline [][MusicSlots]PatternID, heads []BarHead, root int,
 				}
 			}
 		}
-		beat += m.Beats()
+		first += m.Steps()
 	}
 	return out
 }
@@ -5099,14 +5099,11 @@ func ExpectedRipBars(timeline [][MusicSlots]PatternID, heads []BarHead, root int
 	}
 	r.BPM, r.Meter = heads[0].BPM, heads[0].Meter
 	type place struct{ at, bar, step int }
-	starts, grid := BeatStarts(heads), []place{}
-	for bar, beat := 0, 0; bar < len(heads); bar++ {
-		m := heads[bar].Meter
-		for step := range m.Steps() {
-			b := beat + step/m.Beat()
-			grid = append(grid, place{starts[b] + step%m.Beat()*SamplesPerStep(heads[bar].Tempo(step/m.Beat())), bar, step})
+	starts, grid := stepStarts(heads), []place{}
+	for bar, h := range heads {
+		for step := range h.Meter.Steps() {
+			grid = append(grid, place{starts[len(grid)], bar, step})
 		}
-		beat += m.Beats()
 	}
 	grid = append(grid, place{starts[len(starts)-1], -1, 0}) // the end, where nothing is laid
 	for _, e := range ExpectedEvents(timeline, heads, root, scale, prog) {

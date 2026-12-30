@@ -153,6 +153,8 @@ type Sequencer struct {
 	pendingMeter   Meter // applied at the next bar line while meterPending
 	meterPending   bool
 	samplesPerStep int
+	span           uint64 // the step in 1/2^32 of a sample (stepSpan)
+	carry          uint32 // the fraction of a sample the steps before this one left it
 	swing          float64
 	volume         float64
 	startGain      float64
@@ -235,14 +237,16 @@ func (s *Sequencer) SetBPM(bpm int, quantize bool) {
 		s.pendingBPM = bpm
 		return
 	}
-	s.bpm = bpm
-	s.samplesPerStep = SamplesPerStep(bpm)
+	s.setTempo(bpm)
+}
+
+func (s *Sequencer) setTempo(bpm int) {
+	s.bpm, s.samplesPerStep, s.span = bpm, SamplesPerStep(bpm), stepSpan(bpm)
 }
 
 func (s *Sequencer) applyPendingBPM() {
 	if s.pendingBPM > 0 {
-		s.bpm = s.pendingBPM
-		s.samplesPerStep = SamplesPerStep(s.bpm)
+		s.setTempo(s.pendingBPM)
 		s.pendingBPM = 0
 	}
 }
@@ -295,11 +299,11 @@ func (s *Sequencer) Generate(buf []float64) {
 		return
 	}
 	for i := range buf {
-		// live samplesPerStep read — pending BPM applies mid-buffer at beats
-		spS := int64(s.samplesPerStep)
-		effectiveStepLen := spS
+		// live span read — pending BPM applies mid-buffer at beats
+		end := uint64(s.carry) + s.span
+		effectiveStepLen := int64(end >> 32)
 		if s.swing > 0 {
-			so := int64(float64(spS) * s.swing)
+			so := int64(float64(s.samplesPerStep) * s.swing)
 			if s.barStep%2 == 0 {
 				effectiveStepLen += so
 			} else {
@@ -308,7 +312,7 @@ func (s *Sequencer) Generate(buf []float64) {
 		}
 
 		if s.samplePos >= effectiveStepLen {
-			s.samplePos = 0
+			s.samplePos, s.carry = 0, uint32(end)
 			if s.barStep++; s.barStep >= s.meter.Steps() {
 				s.barStep = 0
 				s.barCount++
@@ -670,7 +674,7 @@ func (s *Sequencer) IsRunning() bool { return s.running }
 
 func (s *Sequencer) Reset() {
 	s.running = false
-	s.barStep, s.samplePos, s.barCount, s.meterBar, s.swapBar = 0, 0, 0, 0, 0
+	s.barStep, s.samplePos, s.carry, s.barCount, s.meterBar, s.swapBar = 0, 0, 0, 0, 0, 0
 	s.pendingBPM, s.meterPending = 0, false
 	s.harmony.reset()
 	s.tier = IntensityCalm
