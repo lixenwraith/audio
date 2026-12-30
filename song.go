@@ -117,14 +117,30 @@ func (h BarHead) check() error {
 	return nil
 }
 
-// BeatStarts is the sample each beat of heads starts on as RenderBars plays
-// them, bar after bar, and last the sample the render ends on: a beat is its
-// steps of its tempo's whole samples
-func BeatStarts(heads []BarHead) []int {
+// stepStarts is the sample each step of heads starts on as RenderBars plays
+// them, bar after bar, and last the sample the render ends on: the fraction of a
+// sample a step leaves is the next one's, across a change of tempo too
+func stepStarts(heads []BarHead) []int {
+	var at uint64 // in 1/2^32 of a sample
 	out := []int{0}
 	for _, h := range heads {
-		for b := range h.Meter.Beats() {
-			out = append(out, out[len(out)-1]+h.Meter.Beat()*SamplesPerStep(h.Tempo(b)))
+		for step := range h.Meter.Steps() {
+			at += stepSpan(h.Tempo(step / h.Meter.Beat()))
+			out = append(out, int(at>>32))
+		}
+	}
+	return out
+}
+
+// BeatStarts is the sample each beat of heads starts on as RenderBars plays
+// them, bar after bar, and last the sample the render ends on
+func BeatStarts(heads []BarHead) []int {
+	steps, at := stepStarts(heads), 0
+	out := []int{0}
+	for _, h := range heads {
+		for range h.Meter.Beats() {
+			at += h.Meter.Beat()
+			out = append(out, steps[at])
 		}
 	}
 	return out
@@ -188,7 +204,7 @@ func (d *SongDef) BeatSeconds() []float64 {
 	m := d.Signature()
 	out := []float64{0}
 	for _, h := range d.Heads() {
-		bar := float64(SamplesPerBar(h.BPM, m)) / AudioSampleRate
+		bar := 60 * float64(m.Steps()) / float64(h.BPM*StepsPerBeat)
 		for j := 1; j <= m.Beats(); j++ {
 			out = append(out, out[len(out)-1-(j-1)]+bar*float64(j)/float64(m.Beats()))
 		}

@@ -741,6 +741,11 @@ that a document now states, and link the document instead.
   notes, the kick's, snare's and toms' lanes, the hihat's and cymbal's steps
   together, every rip with no cymbal named, a stream's bars and a MIDI file
   read back.
+- **A bar on how far the crash's head stands over the ride's does not pay.** Tried on
+  522 mixes with 1,369 crashes: over by 0.05 it loses 13 crashes for 10 false ones, by
+  0.5 130 for 49, and as a margin in log-odds no better. The head's own height tells a
+  little more (over 0.9, 19 for 37). Either gives a hit another name and takes none
+  away: a false crash is mostly a false ride after it.
 
 ## Struck sounds
 

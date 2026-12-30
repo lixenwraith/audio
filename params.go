@@ -118,9 +118,17 @@ const (
 	DefaultRootNote = 40
 )
 
-// SamplesPerStep returns samples per 16th step at the given tempo
+// SamplesPerStep returns the whole samples of a 16th step at the given tempo; a
+// step that plays carries the fraction left out to the next (stepSpan)
 func SamplesPerStep(bpm int) int {
 	return AudioSampleRate * 60 / (bpm * StepsPerBeat)
+}
+
+// stepSpan is a 16th step at bpm in 1/2^32 of a sample, rounded up, so that at a
+// steady tempo every step starts on the sample its exact time falls in
+func stepSpan(bpm int) uint64 {
+	d := uint64(bpm * StepsPerBeat)
+	return (AudioSampleRate*60<<32 + d - 1) / d
 }
 
 // LateSamples is the samples a step's onset sounds after its position, late
@@ -129,9 +137,9 @@ func LateSamples(late float64, samplesPerStep int) int {
 	return int(late * float64(samplesPerStep))
 }
 
-// SamplesPerBar returns samples per bar of meter m at the given tempo
+// SamplesPerBar returns the whole samples of a bar of meter m at the given tempo
 func SamplesPerBar(bpm int, m Meter) int {
-	return SamplesPerStep(bpm) * m.Steps()
+	return AudioSampleRate * 60 * m.Steps() / (bpm * StepsPerBeat)
 }
 
 // Meter is a bar's time signature, Num beats of a 1/Den note; the zero value is
