@@ -9,6 +9,7 @@ import (
 	"reflect"
 	"slices"
 	"sort"
+	"sync/atomic"
 
 	"github.com/lixenwraith/toml"
 )
@@ -3783,19 +3784,27 @@ func (r *ringReader) loudness(hs []ripPieceHit, read func(int) *ringRead, others
 // strokes' mean power at each bin over a stroke's window and a ring's: what a
 // rip's song plays a cymbal's hit on
 type cymbalRef struct {
+	of           *SoundDef
 	vel          []float64
 	stroke, ring [][]float64
 }
 
+// bankCymbals is each drum's last bankCymbal: a registered sound is never written,
+// another put in its place, so one read off the same sound is the same
+var bankCymbals [DrumCount]atomic.Pointer[cymbalRef]
+
 // bankCymbal reads the treble of a cymbal's registered sound, which a rip's hit on
-// it plays; nil where none is registered
+// it plays; nil where none is registered. It is one reading a sound, not one a rip.
 func (r *ringReader) bankCymbal(drum InstrumentType) *cymbalRef {
 	d := SoundDefByName(drumSoundNames[drum])
 	if d == nil {
 		return nil
 	}
+	if ref := bankCymbals[drum].Load(); ref != nil && ref.of == d {
+		return ref
+	}
 	t := renderTakes(d, SoundShape{}, nil)
-	ref := &cymbalRef{vel: t.vel}
+	ref := &cymbalRef{of: d, vel: t.vel}
 	for _, takes := range t.layers {
 		stroke, ring := make([]float64, r.hi-r.lo+1), make([]float64, r.hi-r.lo+1)
 		for _, take := range takes {
@@ -3809,6 +3818,7 @@ func (r *ringReader) bankCymbal(drum InstrumentType) *cymbalRef {
 		}
 		ref.stroke, ref.ring = append(ref.stroke, stroke), append(ref.ring, ring)
 	}
+	bankCymbals[drum].Store(ref)
 	return ref
 }
 

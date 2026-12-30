@@ -1688,6 +1688,13 @@ harmonic stack (179 MB a minute) or a model's outputs over the whole recording
 once, the models hear a step side by side while the band frames of the next are
 made, and on one in turn; the frames are the same either way.
 
+A field of the frames is one model's alone (`fields`), so where two pairs share a
+model, what it gave of a recording serves both: `FrontEnd.HearHalf` hears with the
+other model alone and takes the rest from the frames kept, the same to the bit,
+a lifted recording's too. What says that two front ends hear alike through one
+model is `FrontEnd.Print`, a digest of what it gives of a fixed second of sound: a
+weight file's checksum names neither the band frames nor the arithmetic.
+
 The models learned each loop scaled to its own loudest sample, so `Hear` hears a
 passage far under the rest of its recording at its own level (`RipLift`): a frame
 whose loudest sample within 4 s either side, falling 10 dB a second past them,
