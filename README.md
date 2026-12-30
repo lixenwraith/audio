@@ -127,7 +127,12 @@ the music bus to a file, and `Transport`, `MusicMeter`, `SlotPattern`,
 `MusicGroup`, `Stats` and `Rejections` report what plays. `ResetRegistries` clears everything between a Stop and the
 next Start.
 
-`PlayAt`, `SetDrone` and `SetBinaural` are what the two channels differ by. A
+`Deck` plays the embedder's own sounds on one timeline, a recording in two
+channels beside the notes heard in it: a clock to pause, seek and loop, a level a
+sound and a track, and any speed down to an eighth, pitches kept and each strike
+heard once.
+
+`PlayAt`, `SetDrone`, `SetBinaural` and `Deck` are what the two channels differ by. A
 placed sfx sounds where its `Placement` puts it, panned, pitched, muffled and
 quieter. A drone is a sound held sounding in a slot, eight at once: it repeats
 until let go, a sound that sets `loop` without a seam, and each call glides its

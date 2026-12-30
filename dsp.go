@@ -217,6 +217,22 @@ func lowerBound(s []float64, v float64) int {
 	return lo
 }
 
+// Spectrum is the magnitude of each bin from 0 Hz to half the rate of x under a
+// Hann window, a sine at full scale reading one at its own; x is a power of two long
+func Spectrum(x []float64) []float64 {
+	n := len(x)
+	re, im := make([]float64, n), make([]float64, n)
+	for i, v := range x {
+		re[i] = v * (0.5 - 0.5*math.Cos(2*math.Pi*float64(i)/float64(n)))
+	}
+	fft(re, im)
+	out := make([]float64, n/2+1)
+	for k := range out {
+		out[k] = math.Hypot(re[k], im[k]) * 4 / float64(n)
+	}
+	return out
+}
+
 // Resample is x at rate to from rate from, as the rip reads a recording
 func Resample(x []float64, from, to int) []float64 { return resample(x, from, to) }
 

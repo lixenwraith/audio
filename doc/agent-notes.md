@@ -226,6 +226,16 @@ that a document now states, and link the document instead.
 - A drone repeats its take whole, so a test's tone holds whole cycles in the
   take (`droneTone`: a multiple of 4 Hz in a quarter second): 330 Hz read 2 Hz
   flat at two thirds its level, each repeat a half-cycle seam of the test's own.
+- **A slowed sound is judged by finding its strikes again** (`findStrikes` over
+  the deck's output): as many as in the sound, each on its time over the speed,
+  the first 14 ms the recording's own to the sample at some lag, and the 30 ms
+  before no louder than the sound's. A strike placed late by d is heard d over
+  the speed early, so 30 frames of a coarse cell were 5 ms at an eighth. Measured
+  over the bank's kit at 110 bpm with and without a piano: 56 of 56 at a half and
+  an eighth. Its spectrogram shows noise that rings as level lines
+  (`ffmpeg -lavfi showspectrumpic`).
+- A bin at 0 Hz or half the rate turned by anything but a sign puts one ear in the
+  other, where both are carried in one transform.
 - On js Go hands its one thread to the page's event loop only while every
   goroutine waits: `runtime.Gosched` passes it among goroutines, never to the
   page, so a goroutine that renders without sleeping holds back a fetch's reply

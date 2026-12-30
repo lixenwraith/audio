@@ -59,6 +59,7 @@ type AudioEngine struct {
 	buffer time.Duration // resolved mixer period
 	cache  *soundCache
 	mixer  *Mixer
+	deck   *Deck
 
 	// levels is the per-SoundID sfx level, resolved once from the
 	// name-keyed config at Start. Guarded by mu with config; read on Play.
@@ -132,6 +133,7 @@ func NewAudioEngine(cfg ...*AudioConfig) (*AudioEngine, error) {
 		config:     config,
 		buffer:     buffer,
 		cache:      newSoundCache(),
+		deck:       newDeck(),
 		stderrTail: &tailBuffer{},
 		ready:      make(chan struct{}),
 		stopChan:   make(chan struct{}),
@@ -223,7 +225,7 @@ func (ae *AudioEngine) Start() error {
 	}
 
 	ae.mixer = NewMixer(w, ae.cache, kit, ae.buffer)
-	ae.mixer.sequencer.arr = arr // before the mix goroutine exists
+	ae.mixer.sequencer.arr, ae.mixer.deck = arr, ae.deck // before the mix goroutine exists
 	ae.mixer.awaiting = behind
 	ae.mixer.SetMusicMuted(ae.musicMuted.Load())
 	ae.mixer.SetSfxMuted(ae.sfxMuted.Load())
@@ -1091,6 +1093,9 @@ func (ae *AudioEngine) StopBuffers() bool {
 	}
 	return ae.mixer.Send(audioCmd{op: cmdStopBuffers})
 }
+
+// Deck is the engine's deck, which plays from Start on; a silent engine's stands
+func (ae *AudioEngine) Deck() *Deck { return ae.deck }
 
 // SetSoundShape updates render shaping for one sound and re-renders it. This
 // is the slider-drag path: shaping is a render-time input, so it cannot be
