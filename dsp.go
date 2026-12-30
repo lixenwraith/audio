@@ -245,6 +245,7 @@ const resampleTaps = 31
 // ends, holds it, so the samples out are resample's of the whole recording.
 type resampler struct {
 	ratio float64   // input samples an output sample steps
+	step  int       // the filtered samples a whole ratio steps, so reads one of; else 1, every one read
 	h     []float64 // the low-pass when the rate falls, nil when it rises
 	sum   float64
 	in    []float64 // input from sample in0 on: what the low-pass still reads
@@ -256,7 +257,10 @@ type resampler struct {
 }
 
 func newResampler(from, to int) *resampler {
-	r := &resampler{ratio: float64(from) / float64(to)}
+	r := &resampler{ratio: float64(from) / float64(to), step: 1}
+	if from%to == 0 {
+		r.step = from / to
+	}
 	if to < from {
 		cutoff := 0.45 * float64(to) / float64(from) // of the source rate; 0.5 is its Nyquist
 		r.h = make([]float64, resampleTaps)
@@ -295,21 +299,42 @@ func (r *resampler) close(out []float64) []float64 {
 }
 
 // filter low-passes the input up to sample end, each output reading the taps
-// within the recording, then drops the input no later output reads
+// within the recording, the outputs a whole ratio passes over left zero, then drops
+// the input no later output reads. Four run side by side, each summed tap by tap.
 func (r *resampler) filter(end int) {
 	if r.h == nil {
 		r.y = append(r.y, r.in...)
 		r.in, r.in0 = r.in[:0], r.n
 		return
 	}
-	for i := r.y0 + len(r.y); i < end; i++ {
+	from, s := r.y0+len(r.y), r.step
+	if n := end - from; n > 0 {
+		r.y = slices.Grow(r.y, n)[:len(r.y)+n]
+		clear(r.y[len(r.y)-n:])
+	}
+	for i := (from + s - 1) / s * s; i < end; i += s {
+		if a := i - resampleTaps/2; a >= 0 && i+3*s < end && i+3*s+resampleTaps/2 < r.n {
+			var y0, y1, y2, y3 float64
+			x0 := r.in[a-r.in0:][:3*s+resampleTaps]
+			x1, x2, x3 := x0[s:][:resampleTaps], x0[2*s:][:resampleTaps], x0[3*s:][:resampleTaps]
+			for k, c := range r.h[:resampleTaps] {
+				y0 += c * x0[k]
+				y1 += c * x1[k]
+				y2 += c * x2[k]
+				y3 += c * x3[k]
+			}
+			y := r.y[i-r.y0:]
+			y[0], y[s], y[2*s], y[3*s] = y0/r.sum, y1/r.sum, y2/r.sum, y3/r.sum
+			i += 3 * s
+			continue
+		}
 		var acc float64
 		for k, c := range r.h {
 			if j := i + k - resampleTaps/2; j >= 0 && j < r.n {
 				acc += c * r.in[j-r.in0]
 			}
 		}
-		r.y = append(r.y, acc/r.sum)
+		r.y[i-r.y0] = acc / r.sum
 	}
 	if drop := r.y0 + len(r.y) - resampleTaps/2 - r.in0; drop > 0 {
 		r.in, r.in0 = r.in[:copy(r.in, r.in[drop:])], r.in0+drop

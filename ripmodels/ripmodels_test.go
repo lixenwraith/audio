@@ -347,6 +347,55 @@ func TestAHeadIsReadFromTheOneModelThatGivesIt(t *testing.T) {
 	}
 }
 
+// TestHalfAHearingIsTheWholes: where one model of a pair is another, the other's
+// half taken from the first pair's frames gives the second pair's to the bit, a
+// lifted passage's too, and a model prints alike in both
+func TestHalfAHearingIsTheWholes(t *testing.T) {
+	cfg, notes := withCymbals(FrameSpec()), NotesSpec()
+	cfg.Dim, cfg.Heads, cfg.Layers, cfg.FFN, cfg.Window = 16, 2, 1, 32, 8
+	notes.Cells.Reduce, notes.Cells.Wide, notes.Cells.Cell, notes.Cells.Frame = 2, 3, 4, 5
+	var frame [2]*transformer.Model
+	for i := range frame {
+		var err error
+		if frame[i], err = transformer.NewRandom(cfg, uint64(1+i)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	said := [2]*transformer.Model{exported(t, notes, 3, 0.7), exported(t, notes, 4, 0.6)}
+	pair := func(f, n int) *FrontEnd {
+		fe, err := New(frame[f], said[n])
+		if err != nil {
+			t.Fatal(err)
+		}
+		return fe
+	}
+	plain, _ := struck(4)
+	lifted, _ := struck(9)
+	for i := range lifted[:8*audio.RipRate] { // eight seconds far under the ninth, whose first RipLift lifts
+		lifted[i] *= 0.003
+	}
+	if audio.RipLift(plain) != nil || audio.RipLift(lifted) == nil {
+		t.Fatal("want one recording lifted and one not")
+	}
+	p := audio.DefaultRipParams()
+	for _, x := range [][]float64{plain, lifted} {
+		kept, _ := pair(0, 0).Hear(x, audio.RipRate, p)
+		for own, fe := range []*FrontEnd{pair(1, 0), pair(0, 1)} {
+			want, _ := fe.Hear(x, audio.RipRate, p)
+			got, err := fe.HearHalf(x, audio.RipRate, own, kept)
+			if err != nil || !reflect.DeepEqual(got, want) {
+				t.Errorf("model %d alone beside the other's half, %d samples: not the pair's frames (%v)", own+1, len(x), err)
+			}
+			if fe.Print(1-own) != pair(0, 0).Print(1-own) || fe.Print(own) == pair(0, 0).Print(own) {
+				t.Errorf("model %d: the model shared prints alike and the other does not", own+1)
+			}
+		}
+		if _, err := pair(1, 0).HearHalf(x[:len(x)-4*audio.RipHop], audio.RipRate, 0, kept); err == nil {
+			t.Error("frames of another length were taken")
+		}
+	}
+}
+
 // judgeThrough is a judge's file as the trainer writes it, one unit a layer, its
 // row read through w
 func judgeThrough(w audio.RipWeights) []byte {
@@ -1150,7 +1199,7 @@ func TestAPassageIsHeardAsAlone(t *testing.T) {
 // forward is x's frames as each model gives them over the whole recording at
 // once (transformer's Forward), what Hear and an ear are held to
 func forward(fe *FrontEnd, x []float64) *audio.RipFrames {
-	in := inputs(audio.BandFrames(x, audio.RipRate), fe.pcen())
+	in := inputs(audio.BandFrames(x, audio.RipRate), fe.newEar(0, false).pcen())
 	outs := make([][][]float32, len(fe.Models))
 	for i, m := range fe.Models {
 		switch {

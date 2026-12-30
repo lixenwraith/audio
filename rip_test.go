@@ -4914,3 +4914,73 @@ func cymbalLoudness(t *testing.T, drum InstrumentType) {
 		}
 	}
 }
+
+// TestAResampleIsItsTapsSums: each sample out is the low-pass's sums over the
+// recording at the two input samples about it, to the bit, whatever rates, lengths
+// and blocks, a whole ratio's passed over or not
+func TestAResampleIsItsTapsSums(t *testing.T) {
+	rng := rand.New(rand.NewSource(1))
+	long := make([]float64, 3000)
+	for i := range long {
+		long[i] = 2*rng.Float64() - 1
+	}
+	for _, rates := range [][2]int{{44100, 22050}, {2, 1}, {48000, 22050}, {66150, 22050}, {22050, 44100}} {
+		from, to := rates[0], rates[1]
+		for _, n := range []int{0, 1, 2, 15, 16, 31, 32, 40, 41, 97, 3000} {
+			x, h := long[:n], newResampler(from, to)
+			y := slices.Clone(x)
+			for i := range y {
+				if h.h == nil {
+					break
+				}
+				var acc float64
+				for k, c := range h.h {
+					if j := i + k - resampleTaps/2; j >= 0 && j < n {
+						acc += c * x[j]
+					}
+				}
+				y[i] = acc / h.sum
+			}
+			ratio := float64(from) / float64(to)
+			want := make([]float64, int(float64(n)/ratio))
+			for o := range want {
+				pos := float64(o) * ratio
+				j := int(pos)
+				if want[o] = y[j]; j+1 < n {
+					want[o] = y[j]*(1-(pos-float64(j))) + y[j+1]*(pos-float64(j))
+				}
+			}
+			for _, block := range []int{1, 7, 64, 3000} {
+				r, got := newResampler(from, to), []float64(nil)
+				for i := 0; i < n; i += block {
+					got = r.write(got, x[i:min(i+block, n)])
+				}
+				if got = r.close(got); !slices.EqualFunc(got, want, func(a, b float64) bool { return math.Float64bits(a) == math.Float64bits(b) }) {
+					t.Fatalf("%d samples from %d to %d in blocks of %d are not the taps' sums", n, from, to, block)
+				}
+			}
+		}
+	}
+}
+
+// TestABankCymbalIsReadOnceASound: a rip's reading of a registered cymbal is kept
+// for the next rip's, and one registered in its place is read anew
+func TestABankCymbalIsReadOnceASound(t *testing.T) {
+	t.Cleanup(ResetRegistries)
+	register := func(hz float64) {
+		t.Helper()
+		if _, err := RegisterSound(&SoundDef{Name: drumSoundNames[InstrCrash], Duration: 0.5, Chain: []Proc{{Kind: "hp", Freq: hz}}, Layer: []Layer{{Source: Source{Kind: "noise"}}}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	register(4000)
+	read := func() *cymbalRef { return newRingReader(nil, nil, 0, RipFrameSec).bankCymbal(InstrCrash) }
+	first := read()
+	if again := read(); first == nil || again != first {
+		t.Fatal("one registered cymbal is read twice")
+	}
+	register(9000)
+	if other := read(); other == first || slices.Equal(other.stroke[0], first.stroke[0]) {
+		t.Error("a cymbal registered in another's place is read as the other")
+	}
+}

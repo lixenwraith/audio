@@ -185,6 +185,14 @@ that a document now states, and link the document instead.
   one over `*[4]float64`, and a butterfly in a function of its own is not inlined
   (cost 151 of a budget of 80). `-gcflags=-d=ssa/check_bce/debug=1` says which
   bounds are still checked.
+- A sum carried in one accumulator waits for each add: the resampler's 31 taps ran
+  44.1 to 22.05 kHz nine times as fast on a fast core, twelve on a small one, with
+  four samples out side by side and those a whole ratio passes over left out, each
+  sum still tap by tap and so the same bits.
+- A rip read the bank's cymbal anew for each recording, its takes rendered and its
+  spectra taken: a fifth of a rip from kept frames, until one reading was kept a
+  sound (`bankCymbals`). With the resampler, 17 minutes of recordings ripped from
+  their frames take 16.6 s of a fast core where they took 21.5.
 - A micro-benchmark that multiplies one buffer in place again and again reaches
   subnormals, and the modal loop ran 31 times slower on them: copy a fresh
   buffer each turn, or turn a phasor of length one. The bank's modal notes,

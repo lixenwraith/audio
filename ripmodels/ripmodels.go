@@ -7,6 +7,7 @@ package ripmodels
 
 import (
 	"cmp"
+	"crypto/sha256"
 	"encoding/binary"
 	"fmt"
 	"hash/fnv"
@@ -400,34 +401,129 @@ func sureSpread(notes *transformer.Model) (lo, hi float32) {
 // model gives over the whole; each step's heads are read into the frames and let
 // go, so neither the stack nor a model's outputs are held for the whole recording.
 func (fe *FrontEnd) Hear(x []float64, rate int, _ audio.RipParams) (*audio.RipFrames, error) {
+	return fe.hearing(audio.Resample(x, rate, audio.RipRate), fe.all()), nil
+}
+
+// HearHalf is Hear's frames where kept is the same recording's through a front end
+// whose models are fe's but model own: own alone hears, and what every other model
+// gives is taken from kept, the same to the bit. It refuses frames of another
+// length or range of pitches, and one model that hears all there is.
+func (fe *FrontEnd) HearHalf(x []float64, rate, own int, kept *audio.RipFrames) (*audio.RipFrames, error) {
+	if own < 0 || own >= len(fe.Models) || !fe.gives(own) || len(fe.Models) < 2 {
+		return nil, fmt.Errorf("ripmodels: no model %d hears beside another", own+1)
+	}
 	x = audio.Resample(x, rate, audio.RipRate)
+	if n := (len(x) + audio.RipHop - 1) / audio.RipHop; len(kept.Flux) != n || kept.Range != audio.RipPiano {
+		return nil, fmt.Errorf("ripmodels: %d frames kept over keys %d to %d, and the recording has %d over %d to %d", len(kept.Flux), kept.Range.Min, kept.Range.Max, n, audio.RipPiano.Min, audio.RipPiano.Max)
+	}
+	models := make([]bool, len(fe.Models))
+	models[own] = true
+	f := fe.hearing(x, models)
+	fe.take(f, kept, func(i int) bool { return i != own })
+	return f, nil
+}
+
+// all is every model hearing
+func (fe *FrontEnd) all() []bool {
+	return slices.Repeat([]bool{true}, len(fe.Models))
+}
+
+// hearing is x's frames, x at RipRate, by the models named, a head of another's empty
+func (fe *FrontEnd) hearing(x []float64, models []bool) *audio.RipFrames {
 	lift := audio.RipLift(x)
 	if lift == nil {
-		return fe.hear(x, nil), nil
+		return fe.hear(x, nil, models)
+	}
+	if !models[0] { // what is struck is the frame model's
+		return fe.hear(x, lift, models)
 	}
 	// its drums at the recording's own level, as a kit plays under the rest: the
 	// frame model's heads alone, heard beside the lifted hearing where it may
 	var whole *audio.RipFrames
 	var wg sync.WaitGroup
-	kit := func() { whole = cmp.Or(fe.alone, fe).hear(x, nil) }
+	kit := func() {
+		by := cmp.Or(fe.alone, fe)
+		whole = by.hear(x, nil, by.all())
+	}
 	if side() {
 		wg.Go(kit)
 	} else {
 		kit()
 	}
-	f := fe.hear(x, lift)
+	f := fe.hear(x, lift, models)
 	wg.Wait()
 	f.Onset, f.Struck, f.StruckVel, f.Pieces, f.Cymbals = whole.Onset, whole.Struck, whole.StruckVel, whole.Pieces, whole.Cymbals
-	return f, nil
+	return f
+}
+
+// fields are the frames' by the head each is read from (readInto): what one model
+// gives of a pair's
+var fields = []struct {
+	head string
+	take func(to, from *audio.RipFrames)
+}{
+	{HeadOnset, func(to, from *audio.RipFrames) { to.Flux = from.Flux }},
+	{HeadDrums, func(to, from *audio.RipFrames) { to.Onset = from.Onset }},
+	{HeadPitch, func(to, from *audio.RipFrames) {
+		to.Salience, to.Chroma, to.BassChroma = from.Salience, from.Chroma, from.BassChroma
+	}},
+	{HeadWave, func(to, from *audio.RipFrames) { to.Wave = from.Wave }},
+	{HeadVoice, func(to, from *audio.RipFrames) { to.Voice = from.Voice }},
+	{HeadStrike, func(to, from *audio.RipFrames) { to.Strike = from.Strike }},
+	{HeadRelease, func(to, from *audio.RipFrames) { to.Release = from.Release }},
+	{HeadVelocity, func(to, from *audio.RipFrames) { to.Velocity = from.Velocity }},
+	{HeadFamily, func(to, from *audio.RipFrames) { to.Family = from.Family }},
+	{HeadBeat, func(to, from *audio.RipFrames) { to.Beat = from.Beat }},
+	{HeadDownbeat, func(to, from *audio.RipFrames) { to.Downbeat = from.Downbeat }},
+	{HeadStruck, func(to, from *audio.RipFrames) { to.Struck, to.StruckVel = from.Struck, from.StruckVel }},
+	{HeadTom, func(to, from *audio.RipFrames) { to.Pieces = from.Pieces }},
+	{HeadCrash, func(to, from *audio.RipFrames) { to.Cymbals = from.Cymbals }},
+	{HeadCents, func(to, from *audio.RipFrames) { to.Cents, to.CentsError = from.Cents, from.CentsError }},
+	{HeadPitchFamily, func(to, from *audio.RipFrames) { to.VoiceAt, to.Voices = from.VoiceAt, from.Voices }},
+	{HeadSure, func(to, from *audio.RipFrames) { to.Sure = from.Sure }},
+}
+
+// take sets the fields of to that the models of give are read into to from's
+func (fe *FrontEnd) take(to, from *audio.RipFrames, of func(model int) bool) {
+	for _, f := range fields {
+		if i, ok := fe.from[f.head]; ok && of(i) {
+			f.take(to, from)
+		}
+	}
+}
+
+// Print is what model i gives of a fixed second of sound, summed: two front ends
+// that print alike hear with one model by one arithmetic, whatever file or build
+// each is of
+func (fe *FrontEnd) Print(i int) [sha256.Size]byte {
+	x, noise := make([]float64, audio.RipRate), uint32(1)
+	for t := range x { // three notes struck a third of a second apart over a hiss that dies away
+		at := float64(t%(audio.RipRate/3)) / audio.RipRate
+		noise = noise*1664525 + 1013904223
+		x[t] = 0.3*math.Exp(-6*at)*math.Sin(2*math.Pi*110*float64(1+3*t/audio.RipRate)*at) + 0.1*math.Exp(-30*at)*(float64(noise)/(1<<31)-1)
+	}
+	models := make([]bool, len(fe.Models))
+	models[i] = true
+	var f audio.RipFrames
+	fe.take(&f, fe.hear(x, nil, models), func(m int) bool { return m == i })
+	h := sha256.New()
+	fmt.Fprintf(h, "%v", &f) // each float's shortest form, which is its bits'
+	return [sha256.Size]byte(h.Sum(nil))
 }
 
 // side is whether a hearing's parts run side by side: where more than one
 // goroutine may run at once
 func side() bool { return runtime.GOMAXPROCS(0) > 1 }
 
-// hear is x's frames, x at RipRate, each scaled by the loudest sample less its lift
-func (fe *FrontEnd) hear(x, lift []float64) *audio.RipFrames {
+// hear is x's frames by the models named, x at RipRate, each scaled by the loudest
+// sample less its lift
+func (fe *FrontEnd) hear(x, lift []float64, models []bool) *audio.RipFrames {
 	e := fe.newEar(0, false)
+	for i := range e.models {
+		if !models[i] {
+			e.models[i] = nil
+		}
+	}
 	for _, v := range x {
 		e.peak = max(e.peak, math.Abs(v))
 	}
@@ -443,11 +539,11 @@ func (fe *FrontEnd) hear(x, lift []float64) *audio.RipFrames {
 	return f
 }
 
-// pcen says whether the models hear the PCEN planes: one over the stack, which
-// stacks all four, or over the band frames in four channels
-func (fe *FrontEnd) pcen() bool {
-	for i, m := range fe.Models {
-		if fe.gives(i) && (fe.stack[i] || m.Config().Channels == 4) {
+// pcen says whether the models that hear read the PCEN planes: one over the stack,
+// which stacks all four, or over the band frames in four channels
+func (e *ear) pcen() bool {
+	for i, m := range e.fe.Models {
+		if e.models[i] != nil && (e.fe.stack[i] || m.Config().Channels == 4) {
 			return true
 		}
 	}
@@ -507,34 +603,41 @@ func (fe *FrontEnd) frames(n int) *audio.RipFrames {
 	return f
 }
 
-// readInto appends to f the frames each model's outputs say, each head read from the
-// model that gives it: the onset and drum scores as strengths, the pitch scores as
+// readInto appends to f the frames each model's outputs say, none for one that did not
+// hear, each head read from the model that gives it: the onset and drum scores as strengths, the pitch scores as
 // salience and chroma, the wave scores and voice genes, and where a model gives them
 // the strikes, releases, velocities, family shares, beat, downbeat, what is struck, a
 // kit's pieces, which cymbal, cents and what plays each pitch
 func (fe *FrontEnd) readInto(f *audio.RipFrames, outs [][][]float32) {
+	given := func(name string) bool {
+		i, ok := fe.from[name]
+		return ok && outs[i] != nil
+	}
 	// head is a head's scores at frame t; nil for none
 	head := func(name string, t int) []float32 {
-		if i, ok := fe.from[name]; ok {
-			return fe.Models[i].Slice(outs[i][t], name)
+		if !given(name) {
+			return nil
 		}
-		return nil
+		i := fe.from[name]
+		return fe.Models[i].Slice(outs[i][t], name)
 	}
-	n, rg := len(outs[0]), audio.RipPiano
+	n, rg := 0, audio.RipPiano
+	for _, o := range outs {
+		n = max(n, len(o))
+	}
 	per := []struct {
 		head string
 		into *[]float32
 	}{{HeadStrike, &f.Strike}, {HeadRelease, &f.Release}, {HeadVelocity, &f.Velocity}}
-	_, struck := fe.from[HeadStruck]
-	_, pieces := fe.from[HeadTom]
-	_, which := fe.from[HeadCrash]
-	_, cents := fe.from[HeadCents]
-	_, told := fe.from[HeadPitchFamily]
-	if _, ok := fe.from[HeadSure]; ok && n > 0 {
+	flux, pitch, beat, down := given(HeadOnset), given(HeadPitch), given(HeadBeat), given(HeadDownbeat)
+	struck, pieces, which, cents, told := given(HeadStruck), given(HeadTom), given(HeadCrash), given(HeadCents), given(HeadPitchFamily)
+	if given(HeadSure) && n > 0 {
 		f.Sure = float64(head(HeadSure, 0)[0])
 	}
 	for t := range n {
-		f.Flux = append(f.Flux, sigmoid(head(HeadOnset, t)[0]))
+		if flux {
+			f.Flux = append(f.Flux, sigmoid(head(HeadOnset, t)[0]))
+		}
 		for d, v := range head(HeadDrums, t) {
 			f.Onset[d] = append(f.Onset[d], sigmoid(v))
 		}
@@ -548,7 +651,9 @@ func (fe *FrontEnd) readInto(f *audio.RipFrames, outs [][][]float32) {
 				bass[midi%12] += s
 			}
 		}
-		f.Chroma, f.BassChroma = append(f.Chroma, chroma), append(f.BassChroma, bass)
+		if pitch {
+			f.Chroma, f.BassChroma = append(f.Chroma, chroma), append(f.BassChroma, bass)
+		}
 		for _, v := range head(HeadWave, t) {
 			f.Wave = append(f.Wave, v)
 		}
@@ -560,8 +665,15 @@ func (fe *FrontEnd) readInto(f *audio.RipFrames, outs [][][]float32) {
 				*h.into = append(*h.into, float32(sigmoid(v)))
 			}
 		}
-		f.Family = appendSoftmax(f.Family, head(HeadFamily, t))
-		f.Beat, f.Downbeat = append(f.Beat, sigmoid(head(HeadBeat, t)[0])), append(f.Downbeat, sigmoid(head(HeadDownbeat, t)[0]))
+		if family := head(HeadFamily, t); family != nil {
+			f.Family = appendSoftmax(f.Family, family)
+		}
+		if beat {
+			f.Beat = append(f.Beat, sigmoid(head(HeadBeat, t)[0]))
+		}
+		if down {
+			f.Downbeat = append(f.Downbeat, sigmoid(head(HeadDownbeat, t)[0]))
+		}
 		if struck {
 			f.Struck, f.StruckVel = append(f.Struck, sigmoid(head(HeadStruck, t)[0])), append(f.StruckVel, sigmoid(head(HeadStruckVel, t)[0]))
 		}
@@ -826,7 +938,7 @@ func (e *ear) hear(upto int, end bool) func() [][][]float32 {
 		}
 		e.avgPeak = s
 		var run [][]float32
-		run, e.avg = features(scaled(e.fresh[i:j], s), e.fe.pcen(), e.avg)
+		run, e.avg = features(scaled(e.fresh[i:j], s), e.pcen(), e.avg)
 		in, i = append(in, run...), j
 	}
 	e.taken, e.fresh = e.taken+len(e.fresh), e.fresh[:0]
