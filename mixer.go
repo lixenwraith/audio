@@ -123,6 +123,8 @@ type Mixer struct {
 	bed        bed
 	bedBuf     [2][]float64 // the bed's two ears over one period
 	drones     [DroneSlots]drone
+	deck       *Deck        // the engine's, which locks itself
+	deckBuf    [2][]float64 // the deck's two ears over one period
 	mixBuf     [2][]float64 // the limited mix's two ears; the tap's while it is written
 	outBytes   []byte
 	musicTap   io.Writer
@@ -273,6 +275,7 @@ func NewMixer(out io.Writer, cache *soundCache, k *kit, period time.Duration) *M
 		errChan:   make(chan error, 1),
 		sequencer: NewSequencer(DefaultBPM, k),
 		active:    make([]activeSound, 0, 8),
+		deck:      newDeck(),
 		pauseGain: 1.0,
 		duckGain:  1.0,
 	}
@@ -289,6 +292,7 @@ func NewMixer(out io.Writer, cache *soundCache, k *kit, period time.Duration) *M
 	for ear := range m.mixBuf {
 		m.sfxBuf[ear] = make([]float64, frames)
 		m.bedBuf[ear] = make([]float64, frames)
+		m.deckBuf[ear] = make([]float64, frames)
 		m.mixBuf[ear] = make([]float64, frames)
 	}
 	m.musicBytes = make([]byte, frames*AudioBytesPerFrame)
@@ -550,7 +554,7 @@ func (m *Mixer) startSound(st SoundID, vol float64, at placing) {
 	m.admit(activeSound{st: st, buffer: buf, volume: vol * m.rapidVol[st], placing: at})
 }
 
-// renderTick renders one buffer: music bus and bed, sfx bus and drones, duck, pause, limit, write
+// renderTick renders one buffer: music bus and bed, sfx bus and drones, deck, duck, pause, limit, write
 func (m *Mixer) renderTick() {
 	left, right := m.mixBuf[0], m.mixBuf[1]
 	isPaused := m.paused.Load()
@@ -583,7 +587,9 @@ func (m *Mixer) renderTick() {
 	if sfxLive {
 		m.active = m.mixActive(m.sfxBuf)
 	}
-	// The drones join the sfx bus and duck nothing; each holds where the pause left it
+	// The drones join the sfx bus and duck nothing; each holds where the pause left
+	// it, and so does the deck, which has a bus of its own under the sfx volume
+	deckOn := false
 	if !isPaused || m.pauseGain > 0 {
 		gain := math.Float64frombits(m.sfxVolume.Load())
 		if m.sfxMuted.Load() {
@@ -597,6 +603,7 @@ func (m *Mixer) renderTick() {
 			}
 			d.render(m.sfxBuf, take, gain)
 		}
+		deckOn = m.deck.render(m.deckBuf[0], m.deckBuf[1], gain)
 	}
 
 	// sidechain duck — music dips under sounding sfx
@@ -626,13 +633,18 @@ func (m *Mixer) renderTick() {
 			}
 		}
 
-		// The bed joins after the duck, so sfx never dip it; with no bed and no
-		// sound placed off the middle both ears are the one mix, to the bit
+		// The bed and the deck join after the duck, so sfx never dip them; with
+		// neither and no sound placed off the middle both ears are the one mix, to
+		// the bit
 		l := (m.musicBuf[i]*m.duckGain + m.sfxBuf[0][i]) * m.pauseGain
 		r := (m.musicBuf[i]*m.duckGain + m.sfxBuf[1][i]) * m.pauseGain
 		if bedOn {
 			l += m.bedBuf[0][i] * m.pauseGain
 			r += m.bedBuf[1][i] * m.pauseGain
+		}
+		if deckOn {
+			l += m.deckBuf[0][i] * m.pauseGain
+			r += m.deckBuf[1][i] * m.pauseGain
 		}
 		// The limiter follows the louder ear's peak now and ramps toward its gain
 		// by at most a look-ahead's worth a sample, applied to both ears of the

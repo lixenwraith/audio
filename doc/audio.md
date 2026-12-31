@@ -49,13 +49,13 @@ beside them, as vif does with the bank in its assets.
 
 - 44,100 Hz, two channels, signed 16-bit little-endian PCM, four bytes a
   frame: the music and the sfx are one channel written to both, and the two
-  differ only by the binaural bed (§6);
+  differ by the binaural bed and by what the deck plays in two channels (§6);
 - a 50 ms buffer (`AudioBufferDuration`) unless `AudioConfig.Buffer` names
   another, 441 frames per 10 ms (2,205 at 50).
 
 Every mixer pass drains pending commands, renders music and sfx into separate
 floating-point buses, the drones (§5) into the sfx's, sidechain-ducks music
-under sfx, adds the bed's tone to each ear, applies the pause gain ramp, holds the two ears under one peak limiter
+under sfx, adds the bed's tone and the deck's sound to each ear, applies the pause gain ramp, holds the two ears under one peak limiter
 (it follows the louder ear, sees each peak 64 samples ahead and ramps its gain
 over that time, releasing over 80 ms, so stacked kicks duck without a click),
 converts samples, and writes one PCM buffer. The release starts as a peak
@@ -387,8 +387,8 @@ where an engine starts, is no bed, and both ears are then the one mix to the
 bit while no sfx is placed off the middle (§5). It joins the mix after the
 duck:
 
-    left  = music·duck + bed left  + sfx left  + drones left
-    right = music·duck + bed right + sfx right + drones right      each × pause, then the limiter
+    left  = music·duck + bed left  + sfx left  + drones left  + deck left
+    right = music·duck + bed right + sfx right + drones right + deck right      each × pause, then the limiter
 
 - It sounds while the music does: under the music's mute, its stop and its
   pause, with no mute of its own, and a sounding sfx does not duck it. A mute
@@ -407,6 +407,53 @@ duck:
   (`MinBinauralCarrier`, `MaxBinauralCarrier`, `MaxBinauralBeat`): a beat is
   heard best on carriers of a few hundred hertz, fades over about 1 kHz and
   blurs into roughness over about 30 Hz.
+
+### The deck
+
+`Deck` is a player for sounds that share one timeline: a recording, the notes
+heard in it, another reading of them (`deck.go`). Its embedder hands it the
+samples at the engine's rate (`Load`), and it plays them under one clock counted
+in frames, so which of them is heard changes and the moment does not.
+
+- A sound is tracks added up, a track clips laid at their frames, each of one
+  channel or two. A sound, a track and the whole deck have a level each
+  (`SetLevel`, `SetTrackLevel`, `SetVolume`), moved to over six milliseconds as
+  they play; a sound at 0 costs nothing. `SetBand` lets one band through.
+- `Play`, `Pause`, `Seek`, `SetSpeed`, `SetLoop` and a `Load` under what plays
+  cross over in the same six milliseconds. What fades in begins that much before
+  the frame asked for, so the frame is heard whole, a strike on it too. A loop
+  turns so as well, and its turns are its length apart to the frame.
+- `State` says the frame handed to the speakers' buffer at that moment; a
+  device's own wait is in no figure of it.
+- It plays under the sfx volume and mute, ducks nothing, holds through a pause
+  and takes no command: it locks itself, the mixer once a period, so what a call
+  sets the next call reads.
+
+**Slowed**, to an eighth at the least, every pitch is kept and every strike is
+heard once (`stretch.go`):
+
+- The strikes are found first, a third of a second at a time, by the rise of a
+  12 ms window's bins over the loudest of their neighbors two hops before, so a
+  glide is none. Steady noise rises by 0.7 dB over its median, a soft hat under a
+  snare's tail by 2, and a strike is one from 1.2 on. Its first frame is the
+  first the steps between samples grow at: within 0.3 ms of a kit's own.
+- A strike falls on its time over the speed and plays as it was recorded, from
+  3 ms before it until a window past its attack holds nothing of it. No window
+  drawn out ever reaches a strike, so none is heard twice, ahead or smeared.
+  Strikes under 45 ms apart play along as one.
+- What lies between is a phase vocoder's: a window (4,096 frames, down to 512
+  between close strikes) is laid every quarter of itself, each peak of its
+  spectrum turned on from the last by what the sound itself turns there in that
+  time, its neighbors with it and both ears alike. Noise, told by a turn the one
+  before does not foretell, is turned by chance, or it would ring.
+- So the sound runs ahead of the clock past a strike and falls back on it within
+  a quarter of a second, and two sounds slowed together keep their strikes'
+  distance to the clock's measure.
+- A sound may bring takes made ahead at a speed (`Slowed`), played in its place.
+
+A period of 50 ms of two sounds slowed takes 1.1 ms of a 2.1 GHz core at an
+eighth and 1.8 at a half, and 0.07 as recorded (a kit struck eight times a
+second).
 
 ## 7. Music sequencer
 
@@ -1788,7 +1835,7 @@ unaware of what drives it: tempo, tier and harmony arrive as commands.
 
 - Engine and backend lifecycle: `engine.go`, `detector.go`, `wav.go`
 - Mixer, sfx admission and drones: `mixer.go`, `cache.go`, `kit.go`,
-  `sound_render.go`
+  `sound_render.go`; the deck `deck.go`, its slowing `stretch.go`
 - Sound and voice schema, loading and registries: `sound_spec.go`,
   `sound_valid.go`, `sound_load.go`, `sound_registry.go`, `voice_spec.go`; a
   struck sound from genes, a hit alone and its frames: `struck.go`

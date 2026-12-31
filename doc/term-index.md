@@ -57,6 +57,8 @@ in a definition are entries of their own. Links point to the section of the
 
 ## D
 
+**deck** (also: `Deck`, `DeckSound`, `DeckTrack`, `Clip`, `DeckState`, `Load`, `Seek`, `SetLoop`, `SetBand`, player, clock, balance) — The engine's player of sounds that share one timeline, a recording and the notes heard in it, under one clock counted in frames: which are heard, how loud, from where, how fast and round which stretch changes as they play. [Audio §6](audio.md#the-deck) · `audio` deck.go
+
 **decay** — The `decay` stage of a sound's processor chain, an attack followed by an exponential fall with time constant `tau`. [Audio §5](audio.md#5-sounds-and-sound-effects) · `audio` sound_render.go, generator.go
 
 **drone** (also: `Drone`, `SetDrone`, `DroneSlots`, `DroneGlide`, `DroneFloor`, held sound) — A sound the **mixer** holds sounding in one of eight slots until it is let go: it repeats from its start as it ends, at its level of the sound's sfx level under the sfx volume, placed as an **sfx** is (**placement**), and a new level, pan, pitch or cutoff is glided to with a time constant of 60 ms, so an embedder moves them as often as it likes. Another sound in a slot waits for the one sounding to fade. A drone joins the sfx bus, ducks no music, is silent under the sfx **mute** and holds through a **pause**. See also **loop**. [Audio §5](audio.md#5-sounds-and-sound-effects) · `audio` `Drone`, `AudioEngine.SetDrone`, mixer.go `drone`
@@ -208,6 +210,8 @@ in a definition are entries of their own. Links point to the section of the
 **sequencer** (also: music sequencer) — The music pattern player: a 16th-note grid in bars of its **meter**, 4/4 unless set, with four crossfading slots (rhythm, melody, free or phrase fill, bass), tempo clamped to 80–200 BPM, pattern transitions immediate or quantized to the bar, and drawn music chosen by group and tier. [Audio §7](audio.md#7-music-sequencer) · `audio` `Sequencer`
 
 **sfx** (also: sound effect, `SfxVolume`, `SfxLevels`) — A sound played on a trigger outside the music, through the sfx bus: `AudioEngine.Play` takes its sound's ID, under two per sound and 12 in all, rapid-fire dampening and the sfx volume, and the music ducks while it sounds; the embedder gives each its level and shape by name. See also **sound**, **music**, **audio**, **placement**. [Audio §5](audio.md#5-sounds-and-sound-effects) · `audio` `AudioEngine.Play`, `AudioConfig.SfxLevels`
+
+**slowing** (also: `SetSpeed`, `MinDeckSpeed`, `SlowedTake`, `stretcher`, `strikes`, stretch, phase vocoder) — A **deck** played at down to an eighth of its speed with every pitch kept: each strike plays once as it was recorded, and what lies between two is drawn out, tones turned on as the sound turns them and noise by chance. [Audio §6](audio.md#the-deck) · `audio` stretch.go
 
 **slot** (also: music slot) — A music slot is one of the sequencer's four crossfading layers: 0 rhythm, 1 melody, 2 free or phrase fill, 3 bass, the group's anchor; each holds three players so a transition mid-fade cuts no tail. [Audio §7](audio.md#7-music-sequencer) · `audio` `MusicSlots`, `slotPlayers`
 
