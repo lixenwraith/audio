@@ -4672,8 +4672,8 @@ func TestTwoDrumsStruckAtOnceAreBothWritten(t *testing.T) {
 
 // TestAClapIsWrittenOnceWhereItsHeadStands: where a clap's head is over its bar and
 // the struck head strikes, a rip writes a clap as hard as that head says, and a snare's
-// or a kick's hit within two frames is the same stroke and leaves its line, unless its
-// own head is over the clap's bar too; a clap's head over its bar where nothing is
+// or a kick's hit within two frames is the same stroke and leaves its line, unless the
+// snare's head is the surer of the two or the kick's is over the clap's bar too; a clap's head over its bar where nothing is
 // struck writes none, and with no such head, or no bar, the rip is the one without
 func TestAClapIsWrittenOnceWhereItsHeadStands(t *testing.T) {
 	const n, bar = 1200, 0.9
@@ -4683,11 +4683,11 @@ func TestAClapIsWrittenOnceWhereItsHeadStands(t *testing.T) {
 		if claps != nil {
 			f.Clap = slices.Repeat([]float64{0.01}, n)
 		}
-		for _, at := range []int{360, 440} { // two snares and a kick less sure than the clap's bar
-			set(f.Onset[InstrSnare], at, 0.8)
-		}
+		set(f.Onset[InstrSnare], 360, 0.95) // over the clap's bar and under the clap
+		set(f.Onset[InstrSnare], 440, 0.8)
 		set(f.Onset[InstrKick], 560, 0.8)
-		for _, at := range []int{360, 400, 440, 560, 600, 700} {
+		set(f.Onset[InstrKick], 640, 0.93)
+		for _, at := range []int{360, 400, 440, 560, 600, 640, 700} {
 			set(f.Struck, at, 0.99)
 		}
 		for at, v := range claps {
@@ -4714,11 +4714,11 @@ func TestAClapIsWrittenOnceWhereItsHeadStands(t *testing.T) {
 		return slices.EqualFunc(got, want, func(a, b int) bool { return a-b >= -1 && a-b <= 1 })
 	}
 	without := rip(nil, 0)
-	// over a snare it takes, one under the bar, over a kick it takes, over a snare as sure, over no line, and where nothing is struck
-	heads := map[int]float64{361: 0.97, 441: 0.85, 560: 0.97, 600: 0.97, 700: 0.97, 760: 0.97}
+	// over a snare it takes, one under the bar, over a kick it takes, over a surer snare, over a kick over the bar, over no line, and where nothing is struck
+	heads := map[int]float64{361: 0.97, 441: 0.85, 560: 0.97, 600: 0.97, 640: 0.97, 700: 0.97, 760: 0.97}
 	got := rip(heads, bar)
-	if c := on(got, InstrClap); !near(c, []int{361, 560, 600, 700}) {
-		t.Errorf("claps on %v, want them on 361, 560, 600 and 700", c)
+	if c := on(got, InstrClap); !near(c, []int{361, 560, 600, 640, 700}) {
+		t.Errorf("claps on %v, want them on 361, 560, 600, 640 and 700", c)
 	}
 	gone := func(from []int, at int) []int {
 		return slices.DeleteFunc(slices.Clone(from), func(k int) bool { return k-at >= -1 && k-at <= 1 })

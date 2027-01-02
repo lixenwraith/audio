@@ -3491,8 +3491,9 @@ type ripStroke struct {
 // starts: a clap, a tom, and a cymbal the hihat's line leaves, is its head's peak over
 // its bar where the struck head strikes. A hit of the hihat's line is a cymbal's where
 // the cymbal's head is over its bar within two frames, and both drums' where the hat's
-// is over that bar too; and one of the kick's or the snare's within two frames of a
-// clap is the clap's, and both drums' where its own head is over the clap's bar too.
+// is over that bar too. One of the kick's or the snare's within two frames of a clap is
+// the clap's, and both drums' where the kick's head is over the clap's bar too, or the
+// snare's over the clap's own: a clap is heard as a snare far oftener than as a kick.
 func (f *RipFrames) pieceHits(hits [InstrClap][]ripHit, from int, p RipParams) ripPieces {
 	tom, hat, cym := f.Pieces[0], f.Pieces[1], f.Pieces[2]
 	claps := f.Clap != nil && p.Clap > 0
@@ -3525,14 +3526,15 @@ func (f *RipFrames) pieceHits(hits [InstrClap][]ripHit, from int, p RipParams) r
 	var out ripPieces
 	if claps {
 		out.claps = struck(f.Clap, p.Clap)
-		clap := make([]bool, n)
+		clap := make([]float64, n) // how sure the clap within two frames is, 0 for none
 		for _, h := range out.claps {
-			near(h.frame, func(u int) { clap[u] = true })
+			near(h.frame, func(u int) { clap[u] = f.Clap[h.frame] })
 		}
-		for _, d := range [...]InstrumentType{InstrKick, InstrSnare} {
-			for _, h := range hits[d] {
-				out.taken[d] = append(out.taken[d], clap[h.frame] && h.strength <= p.Clap)
-			}
+		for _, h := range hits[InstrKick] {
+			out.taken[InstrKick] = append(out.taken[InstrKick], clap[h.frame] > 0 && h.strength <= p.Clap)
+		}
+		for _, h := range hits[InstrSnare] {
+			out.taken[InstrSnare] = append(out.taken[InstrSnare], h.strength <= clap[h.frame])
 		}
 	}
 	if tom == nil {

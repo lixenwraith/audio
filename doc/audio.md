@@ -1351,11 +1351,13 @@ Where it says a clap is struck (`RipFrames.Clap`) and the set names a bar for on
 (`clap`, unset at first, and then no clap is written), a clap is its head's peak over
 that bar, where and as hard as a tom is. A model taught no clap hears one as a snare or
 as nothing of the kit's, so a hit of the snare's or the kick's line within two frames of a
-clap is the same stroke and leaves its line, unless its own head is over the clap's bar
-too: both were struck. What the heads say there, of 1,053 claps of E-GMD's train split
-with no snare struck and 1,083 in all: the kick's is over 8/9 at 0.96 of the claps
+clap is the same stroke and leaves its line, but where both were struck: the kick's stays
+where its head is over the clap's bar too, the snare's where its head is surer than the
+clap's. At a clap of E-GMD's train split the kick's head is over 8/9 at 0.96 of those
 struck with a kick and at 0.01 of the rest, the snare's at every one struck with a snare
-and at 0.23 of the rest.
+and still at 0.23 of the rest. Over 1,455 claps in mixes those two rules took 417 false
+snares for 4 struck and 40 false kicks for 9; a snare held to the bar alone 363 for 1, one
+that always leaves 504 for 16, and a kick asked to be the surer 41 for 16.
 A cymbal keeps the name its head gave it, and is then heard for how it plays
 (`hearCymbals`). Its ring is the power from 2.5 to 11 kHz 30 to 90 ms after it,
 from where its sound rises (`hitStart`), over the 45 ms ending 10 ms before it,
