@@ -351,7 +351,7 @@ func TestAHeadIsReadFromTheOneModelThatGivesIt(t *testing.T) {
 // half taken from the first pair's frames gives the second pair's to the bit, a
 // lifted passage's too, and a model prints alike in both
 func TestHalfAHearingIsTheWholes(t *testing.T) {
-	cfg, notes := withCymbals(FrameSpec()), NotesSpec()
+	cfg, notes := withClap(FrameSpec()), NotesSpec()
 	cfg.Dim, cfg.Heads, cfg.Layers, cfg.FFN, cfg.Window = 16, 2, 1, 32, 8
 	notes.Cells.Reduce, notes.Cells.Wide, notes.Cells.Cell, notes.Cells.Frame = 2, 3, 4, 5
 	var frame [2]*transformer.Model
@@ -533,6 +533,14 @@ func withCymbals(cfg transformer.Config) transformer.Config {
 	return cfg
 }
 
+// withClap is a frame model's config with the trainer's head of a clap after
+// withCymbals'
+func withClap(cfg transformer.Config) transformer.Config {
+	cfg = withCymbals(cfg)
+	cfg.Outputs = append(cfg.Outputs, transformer.Head{Name: HeadClap, Size: 1})
+	return cfg
+}
+
 // TestWhichCymbalIsReadIntoTheFrames: a frame model with the three heads of which
 // cymbal gives each frame the sigmoid of each, a cymbal's where RipCymbals has it,
 // and every other field the frames of the model without them hold, which say none
@@ -628,6 +636,54 @@ func TestAKitsPiecesAreReadIntoTheFrames(t *testing.T) {
 	rest.Pieces = heard[0].Pieces
 	if !reflect.DeepEqual(&rest, heard[0]) {
 		t.Error("the pieces moved another field of the frames")
+	}
+}
+
+// TestAClapIsReadIntoTheFrames: a frame model with a clap's head gives each frame the
+// sigmoid of it and every other field the frames of the model without hold, which hold
+// no clap and print as they did before frames had a field for one
+func TestAClapIsReadIntoTheFrames(t *testing.T) {
+	x, _ := struck(2)
+	var heard []*audio.RipFrames
+	var full transformer.Config
+	for i, c := range []transformer.Config{withCymbals(FrameSpec()), withClap(FrameSpec())} {
+		c.Dim, c.Heads, c.Layers, c.FFN, c.Window = 16, 2, 1, 32, 8
+		full = c
+		m, _ := transformer.NewRandom(c, 1)
+		fe, err := New(m)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if fe.Gives(HeadClap) != (i == 1) {
+			t.Errorf("a model with a clap's head %v gives one %v", i == 1, i != 1)
+		}
+		f, err := fe.Hear(x, audio.RipRate, audio.DefaultRipParams())
+		if err != nil {
+			t.Fatal(err)
+		}
+		heard = append(heard, f)
+	}
+	m, _ := transformer.NewRandom(full, 1)
+	out := m.Forward(planes(m, inputs(audio.BandFrames(x, audio.RipRate), false)))
+	if heard[0].Clap != nil || len(heard[1].Clap) != len(out) {
+		t.Fatalf("%d values without the head, %d with it over %d frames", len(heard[0].Clap), len(heard[1].Clap), len(out))
+	}
+	for i, o := range out {
+		if heard[1].Clap[i] != sigmoid(m.Slice(o, HeadClap)[0]) {
+			t.Fatalf("frame %d: %g", i, heard[1].Clap[i])
+		}
+	}
+	rest := *heard[1]
+	rest.Clap = nil
+	if !reflect.DeepEqual(&rest, heard[0]) {
+		t.Error("the clap moved another field of the frames")
+	}
+	const before = "&{0 0 [] [[] [] []] [] [] [] [] [] [] [] [] [] [] [] [] [] {0 0} 0 [] [] [] [] [[] [] []] [[] [] []] [] [[] [] []] [0 0 0] map[] 0 []}"
+	if got := string(printed(&audio.RipFrames{})); got != before {
+		t.Errorf("frames of no clap print %q, want %q", got, before)
+	}
+	if bytes.Equal(printed(&rest), printed(heard[1])) {
+		t.Error("a clap heard is in no print")
 	}
 }
 
@@ -993,6 +1049,9 @@ func byHead(to map[string][]float32, f *audio.RipFrames) {
 				to[head] = append(to[head], float32(f.Cymbals[k][t]))
 			}
 		}
+		if f.Clap != nil {
+			to[HeadClap] = append(to[HeadClap], float32(f.Clap[t]))
+		}
 	}
 	for head, v := range map[string][]float32{HeadPitch: f.Salience, HeadStrike: f.Strike, HeadRelease: f.Release, HeadVelocity: f.Velocity,
 		HeadWave: f.Wave, HeadVoice: f.Voice, HeadFamily: f.Family, "spectrum": f.Spectrum} {
@@ -1138,7 +1197,7 @@ func TestTheEarHearsAsTheWholeRecording(t *testing.T) {
 func TestAPassageIsHeardAsAlone(t *testing.T) {
 	cfg := FrameSpec()
 	cfg.Dim, cfg.Heads, cfg.Layers, cfg.FFN, cfg.Window = 16, 2, 2, 32, 32
-	m, _ := transformer.NewRandom(withCymbals(cfg), 1)
+	m, _ := transformer.NewRandom(withClap(cfg), 1)
 	notes := NotesSpec()
 	notes.Cells.Reduce, notes.Cells.Wide, notes.Cells.Cell, notes.Cells.Frame = 2, 3, 4, 5
 	fe, err := New(m, exported(t, notes, 2, 0.7))
@@ -1158,7 +1217,7 @@ func TestAPassageIsHeardAsAlone(t *testing.T) {
 	byHead(alone, f)
 	f, _ = fe.Hear(x, audio.RipRate, audio.DefaultRipParams())
 	byHead(whole, f)
-	level, drums := map[string][]float32{}, slices.Concat([]string{HeadDrums, HeadStruck, HeadStruckVel}, pieceHeads[:], cymbalHeads[:])
+	level, drums := map[string][]float32{}, slices.Concat([]string{HeadDrums, HeadStruck, HeadStruckVel, HeadClap}, pieceHeads[:], cymbalHeads[:])
 	byHead(level, forward(fe, x))
 	for _, head := range drums {
 		if _, d, _ := apart(whole[head], level[head], len(whole[HeadOnset]), 0); d > 1e-5 {

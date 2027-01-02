@@ -193,6 +193,10 @@ it. What it leaves, in order:
   strikes (`pieceHits`), read by stapes on E-GMD's test takes by the five drums and on
   every kind beside the three lines; they go with this item's date where not. Left:
   their bars (`tom`, `cymbal`) fitted by piece on truth and read back by kind.
+- **A clap** (`HeadClap`, `RipFrames.Clap`, `clap`): written where a frame model has its
+  head and the set a bar for it, read by stapes on E-GMD's claps alone and under a band
+  beside the lists that hold none; it goes by 31 January 2027 where no installed pair
+  has both.
 - **A kit of pieces in the engine**: a tom, a crash, a ride and its bell are drums of
   the engine's (`InstrTom`, `InstrCrash`, `InstrRide`, `InstrRideBell`), each its sound
   in the bank and its key in General MIDI; a rip lays a tom's hits and a cymbal's, a crash

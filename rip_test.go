@@ -4670,6 +4670,83 @@ func TestTwoDrumsStruckAtOnceAreBothWritten(t *testing.T) {
 	}
 }
 
+// TestAClapIsWrittenOnceWhereItsHeadStands: where a clap's head is over its bar and
+// the struck head strikes, a rip writes a clap as hard as that head says, and a snare's
+// or a kick's hit within two frames is the same stroke and leaves its line, unless the
+// snare's head is the surer of the two or the kick's is over the clap's bar too; a clap's head over its bar where nothing is
+// struck writes none, and with no such head, or no bar, the rip is the one without
+func TestAClapIsWrittenOnceWhereItsHeadStands(t *testing.T) {
+	const n, bar = 1200, 0.9
+	rip := func(claps map[int]float64, bar float64) *Rip {
+		f := cymbalFrames(n, framesBy(0, n, 20), nil, nil) // a kick at 0, 80, ..., a snare at 40, 120, ...
+		set := func(v []float64, at int, to float64) { v[at-1], v[at], v[at+1] = to, to, to }
+		if claps != nil {
+			f.Clap = slices.Repeat([]float64{0.01}, n)
+		}
+		set(f.Onset[InstrSnare], 360, 0.95) // over the clap's bar and under the clap
+		set(f.Onset[InstrSnare], 440, 0.8)
+		set(f.Onset[InstrKick], 560, 0.8)
+		set(f.Onset[InstrKick], 640, 0.93)
+		for _, at := range []int{360, 400, 440, 560, 600, 640, 700} {
+			set(f.Struck, at, 0.99)
+		}
+		for at, v := range claps {
+			set(f.Clap, at, v)
+		}
+		p := DefaultRipParams()
+		p.Clap = bar
+		r, err := framesRip(Ripper{Params: p, Stages: true}, f, cymbalTake(n), false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r.Params.Clap = 0
+		return r
+	}
+	on := func(r *Rip, d InstrumentType) (out []int) {
+		for _, h := range r.Hits() {
+			if h.Drum == d {
+				out = append(out, int(math.Round(h.Start/RipFrameSec)))
+			}
+		}
+		return out
+	}
+	near := func(got, want []int) bool {
+		return slices.EqualFunc(got, want, func(a, b int) bool { return a-b >= -1 && a-b <= 1 })
+	}
+	without := rip(nil, 0)
+	// over a snare it takes, one under the bar, over a kick it takes, over a surer snare, over a kick over the bar, over no line, and where nothing is struck
+	heads := map[int]float64{361: 0.97, 441: 0.85, 560: 0.97, 600: 0.97, 640: 0.97, 700: 0.97, 760: 0.97}
+	got := rip(heads, bar)
+	if c := on(got, InstrClap); !near(c, []int{361, 560, 600, 640, 700}) {
+		t.Errorf("claps on %v, want them on 361, 560, 600, 640 and 700", c)
+	}
+	gone := func(from []int, at int) []int {
+		return slices.DeleteFunc(slices.Clone(from), func(k int) bool { return k-at >= -1 && k-at <= 1 })
+	}
+	for d, at := range map[InstrumentType]int{InstrSnare: 360, InstrKick: 560, InstrHihat: -9} {
+		if h, want := on(got, d), gone(on(without, d), at); !near(h, want) {
+			t.Errorf("drum %s on %v, want it on %v", d, h, want)
+		}
+	}
+	for _, h := range got.Hits() {
+		if h.Drum == InstrClap && h.Vel != 0.7 {
+			t.Errorf("a clap as hard as %g, want the struck head's 0.7", h.Vel)
+		}
+	}
+	named := slices.DeleteFunc(slices.Clone(got.Stages), func(c RipChange) bool { return c.Why != WhyClap })
+	if len(named) != 2 {
+		t.Errorf("the stages name %d hits a clap, want the snare's and the kick's: %v", len(named), named)
+	}
+	if steps := got.Bars[0].Drums; len(got.Bars) == 0 || steps[InstrClap] != nil && len(steps[InstrClap]) > len(on(got, InstrClap)) {
+		t.Errorf("the first bar holds %v", steps[InstrClap])
+	}
+	for name, r := range map[string]*Rip{"a head and no bar": rip(heads, 0), "a bar and no head": rip(nil, bar)} {
+		if !reflect.DeepEqual(r, without) {
+			t.Errorf("%s moved the rip", name)
+		}
+	}
+}
+
 // TestAHitIsGivenWhereItWasHeard: hits off their steps are given at the frames
 // they were heard on, two that share a step both, while the bars hold them on
 // their steps, one a step; a rip that keeps none (a score, a stream's bars)

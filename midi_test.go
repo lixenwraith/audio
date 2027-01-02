@@ -681,11 +681,11 @@ func TestAKeyIsHeldOnceAtATimeOnItsLine(t *testing.T) {
 	}
 }
 
-// TestAKitsPiecesAreWrittenOnTheirKeys: a rip's tom and cymbal are written on
-// General MIDI's low-mid tom and ride; read as the three lines the ride is the
-// hihat's and the tom a strike of no line, and over every drum each its own
+// TestAKitsPiecesAreWrittenOnTheirKeys: a rip's clap, tom and cymbal are written on
+// General MIDI's hand clap, low-mid tom and ride; read as the three lines the ride is
+// the hihat's and the others strikes of no line, and over every drum each its own
 func TestAKitsPiecesAreWrittenOnTheirKeys(t *testing.T) {
-	hits := []RipHit{{Start: 0.5, Drum: InstrKick, Vel: 1}, {Start: 1, Drum: InstrTom, Vel: 0.7}, {Start: 1.5, Drum: InstrRide, Vel: 0.8}, {Start: 2, Drum: InstrHihat, Vel: 0.5}}
+	hits := []RipHit{{Start: 0.5, Drum: InstrKick, Vel: 1}, {Start: 1, Drum: InstrTom, Vel: 0.7}, {Start: 1.2, Drum: InstrClap, Vel: 0.9}, {Start: 1.5, Drum: InstrRide, Vel: 0.8}, {Start: 2, Drum: InstrHihat, Vel: 0.5}}
 	var b bytes.Buffer
 	if err := WriteMIDI(&b, nil, nil, hits, 120, Meter{}); err != nil {
 		t.Fatal(err)
@@ -701,8 +701,8 @@ func TestAKitsPiecesAreWrittenOnTheirKeys(t *testing.T) {
 	if want := []string{"0.5 kick 36", "1.5 hihat 51", "2.0 hihat 42"}; !slices.Equal(lines, want) {
 		t.Errorf("three lines %q, want %q", lines, want)
 	}
-	if len(m.Struck) != 1 || m.Struck[0].Key != 47 || m.Struck[0].Drum != -1 {
-		t.Errorf("strikes %+v, want the tom's on 47 and of no line", m.Struck)
+	if s := m.Struck; len(s) != 2 || s[0].Key != 47 || s[1].Key != 39 || s[0].Drum != -1 || s[1].Drum != -1 {
+		t.Errorf("strikes %+v, want the tom's on 47 and the clap's on 39, of no line", s)
 	}
 	pats, _, _ := m.Song("back")
 	var drums []string
@@ -712,7 +712,7 @@ func TestAKitsPiecesAreWrittenOnTheirKeys(t *testing.T) {
 		}
 	}
 	slices.Sort(drums)
-	if want := []string{"hihat", "kick", "ride", "tom"}; !slices.Equal(slices.Compact(drums), want) {
+	if want := []string{"clap", "hihat", "kick", "ride", "tom"}; !slices.Equal(slices.Compact(drums), want) {
 		t.Errorf("the song's drums %q, want %q", drums, want)
 	}
 }
