@@ -1164,7 +1164,7 @@ why the strikes refused the strike nearest it where they lost it, and a twin's
 where a note of its pitch stood there to the end; an added note at the stage
 that last made it; a wrong end of those matched at the first stage that left it
 wrong; a lost hit by what became of the picked hit nearest it within the hits'
-tolerance, dropped at the music's start, named a cymbal or none picked, and in a
+tolerance, dropped at the music's start, named a cymbal or a clap or none picked, and in a
 rip that has only its bars outside them, on a step another holds or laid more than
 the tolerance off.
 `NoteLevels` reads how loud the recording plays each note given, its first
@@ -1267,7 +1267,8 @@ which a model gives both of or neither) and the three of a kit's pieces, a tom, 
 hat and a cymbal, named as the trainer names them (`HeadTom`, `HeadHat`,
 `HeadCymbal`, all three or none; `RipFrames.Pieces`, in `RipPieces`' order), and
 which cymbal it is, a crash, a ride or the ride's bell (`HeadCrash`, `HeadRide`,
-`HeadBell`, all three or none; `RipFrames.Cymbals`, in `RipCymbals`' order).
+`HeadBell`, all three or none; `RipFrames.Cymbals`, in `RipCymbals`' order), and a clap
+(`HeadClap`, alone; `RipFrames.Clap`).
 `FrontEnd.Gives` says whether a head is read, as frames kept before it was lack it.
 From strikes both registers' notes start where a pitch is struck, as hard
 as it was, and last while
@@ -1346,6 +1347,15 @@ line's velocity), and a tom, and a cymbal the line leaves, is its head's peak ov
 `tom` or `cymbal` where the struck head's peak over `struck` lies within two frames,
 as hard as `StruckVel` says; the hat's head alone writes nothing, and the kick's and
 the snare's lines are as they were (`pieceHits`).
+Where it says a clap is struck (`RipFrames.Clap`) and the set names a bar for one
+(`clap`, unset at first, and then no clap is written), a clap is its head's peak over
+that bar, where and as hard as a tom is. A model taught no clap hears one as a snare or
+as nothing of the kit's, so a hit of the snare's or the kick's line within two frames of a
+clap is the same stroke and leaves its line, unless its own head is over the clap's bar
+too: both were struck. What the heads say there, of 1,053 claps of E-GMD's train split
+with no snare struck and 1,083 in all: the kick's is over 8/9 at 0.96 of the claps
+struck with a kick and at 0.01 of the rest, the snare's at every one struck with a snare
+and at 0.23 of the rest.
 A cymbal keeps the name its head gave it, and is then heard for how it plays
 (`hearCymbals`). Its ring is the power from 2.5 to 11 kHz 30 to 90 ms after it,
 from where its sound rises (`hitStart`), over the 45 ms ending 10 ms before it,
@@ -1754,7 +1764,7 @@ next seconds, 2 s more for every 20 dB between them past the first 12. `dynamics
 reads the recording's own levels, so a lifted passage's notes still move by its
 loudness against the rest. Its drums are heard at the recording's own level: a
 recording the ear lifts is heard twice, the drums' heads, a kit's pieces and what
-is struck of no pitch (`Onset`, `Pieces`, `Struck`, `StruckVel`) from a hearing
+is struck of no pitch (`Onset`, `Pieces`, `Clap`, `Struck`, `StruckVel`) from a hearing
 with no lift by the frame model alone, beside the lifted one where more than one
 goroutine may run, as a kit plays
 under the rest, so a quiet guitar lifted writes no hit the whole did not. A

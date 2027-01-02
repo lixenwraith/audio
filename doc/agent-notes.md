@@ -759,6 +759,9 @@ that a document now states, and link the document instead.
   notes, the kick's, snare's and toms' lanes, the hihat's and cymbal's steps
   together, every rip with no cymbal named, a stream's bars and a MIDI file
   read back.
+- **A new field of `RipFrames` moves every print of a model** unless it is left out where
+  no head fills it (`printed`): `Print` sums the frames' `%v` form, and a folder of kept
+  frames refuses a front end that prints otherwise, as another build's.
 - **A bar on how far the crash's head stands over the ride's does not pay.** Tried on
   522 mixes with 1,369 crashes: over by 0.05 it loses 13 crashes for 10 false ones, by
   0.5 130 for 49, and as a margin in log-odds no better. The head's own height tells a
