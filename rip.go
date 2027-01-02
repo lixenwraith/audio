@@ -88,6 +88,8 @@ type RipParams struct {
 	// MinNote, as every other player's
 	MinPiano float64 `toml:"min_piano,omitempty" json:",omitempty"`
 	MinSung  float64 `toml:"min_sung,omitempty" json:",omitempty"`
+	// Clap is how sure a front end that hears a clap must be of one; zero writes none
+	Clap float64 `toml:"clap,omitempty" json:",omitempty"`
 }
 
 // ripDrumsPerMinute is the least a drum strikes to be part of the music, ripLineNote
@@ -141,6 +143,7 @@ var ripGenes = []ripGene{
 	{"struck", 0.2, 0.999, func(p *RipParams) *float64 { return &p.Struck }},
 	{"tom", 0.2, 0.999, func(p *RipParams) *float64 { return &p.Tom }},
 	{"cymbal", 0.2, 0.999, func(p *RipParams) *float64 { return &p.Cymbal }},
+	{"clap", 0, 0.999, func(p *RipParams) *float64 { return &p.Clap }},
 	{"harmonics", 3, 8, nil},
 	{"harmonic_decay", 0.5, 0.95, func(p *RipParams) *float64 { return &p.HarmonicDecay }},
 	{"voicing", 0.1, 0.6, func(p *RipParams) *float64 { return &p.Voicing }},
@@ -436,7 +439,7 @@ func (r *Rip) stepAt(b, pos int) (float64, bool) {
 }
 
 // RipBar is one bar: each drum's hits in instrument order (the kick, snare and
-// hihat, and a tom and a cymbal where a front end names a kit's pieces), and the
+// hihat, and a clap, a tom and a cymbal where a front end names them), and the
 // notes of each line over the bass, as Rip.Lines orders them, and of the bass,
 // whose degrees are relative to the Rip's key. A stream's earlier bars can hold
 // fewer lines than its rip names, the rest silent there.
@@ -568,6 +571,8 @@ type RipFrames struct {
 	Pieces [len(RipPieces)][]float64
 	// Cymbals is how surely each of RipCymbals is struck at each frame; nil as Beat is
 	Cymbals [len(RipCymbals)][]float64
+	// Clap is how surely a clap is struck at each frame; nil as Beat is
+	Clap []float64
 	// Spectrum is the recording's mel bands at each frame, frames × RipMelBands,
 	// each band's energy as MelStream gives it: a stream's whose Ripper asks, else nil
 	Spectrum []float32
@@ -631,6 +636,7 @@ func (f *RipFrames) fields(visit func(field any, per int)) {
 	for k := range f.Cymbals {
 		visit(&f.Cymbals[k], 1)
 	}
+	visit(&f.Clap, 1)
 	visit(&f.Spectrum, RipMelBands)
 	for b := range f.bands {
 		visit(&f.bands[b], 1)
@@ -1249,16 +1255,19 @@ func (g ripGrid) lay(f *RipFrames, x []float64, ev ripEvents, bpm float64, shift
 	for i := range r.Beats {
 		r.Beats[i] = float64(g.beat(i)) * f.Hop
 	}
-	loud = lineLoud(ev.hits, loud) // each whole line's loudest: a hit the cymbal takes leaves it as loud as on it
+	loud = lineLoud(ev.hits, loud) // each whole line's loudest: a hit another piece takes leaves it as loud as on it
 	hits := ev.hits
-	if taken := ev.pieces.cymbal; taken != nil { // the hihat's hits the cymbal takes leave its line
-		hits[InstrHihat] = nil
-		for i, h := range ev.hits[InstrHihat] {
+	for d, taken := range ev.pieces.taken { // the hits another piece takes leave their line
+		if taken == nil {
+			continue
+		}
+		hits[d] = nil
+		for i, h := range ev.hits[d] {
 			if !taken[i] {
-				hits[InstrHihat] = append(hits[InstrHihat], h)
+				hits[d] = append(hits[d], h)
 				continue
 			}
-			ev.trace.hit(StageBars, RipDropped, WhyCymbal, InstrHihat, h.frame, 0)
+			ev.trace.hit(StageBars, RipDropped, [...]RipWhy{InstrKick: WhyClap, InstrSnare: WhyClap, InstrHihat: WhyCymbal}[d], InstrumentType(d), h.frame, 0)
 		}
 	}
 	g.drums(r, hits, loud, ev.trace)
@@ -1271,9 +1280,14 @@ func (g ripGrid) lay(f *RipFrames, x []float64, ev ripEvents, bpm float64, shift
 			heard(InstrumentType(d), h.frame, hitVel(h.strength, loud[d]), 0)
 		}
 	}
-	for _, h := range ev.pieces.toms {
-		g.hit(r, InstrTom, h.frame, h.strength, 0)
-		heard(InstrTom, h.frame, h.strength, 0)
+	for _, of := range [...]struct {
+		drum InstrumentType
+		hits []ripHit
+	}{{InstrClap, ev.pieces.claps}, {InstrTom, ev.pieces.toms}} {
+		for _, h := range of.hits {
+			g.hit(r, of.drum, h.frame, h.strength, 0)
+			heard(of.drum, h.frame, h.strength, 0)
+		}
 	}
 	for _, h := range ev.pieces.laid {
 		g.hit(r, h.drum, h.frame, h.vel, h.length)
@@ -3452,16 +3466,17 @@ func (f *RipFrames) struck(hits [InstrClap][]ripHit, from int, p RipParams) []Ri
 	return out
 }
 
-// ripPieces are a kit's pieces as pieceHits names them: which of the hihat's
-// hits are a cymbal's, and the toms' and the other cymbals' hits, those struck
-// with a hihat among them, a hit's strength as hard as the line or the struck
-// head says there; which cymbal is struck about a frame; and laid, every cymbal's
-// hit as heard (hearCymbals), in time
+// ripPieces are a kit's pieces as pieceHits names them: which of each line's hits
+// another piece takes, a cymbal the hihat's and a clap the kick's and the snare's;
+// the claps', the toms' and the other cymbals' hits, those struck with a hihat among
+// them, a hit's strength as hard as the line or the struck head says there; which
+// cymbal is struck about a frame; and laid, every cymbal's hit as heard (hearCymbals),
+// in time
 type ripPieces struct {
-	cymbal        []bool // by the hihat's hits, in their order
-	toms, cymbals []ripHit
-	which         func(frame int) InstrumentType
-	laid          []ripStroke
+	taken                [InstrClap][]bool // by the line's hits, in their order; nil where none is asked
+	claps, toms, cymbals []ripHit
+	which                func(frame int) InstrumentType
+	laid                 []ripStroke
 }
 
 // ripStroke is a cymbal's hit as a rip lays it: its drum, frame, velocity and
@@ -3473,16 +3488,18 @@ type ripStroke struct {
 }
 
 // pieceHits names what a front end says of a kit's pieces, from the frame the music
-// starts: a hit of the hihat's line is a cymbal's where the cymbal's head is over its
-// bar within two frames, and both drums' where the hat's is over that bar too; a tom,
-// and a cymbal the line leaves, is its head's peak over its bar where the struck head
-// strikes. The kick's and the snare's lines are left as they are.
+// starts: a clap, a tom, and a cymbal the hihat's line leaves, is its head's peak over
+// its bar where the struck head strikes. A hit of the hihat's line is a cymbal's where
+// the cymbal's head is over its bar within two frames, and both drums' where the hat's
+// is over that bar too; and one of the kick's or the snare's within two frames of a
+// clap is the clap's, and both drums' where its own head is over the clap's bar too.
 func (f *RipFrames) pieceHits(hits [InstrClap][]ripHit, from int, p RipParams) ripPieces {
 	tom, hat, cym := f.Pieces[0], f.Pieces[1], f.Pieces[2]
-	if tom == nil || f.Struck == nil {
+	claps := f.Clap != nil && p.Clap > 0
+	if f.Struck == nil || tom == nil && !claps {
 		return ripPieces{}
 	}
-	n := len(tom)
+	n := len(f.Struck)
 	near := func(t int, do func(u int)) {
 		for u := max(t-2, 0); u <= min(t+2, n-1); u++ {
 			do(u)
@@ -3497,32 +3514,52 @@ func (f *RipFrames) pieceHits(hits [InstrClap][]ripHit, from int, p RipParams) r
 	for _, h := range pickHits(f.Struck, gap, RipParams{OnsetMin: p.Struck}, f.Hop, 1) {
 		near(h.frame, func(u int) { strike[u] = h.frame })
 	}
+	struck := func(v []float64, bar float64) (out []ripHit) { // v's peaks over bar that are strikes
+		for _, h := range pickHits(v, gap, RipParams{OnsetMin: bar}, f.Hop, 1) {
+			if s := strike[h.frame]; s >= 0 && h.frame >= from-2 {
+				out = append(out, ripHit{h.frame, f.StruckVel[s]})
+			}
+		}
+		return out
+	}
+	var out ripPieces
+	if claps {
+		out.claps = struck(f.Clap, p.Clap)
+		clap := make([]bool, n)
+		for _, h := range out.claps {
+			near(h.frame, func(u int) { clap[u] = true })
+		}
+		for _, d := range [...]InstrumentType{InstrKick, InstrSnare} {
+			for _, h := range hits[d] {
+				out.taken[d] = append(out.taken[d], clap[h.frame] && h.strength <= p.Clap)
+			}
+		}
+	}
+	if tom == nil {
+		return out
+	}
 	// a bell is written a ride: no model has told the two apart
-	out := ripPieces{which: func(t int) InstrumentType {
+	out.which = func(t int) InstrumentType {
 		crash, ride, bell := f.Cymbals[0], f.Cymbals[1], f.Cymbals[2]
 		if crash != nil && top(crash, t) > max(top(ride, t), top(bell, t)) {
 			return InstrCrash
 		}
 		return InstrRide
-	}}
+	}
 	line := make([]bool, n)
 	loud := lineLoud(hits, [InstrClap]float64{})[InstrHihat]
 	for _, h := range hits[InstrHihat] {
 		c, o := top(cym, h.frame) > p.Cymbal, top(hat, h.frame) > p.Cymbal
-		out.cymbal = append(out.cymbal, c && !o)
+		out.taken[InstrHihat] = append(out.taken[InstrHihat], c && !o)
 		if c && o {
 			out.cymbals = append(out.cymbals, ripHit{h.frame, hitVel(h.strength, loud)})
 		}
 		near(h.frame, func(u int) { line[u] = true })
 	}
-	for _, h := range pickHits(tom, gap, RipParams{OnsetMin: p.Tom}, f.Hop, 1) {
-		if s := strike[h.frame]; s >= 0 && h.frame >= from-2 {
-			out.toms = append(out.toms, ripHit{h.frame, f.StruckVel[s]})
-		}
-	}
-	for _, h := range pickHits(cym, gap, RipParams{OnsetMin: p.Cymbal}, f.Hop, 1) {
-		if s := strike[h.frame]; s >= 0 && !line[h.frame] && h.frame >= from-2 {
-			out.cymbals = append(out.cymbals, ripHit{h.frame, f.StruckVel[s]})
+	out.toms = struck(tom, p.Tom)
+	for _, h := range struck(cym, p.Cymbal) {
+		if !line[h.frame] {
+			out.cymbals = append(out.cymbals, h)
 		}
 	}
 	return out
@@ -3563,13 +3600,13 @@ type ripPieceHit struct {
 // than named
 func (ev *ripEvents) hearCymbals(x []float64, hop, tuning float64) {
 	pc := &ev.pieces
-	if !slices.Contains(pc.cymbal, true) && len(pc.cymbals) == 0 {
+	if !slices.Contains(pc.taken[InstrHihat], true) && len(pc.cymbals) == 0 {
 		return
 	}
 	loud := lineLoud(ev.hits, [InstrClap]float64{})[InstrHihat]
 	var hs []ripPieceHit
 	for i, h := range ev.hits[InstrHihat] {
-		hs = append(hs, ripPieceHit{frame: h.frame, vel: hitVel(h.strength, loud), cymbal: pc.cymbal[i], drum: pc.which(h.frame)})
+		hs = append(hs, ripPieceHit{frame: h.frame, vel: hitVel(h.strength, loud), cymbal: pc.taken[InstrHihat][i], drum: pc.which(h.frame)})
 	}
 	for _, h := range pc.cymbals {
 		hs = append(hs, ripPieceHit{frame: h.frame, vel: h.strength, cymbal: true, drum: pc.which(h.frame)})
@@ -3600,11 +3637,11 @@ func (ev *ripEvents) hearCymbals(x []float64, hop, tuning float64) {
 	}
 }
 
-// others is the second of every hit, the kick's, the snare's, the toms' and
-// those of hs, in time: what a short hit's stroke is read clear of
+// others is the second of every hit, the kick's, the snare's, the claps', the toms'
+// and those of hs, in time: what a short hit's stroke is read clear of
 func (ev *ripEvents) others(hs []ripPieceHit, hop float64) []float64 {
 	var out []float64
-	for _, h := range slices.Concat(ev.hits[InstrKick], ev.hits[InstrSnare], ev.pieces.toms) {
+	for _, h := range slices.Concat(ev.hits[InstrKick], ev.hits[InstrSnare], ev.pieces.claps, ev.pieces.toms) {
 		out = append(out, float64(h.frame)*hop)
 	}
 	for _, h := range hs {

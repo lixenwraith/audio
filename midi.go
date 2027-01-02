@@ -1124,8 +1124,8 @@ func WriteMIDI(w io.Writer, notes []RipNote, lines []RipLine, hits []RipHit, bpm
 	}
 	struck := []midiEvent{midiMeta(0, 0x03, []byte("drums")...)}
 	for _, h := range hits {
-		if h.Drum < 0 || h.Drum >= DrumCount || h.Drum == InstrClap || h.Start < 0 {
-			return fmt.Errorf("midi: a hit at %.3fs of drum %d: want a kick, snare, hihat, tom or cymbal at or after 0s", h.Start, h.Drum)
+		if h.Drum < 0 || h.Drum >= DrumCount || h.Start < 0 {
+			return fmt.Errorf("midi: a hit at %.3fs of drum %d: want one of the kit's drums at or after 0s", h.Start, h.Drum)
 		}
 		on, key := int64(math.Round(h.Start*perSec)), midiInstruments[h.Drum].keys[0]
 		if h.Key != 0 {

@@ -13,6 +13,7 @@ import (
 	"hash/fnv"
 	"io"
 	"math"
+	"reflect"
 	"runtime"
 	"slices"
 	"sync"
@@ -61,6 +62,8 @@ const (
 	HeadCrash = "crash"
 	HeadRide  = "ride"
 	HeadBell  = "bell"
+	// A frame model's after those, a clap is struck at this frame: the trainer's CLAPS
+	HeadClap = "clap"
 )
 
 // pieceHeads are the heads of a kit's pieces in audio.RipPieces' order, and
@@ -153,6 +156,7 @@ var heads = []head{
 	{name: HeadCrash, frame: 1, with: "which cymbal"},
 	{name: HeadRide, frame: 1, with: "which cymbal"},
 	{name: HeadBell, frame: 1, with: "which cymbal"},
+	{name: HeadClap, frame: 1},
 	{name: HeadCents, per: 2, stack: true}, // a probe's notes model has none, and rips as its start did
 	{name: HeadPitchFamily, per: len(audio.RipFamilies) - 1, stack: true, notesCore: true},
 	{name: HeadPitchWave, per: len(audio.VoiceWaves), stack: true, notesCore: true},
@@ -452,7 +456,7 @@ func (fe *FrontEnd) hearing(x []float64, models []bool) *audio.RipFrames {
 	}
 	f := fe.hear(x, lift, models)
 	wg.Wait()
-	f.Onset, f.Struck, f.StruckVel, f.Pieces, f.Cymbals = whole.Onset, whole.Struck, whole.StruckVel, whole.Pieces, whole.Cymbals
+	f.Onset, f.Struck, f.StruckVel, f.Pieces, f.Cymbals, f.Clap = whole.Onset, whole.Struck, whole.StruckVel, whole.Pieces, whole.Cymbals, whole.Clap
 	return f
 }
 
@@ -478,6 +482,7 @@ var fields = []struct {
 	{HeadStruck, func(to, from *audio.RipFrames) { to.Struck, to.StruckVel = from.Struck, from.StruckVel }},
 	{HeadTom, func(to, from *audio.RipFrames) { to.Pieces = from.Pieces }},
 	{HeadCrash, func(to, from *audio.RipFrames) { to.Cymbals = from.Cymbals }},
+	{HeadClap, func(to, from *audio.RipFrames) { to.Clap = from.Clap }},
 	{HeadCents, func(to, from *audio.RipFrames) { to.Cents, to.CentsError = from.Cents, from.CentsError }},
 	{HeadPitchFamily, func(to, from *audio.RipFrames) { to.VoiceAt, to.Voices = from.VoiceAt, from.Voices }},
 	{HeadSure, func(to, from *audio.RipFrames) { to.Sure = from.Sure }},
@@ -506,9 +511,24 @@ func (fe *FrontEnd) Print(i int) [sha256.Size]byte {
 	models[i] = true
 	var f audio.RipFrames
 	fe.take(&f, fe.hear(x, nil, models), func(m int) bool { return m == i })
-	h := sha256.New()
-	fmt.Fprintf(h, "%v", &f) // each float's shortest form, which is its bits'
-	return [sha256.Size]byte(h.Sum(nil))
+	return sha256.Sum256(printed(&f))
+}
+
+// printed is frames as Print sums them, %v's form of a RipFrames, each float's
+// shortest, which is its bits': but for a clap's field where no head fills it, so a
+// model prints as it did before frames had one
+func printed(f *audio.RipFrames) []byte {
+	v, b := reflect.ValueOf(f).Elem(), []byte("&{")
+	for i := range v.NumField() {
+		if v.Type().Field(i).Name == "Clap" && f.Clap == nil {
+			continue
+		}
+		if i > 0 {
+			b = append(b, ' ')
+		}
+		b = fmt.Appendf(b, "%v", v.Field(i))
+	}
+	return append(b, '}')
 }
 
 // side is whether a hearing's parts run side by side: where more than one
@@ -594,6 +614,9 @@ func (fe *FrontEnd) frames(n int) *audio.RipFrames {
 			f.Cymbals[k] = make([]float64, 0, n)
 		}
 	}
+	if _, ok := fe.from[HeadClap]; ok {
+		f.Clap = make([]float64, 0, n)
+	}
 	if _, ok := fe.from[HeadCents]; ok {
 		f.Cents, f.CentsError = make([]float32, 0, n*rg.Len()), make([]float32, 0, n*rg.Len())
 	}
@@ -607,7 +630,7 @@ func (fe *FrontEnd) frames(n int) *audio.RipFrames {
 // hear, each head read from the model that gives it: the onset and drum scores as strengths, the pitch scores as
 // salience and chroma, the wave scores and voice genes, and where a model gives them
 // the strikes, releases, velocities, family shares, beat, downbeat, what is struck, a
-// kit's pieces, which cymbal, cents and what plays each pitch
+// kit's pieces, which cymbal, a clap, cents and what plays each pitch
 func (fe *FrontEnd) readInto(f *audio.RipFrames, outs [][][]float32) {
 	given := func(name string) bool {
 		i, ok := fe.from[name]
@@ -686,6 +709,9 @@ func (fe *FrontEnd) readInto(f *audio.RipFrames, outs [][][]float32) {
 			for k, name := range cymbalHeads {
 				f.Cymbals[k] = append(f.Cymbals[k], sigmoid(head(name, t)[0]))
 			}
+		}
+		for _, v := range head(HeadClap, t) {
+			f.Clap = append(f.Clap, sigmoid(v))
 		}
 		if cents {
 			c := head(HeadCents, t)

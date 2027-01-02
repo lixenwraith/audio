@@ -60,12 +60,13 @@ const (
 	WhyOutside         // a hit outside the bars
 	WhyHeld            // a hit on a step another of its drum holds
 	WhyCymbal          // a hihat's hit a cymbal's head names (RipPieces)
+	WhyClap            // a kick's or a snare's hit a clap's head names (RipFrames.Clap)
 	ripWhys
 )
 
 var ripWhyNames = [ripWhys]string{"", "under its bar", "within strike_gap", "a stronger strike's partial",
 	"its pitch silent within min_note", "its note under min_note", "inside its pitch's note", "while its pitch rings",
-	"its register unheard", "outside the bars", "on a step another holds", "named a cymbal"}
+	"its register unheard", "outside the bars", "on a step another holds", "named a cymbal", "named a clap"}
 
 func (w RipWhy) String() string {
 	if w < 0 || w >= ripWhys {
@@ -333,7 +334,7 @@ func readHits(r *Rip, hg HitsAgreement, tol float64, out StageReading) {
 		case c.Stage == StagePicks:
 			index[k] = len(picks[c.Drum])
 			picks[c.Drum] = append(picks[c.Drum], picked{start: c.Start, at: math.NaN()})
-		case r.Drums != nil && c.Stage == StageBars && c.Why != WhyCymbal: // the bars' own: the hit is given where it was heard
+		case r.Drums != nil && c.Stage == StageBars && c.Why != WhyCymbal && c.Why != WhyClap: // the bars' own: the hit is given where it was heard
 			if i, ok := index[k]; ok {
 				picks[c.Drum][i].at = c.Start
 			}
